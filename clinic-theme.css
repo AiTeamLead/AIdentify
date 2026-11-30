@@ -1,0 +1,76 @@
+/* Shared clinic theme. One set of tokens for chat, Home, sign-up, the wizard, pricing and settings. */
+@import url('https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Inter:wght@400;500;600;700&display=swap');
+
+:root {
+  /* v2.15.11: dark theme shared with the landing page (near-black, violet/indigo/fuchsia accents, Geist) */
+  color-scheme: dark;
+  --font: Geist, Inter, "Segoe UI", system-ui, sans-serif;
+  --bg: #07070A;
+  --card: #0F0F15;
+  --ink: #F4F4F6;
+  --muted: #A3A3AE;
+  --faint: #73737F;
+  --line: rgba(255, 255, 255, .09);
+  --primary: #9B87FF;
+  --primary-d: #B9A9FF;
+  --accent: #34D399;
+  --soft: rgba(155, 135, 255, .14);
+  --green: #34D399;
+  --green-bg: rgba(52, 211, 153, .13);
+  --amber: #FBBF24;
+  --amber-bg: rgba(251, 191, 36, .10);
+  --red: #F87171;
+  --red-bg: rgba(248, 113, 113, .13);
+  --shadow: 0 1px 0 rgba(255, 255, 255, .03) inset, 0 18px 40px -22px rgba(0, 0, 0, .8);
+  --radius: 14px;
+  --space: 20px;
+  --solid: #fff;
+  --solid-h: #E9E6FF;
+  --solid-contrast: #07070A;
+  --blue: var(--primary);
+  --blue-d: var(--primary-d);
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+  --bg: #F4F4F7;
+  --card: #FFFFFF;
+  --ink: #18181B;
+  --muted: #52525B;
+  --faint: #71717F;
+  --line: rgba(24, 24, 27, .12);
+  --primary: #6D5EFC;
+  --primary-d: #5746DB;
+  --accent: #15803D;
+  --soft: rgba(109, 94, 252, .09);
+  --green: #15803D;
+  --green-bg: rgba(21, 128, 61, .10);
+  --amber: #B45309;
+  --amber-bg: rgba(180, 83, 9, .09);
+  --red: #B91C1C;
+  --red-bg: rgba(185, 28, 28, .09);
+  --shadow: 0 1px 0 rgba(255, 255, 255, .9) inset, 0 14px 32px -22px rgba(0, 0, 0, .28);
+  --solid: #18181B;
+  --solid-h: #303036;
+  --solid-contrast: #FFFFFF;
+  --blue: var(--primary);
+  --blue-d: var(--primary-d);
+}
+
+html, body { font-family: var(--font); }
+body { background: var(--bg); color: var(--ink); }
+h1, h2, h3, b, button, input, select, textarea { font-family: var(--font); }
+.card, .tile, .draft, .panel, .chief, .drawer {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+}
+.btn { background: #fff; color: #07070A; border-radius: 12px; }
+.btn:hover { background: #E9E6FF; }
+.btn-ghost, .btn-danger { border-radius: 12px; }
+.tile .v, .chief header b { letter-spacing: -.03em; }
+.chart { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; }
+.chart div { display: grid; grid-template-columns: 110px 1fr auto; gap: 8px; align-items: center; font-size: 13px; color: var(--muted); }
+.chart i { display: block; height: 8px; border-radius: 99px; background: var(--primary); opacity: .85; }
+.chart i.g { background: var(--accent); }
