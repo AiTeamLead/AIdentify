@@ -4358,7 +4358,7 @@ async function wpInbox(){if(!SYNC.token||isStaff())return;let r;try{r=await SYNC
     const msg={id:Date.now()+secureRandomInt(1e6),r:'a',t:it.t,st:'done',at:it.at,src:it.src||[],mode:'agent',ag:a?a.id:undefined,steps:[{k:'ran',t:'Ran routine: '+it.routine}],appr:(it.approvals||[]).map(x=>({id:x.id,app:x.app,summary:x.summary,status:x.status}))};
     if(a&&it.kb&&it.kb.length)kbAddDocs(a,it.kb,'learned');
     if(a){a.chat=a.chat&&Array.isArray(a.chat.msgs)?a.chat:{msgs:[],at:0};a.chat.msgs.push(msg);a.chat.at=it.at;if(a.notify!==false)say(a.name+': '+it.routine);log(a.kind,a.name+' ran a routine',it.routine)}
-    else{const c={id:Date.now()+secureRandomInt(1e3),title:'Routine: '+it.routine,at:it.at,msgs:[msg]};wp.convs.unshift(c);say('Chief of Stafft: '+it.routine);log('research','Routine ran',it.routine)}
+    else{const c={id:Date.now()+secureRandomInt(1e3),title:'Routine: '+it.routine,at:it.at,msgs:[msg]};wp.convs.unshift(c);say('Chief of Staff: '+it.routine);log('research','Routine ran',it.routine)}
     if(a)wpOrchCache.delete(a.id)}
   saveData();try{await SYNC.api('/api/agents/inbox/ack',{ids:items.map(x=>x.id)})}catch(e){}
   if(tab==='My Workplace')renderTab()}

@@ -16,7 +16,7 @@ test('dashboard theme tokens are the dark landing palette', () => {
   const clinic = read('clinic.html');
   const css = clinic.slice(clinic.indexOf('<style>'), clinic.indexOf('</style>'));
   assert.match(css, /v2\.15\.11 dark theme/);
-  assert.match(css, /\.btn \{ background:var\(--solid\); color:#07070A; \}/, 'primary buttons are white with near-black text');
+  assert.match(css, /\.btn \{ background:var\(--solid\); color:var\(--solid-contrast\); \}/, 'primary buttons are white with near-black text');
   assert.match(css, /\.chat-fab \{[^}]*background:var\(--solid\)/, 'Chief button is the white pill');
   assert.match(css, /\.nav button\[aria-current="page"\] \{ background:rgba\(124,92,255,\.16\)/);
   const surfaces = css.replace('.pay-qr, .wa-qr { background:#fff; }', ''); // QR codes stay on white so phones can scan them
@@ -24,7 +24,7 @@ test('dashboard theme tokens are the dark landing palette', () => {
 });
 
 test('Chief panel inside the dashboard opens dark', () => {
-  assert.match(read('index.html'), /const theme=\(\)=>miniMode\?'dark':/);
+    assert.match(read('index.html'), /const theme=\(\)=>ST\.get\('as_theme'\)\|\|'dark';/);
 });
 
 test('landing sign-up hands the typed email to the create-account screen only', () => {

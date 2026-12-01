@@ -1,0 +1,6 @@
+projectKey=AIdentify
+serverUrl=http://52.2.42.146:9000
+serverVersion=26.11.0.134175
+dashboardUrl=http://52.2.42.146:9000/dashboard?id=AIdentify
+ceTaskId=430e7475-6791-4604-a74c-8fb6d2e35e79
+ceTaskUrl=http://52.2.42.146:9000/api/ce/task?id=430e7475-6791-4604-a74c-8fb6d2e35e79
