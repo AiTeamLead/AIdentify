@@ -19,7 +19,7 @@ const PLAN = { tasks: [
 
 function script(r) {
   if (/Reply with JSON only/.test(r.user + r.system)) return { text: JSON.stringify(PLAN) };
-  if (/^You are Copywriter/.test(r.system)) return { text: 'COPY FROM COPYWRITER' };
+  if (/^You are Copywriter/m.test(r.system)) return { text: 'COPY FROM COPYWRITER' };
   const once = (tool) => (r.lastIsTool ? { text: 'Done, waiting for approval.' } : { tool });
   if (r.user.includes('[[post]]')) return { text: 'tools: ' + r.tools.join(',') };
   if (r.user.includes('[[email]]')) return once({ name: 'send_email', args: { to: 'client@example.com', subject: 'Campaign recap', body: 'Here is the recap.' } });
@@ -87,8 +87,9 @@ test('approval-first: email waits; reject stops; approve sends', async () => {
 test('Chief of Staff delegates to the right agent (mocked LLM)', async () => {
   const r = await chat('[[delegate]] get me a subject line', null);
   assert.equal(r.status, 200, JSON.stringify(r.d));
-  assert.ok(llm.calls.some((c) => /^You are Copywriter/.test(c.system)), 'the Copywriter agent was run');
-  assert.ok(!llm.calls.some((c) => /^You are Analyst/.test(c.system)), 'not the wrong agent');
+  // the scope rule (CHIEF-1.1) is the first block of every prompt, so look for the agent's own line, not the start of the prompt
+  assert.ok(llm.calls.some((c) => /^You are Copywriter/m.test(c.system)), 'the Copywriter agent was run');
+  assert.ok(!llm.calls.some((c) => /^You are Analyst/m.test(c.system)), 'not the wrong agent');
 });
 
 test('group lead plans a goal into board tasks assigned to the right members', async () => {
