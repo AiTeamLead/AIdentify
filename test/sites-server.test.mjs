@@ -303,6 +303,7 @@ test('SITE-1.2: the preview has three pictures; what is published is exactly tha
     const list = (await t.s.api('/api/agents/approvals?status=pending', undefined, t.tok)).d.items.find((x) => x.id === a.id);
     assert.ok(!('imgs' in list) && !JSON.stringify(list).includes('"imgs"'), 'the approvals list does not carry them either');
     assert.ok(t.rows().some((x) => x.status === 'pending' && x.imgs && Object.keys(x.imgs).length === 3), 'kept on the pending row so the next build can reuse them');
+    assert.ok(!JSON.stringify(t.rows().map((x) => x.imgs)).includes('data:'), 'only the keys are kept; the bytes are in the preview and are not stored twice');
     const ok = await t.decide(a.id, 'approve');
     assert.equal(ok.d.approval.status, 'done', JSON.stringify(ok.d));
     assert.equal(t.v.calls[0].body.files[0].data, a.preview, 'the published bytes are the previewed page, pictures included');

@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { makeSiteImages, defaultIdeas, SLOTS, STYLE, DATA_JPEG } from '../lib/site-images.js';
+import { makeSiteImages, defaultIdeas, priorFromApproval, SLOTS, STYLE, DATA_JPEG, MAX_BYTES } from '../lib/site-images.js';
 import { cleanContent, resolveContact, renderSite, renderSiteFit, MAX_PAGE } from '../lib/sites.js';
 
 const FACTS = { biz: 'Smile Dental', type: 'dental', city: 'Hyderabad', address: 'Plot 12, Madhapur', phone: '919876543210', email: 'hello@smile.example' };
@@ -71,10 +71,44 @@ test('no AI key (generateImage throws): designed cards, the build does not fail,
   assert.deepEqual(await sizeOf(images.banner.uri), [1200, 440, 'jpeg']);
 });
 
-test('when every model failed, generateImage returns its own card (provider local): counted as a designed picture', async () => {
-  const { images, summary } = await makeSiteImages({ facts: FACTS, gen: fakeGen({ provider: 'local' }).gen, card: fakeCard().card });
+test('a key is set but every model fails: generateImage draws its own card from OUR prompt. It is never used (it would show the style text); the title card is drawn here instead', async () => {
+  // what lib/media.js really does: brandCard(prompt) with the full prompt, so the headline is the first phrase of the style prefix
+  const real = async (prompt, opts) => { const file = path.join(tmp, 'local.png'); fs.writeFileSync(file, await png(1200, 675, '#ff00ff')); return { file, provider: 'local', model: 'designed-card', prompt, opts }; };
+  const c = fakeCard();
+  const { images, summary } = await makeSiteImages({ ideas: {}, titles: { hero: 'Gentle dental care', about: 'Smile Dental', banner: 'Check-ups and braces' }, facts: FACTS, gen: real, card: c.card });
   assert.deepEqual(summary, { ai: 0, card: 3, reused: 0 });
+  assert.equal(c.calls.length, 3, 'our own card was drawn for every picture');
+  assert.deepEqual(c.calls.map((x) => x.prompt).sort(), ['"Check-ups and braces"', '"Gentle dental care"', '"Smile Dental"'], 'card text is the title, never the style prompt');
+  assert.ok(c.calls.every((x) => !x.prompt.includes('photograph')));
+  assert.deepEqual(c.calls.map((x) => x.opts.size).sort(), ['landscape', 'square', 'square']);
   assert.ok(Object.values(images).every((p) => p.source === 'card'));
+});
+
+test('worst case photos (heavy detail): every picture fits its byte target, so three of them still fit the page and none is dropped', async () => {
+  const sharp = (await import('sharp')).default;
+  const noisy = async () => { const file = path.join(tmp, 'n' + Math.random().toString(16).slice(2) + '.png'); fs.writeFileSync(file, await sharp({ create: { width: 1344, height: 768, channels: 3, background: '#808080', noise: { type: 'gaussian', mean: 128, sigma: 40 } } }).png().toBuffer()); return { file, provider: 'openrouter' }; };
+  const { images } = await makeSiteImages({ facts: FACTS, gen: noisy, card: fakeCard().card });
+  for (const [slot, p] of Object.entries(images)) assert.ok(Buffer.from(p.uri.split(',')[1], 'base64').length <= MAX_BYTES[slot], `${slot} is ${Buffer.from(p.uri.split(',')[1], 'base64').length} bytes`);
+  const fit = renderSiteFit({ content: cleanContent(GOOD).content, contact: EMAIL, facts: FACTS, images });
+  assert.deepEqual(fit.dropped, [], 'nothing had to be dropped');
+  assert.ok(fit.html.length <= MAX_PAGE, String(fit.html.length));
+});
+
+test('priorFromApproval: only {key, source} is kept on the approval; the bytes come back out of the preview page, and nothing but a JPEG data URI is accepted', async () => {
+  const { images } = await makeSiteImages({ ideas: { hero: 'a bright room' }, facts: FACTS, gen: fakeGen().gen, card: fakeCard().card });
+  const html = renderSite({ content: cleanContent(GOOD).content, contact: EMAIL, facts: FACTS, images });
+  const a = { preview: html, imgs: Object.fromEntries(Object.entries(images).map(([k, v]) => [k, { key: v.key, source: v.source }])) };
+  assert.ok(!JSON.stringify(a.imgs).includes('data:'), 'no bytes stored twice');
+  const prior = priorFromApproval(a);
+  assert.deepEqual(Object.keys(prior).sort(), ['about', 'banner', 'hero']);
+  for (const k of Object.keys(prior)) assert.equal(prior[k].uri, images[k].uri);
+  const g = fakeGen();
+  const again = await makeSiteImages({ ideas: { hero: 'a bright room' }, facts: FACTS, prior, gen: g.gen, card: fakeCard().card });
+  assert.equal(g.calls.length, 0); assert.deepEqual(again.summary, { ai: 0, card: 0, reused: 3 });
+  assert.deepEqual(priorFromApproval({ imgs: a.imgs }), {}, 'no preview, nothing to reuse');
+  assert.deepEqual(priorFromApproval({ preview: html }), {}, 'no keys, nothing to reuse');
+  assert.deepEqual(priorFromApproval(null), {});
+  assert.deepEqual(priorFromApproval({ imgs: { hero: { key: 'x', source: 'ai' } }, preview: '<img class="himg" src="https://evil.example/a.jpg">' }), {});
 });
 
 test('too slow: after the time budget the picture is a designed card instead of making the owner wait', async () => {
