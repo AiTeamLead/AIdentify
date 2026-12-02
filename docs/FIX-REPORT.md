@@ -1,5 +1,28 @@
 # Fix report — v2.15.12 (30 Nov 2026), earlier versions below
 
+## SITE-1.0 — Chief builds a business web page; the owner approves; the app publishes it to Vercel
+
+| Problem | Cause | Fix |
+|---|---|---|
+| "Make a web page for my business" did nothing: Chief had no way to build or publish a page | No page generator, no Vercel code, and the scope rule (CHIEF-1.1) would have read "make a web page" as writing code | New `lib/sites.js` and a Chief tool `build_site`. Chief only supplies words (headline, about, services, FAQ); a fixed template renders a one-page, zero-JavaScript, mobile-friendly site with a Contact section that opens WhatsApp (`wa.me`) or email (`mailto:`). Chief asks WhatsApp-or-email first (`ask_user`). The owner sees the page inside the Approve card; Approve publishes exactly that page to Vercel and Chief gets the live address back. The scope rule now says building the page with `build_site` is in scope. |
+
+How it is kept safe (all covered by tests):
+- **Contact details never come from the model.** The number or address must be the one saved in the profile or one the owner typed in the chat, and must pass `lib/onboarding-rules.js`. Text with links, emails, phone numbers or `[placeholders]` is refused.
+- **The page cannot run anything.** Every value is escaped, there is no `<script>`, no outside file and a `default-src 'none'` Content-Security-Policy; the preview is an empty-sandbox iframe.
+- **The owner always sees it first.** An owner "allow" rule or earlier approval cannot publish without the preview (a "never" rule still blocks it). A newer build replaces the pending one. The page is hashed when shown and re-checked at publish, so only the previewed version goes live. The HTML is dropped from the approval once decided and is never saved with the chat.
+- **Only Chief in the workplace chat** gets the tool (not agents, Slack, routines or the owner-app chat). Customers cannot write `as_site:` or `as_appr:` rows. A site approval cannot be edited.
+- **Platform token.** `VERCEL_TOKEN` (and optional `VERCEL_TEAM_ID`) are settings, masked, never logged or returned. `APPROVAL_SITE=block` is a kill switch. `SITE_DAILY_LIMIT` (default 5) caps publishes per account per day. One stable Vercel project per account, so republishing updates the same site.
+
+Verified: `node --test test/sites-unit.test.mjs test/sites-server.test.mjs` — 9 + 8 tests passed, written before the code and failing before it (all 8 server tests failed with no `build_site`). The server tests use a fake Vercel API and assert the exact request (path, bearer token, `index.html` equal to the previewed page, production target) and that Vercel is called zero times before approval and on Deny.
+
+**UNVERIFIED — a human must run these.**
+- A real publish with a real `VERCEL_TOKEN` (Pro or Team account; Vercel Hobby does not allow commercial use): the page goes live, a second publish updates the same site, and the address opens in a private window **without a Vercel login** (Vercel deployment protection can cover some URLs). The live address is taken from the API's alias, not built from the project name.
+- How good the AI-written words and the template look for real businesses in several industries and on a phone.
+- WhatsApp and email links opening the right app on real devices.
+- The AI really asks WhatsApp-or-email before building, and offers changes after the preview (the mock only proves the instructions and the tool).
+- Not included: custom domains, hand-editing a live site, images or a logo on the page, analytics.
+- Environment note: `npm run check` shows 169/170 here because `install.sh` cannot be syntax-checked without a Linux shell (WSL has no distro); it is unrelated to this change.
+
 ## CHIEF-1.1 — Chief stays on business and app topics
 
 | Problem | Cause | Fix |

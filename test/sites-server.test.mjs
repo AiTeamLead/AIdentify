@@ -1,0 +1,232 @@
+// SITE-1.0 (through the real server): Chief builds a page, the owner sees it and approves, the app publishes it.
+// A fake Vercel API stands in for the real one (VERCEL_API_BASE), the same way test/chief-opendot.test.mjs fakes Composio.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import http from 'node:http';
+import fs from 'node:fs';
+import path from 'node:path';
+import { startServer } from './helpers.mjs';
+
+const PW = 'Clinic-pass-123!';
+const BASE_ENV = { RATE_LIMIT: 'off', AI_PROVIDER: 'mock', AI_MOCK: 'on', CLINIC_DEMO_PLATFORM_KEY: '1' };
+const CONTENT = {
+  headline: 'Gentle dental care for the whole family', tagline: 'Check-ups, cleaning and braces',
+  about: 'A neighbourhood clinic that explains every step.',
+  services: [{ name: 'Check-up', text: 'A full oral exam.' }, { name: 'Braces' }],
+  highlights: [{ title: 'Friendly team', text: 'We explain each step.' }],
+  faq: [{ q: 'Do I need to book?', a: 'Yes, message us and we will confirm a slot.' }],
+  cta: 'Book a visit', theme: 'fresh', contact_channel: 'whatsapp',
+};
+
+function fakeVercel() {
+  const calls = [];
+  const srv = http.createServer(async (req, res) => {
+    let body = ''; for await (const c of req) body += c;
+    calls.push({ method: req.method, url: req.url, auth: req.headers.authorization, body: body ? JSON.parse(body) : null });
+    res.writeHead(200, { 'content-type': 'application/json' });
+    res.end(JSON.stringify({ id: 'dpl_' + calls.length, url: 'raw-' + calls.length + '.vercel.app', readyState: 'READY', alias: ['smile-site.vercel.app'] }));
+  });
+  return { srv, calls };
+}
+
+async function boot(extra = {}) {
+  const v = fakeVercel(); await new Promise((r) => v.srv.listen(0, '127.0.0.1', r));
+  const s = await startServer({ ...BASE_ENV, VERCEL_API_BASE: 'http://127.0.0.1:' + v.srv.address().port, VERCEL_TOKEN: 'test-token', ...extra });
+  const email = 'owner@example.com';
+  const tok = (await s.api('/api/auth/signup', { email, name: 'Dr Rao', password: PW })).d.token;
+  const prof = await s.api('/api/clinic/profile', { biz: 'Smile Dental', city: 'Hyderabad', services: 'Check-up, Braces', prices: '₹500', audience: 'Families', offer: 'Free first visit', phone: '9876543210', contactEmail: 'hello@smile.example', address: 'Plot 12, Madhapur' }, tok);
+  assert.equal(prof.status, 200, JSON.stringify(prof.d));
+  assert.equal((await s.api('/api/clinic/role', { role: 'dental' }, tok)).status, 200);
+  const chat = (message, body = {}) => s.api('/api/workplace/chat', { message, ...body }, tok);
+  const build = (patch = {}, say = 'make a web page for my business') => chat(`${say} [[mock:build_site ${JSON.stringify({ ...CONTENT, ...patch })}]]`);
+  const pending = async () => (await s.api('/api/agents/approvals?status=pending', undefined, tok)).d.items.filter((a) => a.kind === 'site_deploy');
+  const decide = (id, decision) => s.api('/api/agents/approval', { id, decision }, tok);
+  const kv = () => JSON.parse(fs.readFileSync(path.join(s.dir, 'data', 'kv.json'), 'utf8'));
+  const stop = async () => { await s.stop(); await new Promise((r) => v.srv.close(r)); };
+  return { s, v, tok, email, chat, build, pending, decide, kv, stop };
+}
+
+test('build_site shows a preview card, calls Vercel zero times, and nothing is published yet', async () => {
+  const t = await boot();
+  try {
+    const r = await t.build();
+    assert.equal(r.status, 200, JSON.stringify(r.d));
+    const a = (r.d.approvals || []).find((x) => x.kind === 'site_deploy');
+    assert.ok(a, 'a site_deploy approval card: ' + JSON.stringify(r.d).slice(0, 400));
+    assert.equal(a.status, 'pending');
+    assert.match(a.preview, /^<!doctype html>/i);
+    assert.match(a.preview, /Gentle dental care for the whole family/);
+    assert.match(a.preview, /Smile Dental/);
+    assert.match(a.preview, /href="https:\/\/wa\.me\/919876543210\?text=/);
+    assert.doesNotMatch(a.preview, /<script/i);
+    assert.match(a.hash, /^[a-f0-9]{64}$/);
+    assert.equal(t.v.calls.length, 0, 'nothing is sent to Vercel before approval');
+    const list = await t.pending();
+    assert.equal(list.length, 1);
+    assert.match(list[0].preview, /Gentle dental care/, 'the approvals list carries the preview for the pending card');
+  } finally { await t.stop(); }
+});
+
+test('contact channel and values: refused without a channel, with an invented number, and with placeholders or links', async () => {
+  const t = await boot();
+  try {
+    for (const [patch, say, re] of [
+      [{ contact_channel: undefined }, 'make a page', /contact_channel|ask_user/i],
+      [{ contact_channel: 'whatsapp', contact_value: '9123456780' }, 'make a page', /not the one saved|did not type|ask the owner/i],
+      [{ contact_channel: 'email', contact_value: 'invented@nowhere.example' }, 'make a page', /not the one saved|did not type|ask the owner/i],
+      [{ headline: 'Welcome to [Business name]' }, 'make a page', /placeholder/i],
+      [{ about: 'Visit https://evil.example today' }, 'make a page', /link|contact/i],
+    ]) {
+      const r = await t.build(patch, say);
+      assert.equal(r.status, 200, JSON.stringify(r.d));
+      assert.equal((r.d.approvals || []).length, 0, 'no card for ' + JSON.stringify(patch));
+      assert.match(String(r.d.answer), re, JSON.stringify(patch) + ' -> ' + r.d.answer);
+    }
+    // a number the owner typed in this very message is accepted
+    const ok = await t.build({ contact_channel: 'whatsapp', contact_value: '+91 91234 56780' }, 'use WhatsApp 91234 56780 on the page');
+    const a = (ok.d.approvals || []).find((x) => x.kind === 'site_deploy');
+    assert.ok(a, JSON.stringify(ok.d).slice(0, 300));
+    assert.match(a.preview, /wa\.me\/919123456780/);
+    // email channel uses the saved address
+    const em = await t.build({ contact_channel: 'email' });
+    assert.match((em.d.approvals || []).find((x) => x.kind === 'site_deploy').preview, /href="mailto:hello@smile\.example\?subject=/);
+    assert.equal(t.v.calls.length, 0);
+  } finally { await t.stop(); }
+});
+
+test('Approve publishes exactly the previewed page to Vercel, once; the card ends done with the live address', async () => {
+  const t = await boot();
+  try {
+    const a = (await t.build()).d.approvals.find((x) => x.kind === 'site_deploy');
+    const ok = await t.decide(a.id, 'approve');
+    assert.equal(ok.status, 200, JSON.stringify(ok.d));
+    assert.equal(ok.d.approval.status, 'done', JSON.stringify(ok.d));
+    assert.match(ok.d.approval.result, /https:\/\/smile-site\.vercel\.app/);
+    assert.equal(t.v.calls.length, 1);
+    const c = t.v.calls[0];
+    assert.equal(c.method, 'POST'); assert.match(c.url, /^\/v13\/deployments/);
+    assert.equal(c.auth, 'Bearer test-token');
+    assert.equal(c.body.target, 'production');
+    assert.equal(c.body.files.length, 1); assert.equal(c.body.files[0].file, 'index.html');
+    assert.equal(c.body.files[0].data, a.preview, 'what was published is exactly what the owner saw');
+    assert.match(c.body.name, /^site-smile-dental-[a-f0-9]{6}$/);
+    // a second click changes nothing
+    await t.decide(a.id, 'approve');
+    assert.equal(t.v.calls.length, 1, 'one deploy per approval');
+    // the page is no longer kept on the approval, the address and history are
+    const done = (await t.s.api('/api/agents/approvals', undefined, t.tok)).d.items.find((x) => x.id === a.id);
+    assert.equal(done.status, 'done'); assert.ok(!done.preview, 'the HTML is dropped once decided');
+    const row = Object.values(t.kv()).find((r) => r && r.k === 'as_site:' + t.email);
+    assert.ok(row, 'site row stored');
+    assert.equal(JSON.parse(row.v).url, 'https://smile-site.vercel.app');
+    assert.ok(!JSON.stringify(t.kv()).includes('test-token'), 'the platform token is never written to the data store');
+    assert.ok(!JSON.stringify(ok.d).includes('test-token'), 'nor returned to the page');
+  } finally { await t.stop(); }
+});
+
+test('Deny never calls Vercel and drops the page; a newer build replaces the older pending card', async () => {
+  const t = await boot();
+  try {
+    const first = (await t.build()).d.approvals.find((x) => x.kind === 'site_deploy');
+    const second = (await t.build({ headline: 'A calmer headline for the clinic' })).d.approvals.find((x) => x.kind === 'site_deploy');
+    assert.notEqual(first.id, second.id);
+    const list = await t.pending();
+    assert.deepEqual(list.map((x) => x.id), [second.id], 'only the newest is waiting');
+    const old = (await t.s.api('/api/agents/approvals', undefined, t.tok)).d.items.find((x) => x.id === first.id);
+    assert.equal(old.status, 'declined'); assert.match(old.result, /replaced/i); assert.ok(!old.preview);
+    // approving the replaced one does nothing
+    assert.equal((await t.decide(first.id, 'approve')).d.approval.status, 'declined');
+    assert.equal(t.v.calls.length, 0);
+    const no = await t.decide(second.id, 'decline');
+    assert.equal(no.d.approval.status, 'declined');
+    assert.equal(t.v.calls.length, 0, 'declined: Vercel never called');
+    assert.ok(!(await t.s.api('/api/agents/approvals', undefined, t.tok)).d.items.find((x) => x.id === second.id).preview);
+  } finally { await t.stop(); }
+});
+
+test('an owner rule can block publishing, but an allow rule never skips the preview', async () => {
+  const t = await boot();
+  try {
+    assert.equal((await t.s.api('/api/agents/rules', { action: 'publish a website', decision: 'allow' }, t.tok)).status, 200);
+    const r = await t.build();
+    const a = (r.d.approvals || []).find((x) => x.kind === 'site_deploy');
+    assert.ok(a); assert.equal(a.status, 'pending', 'an allow rule does not publish on its own');
+    assert.equal(t.v.calls.length, 0);
+  } finally { await t.stop(); }
+  const n = await boot();
+  try {
+    assert.equal((await n.s.api('/api/agents/rules', { action: 'publish a website', decision: 'never' }, n.tok)).status, 200);
+    const r = await n.build();
+    assert.equal((r.d.approvals || []).length, 0);
+    assert.match(String(r.d.answer), /never|not allowed/i);
+    assert.equal(n.v.calls.length, 0);
+  } finally { await n.stop(); }
+});
+
+test('guardrails: kill switch, missing token, daily limit', async () => {
+  const off = await boot({ APPROVAL_SITE: 'block' });
+  try {
+    const r = await off.build();
+    assert.equal((r.d.approvals || []).length, 0);
+    assert.match(String(r.d.answer), /turned off|Settings/i);
+  } finally { await off.stop(); }
+
+  const none = await boot({ VERCEL_TOKEN: '' });
+  try {
+    const a = (await none.build()).d.approvals.find((x) => x.kind === 'site_deploy');
+    const r = await none.decide(a.id, 'approve');
+    assert.equal(r.d.approval.status, 'failed');
+    assert.match(r.d.approval.result, /not set up|VERCEL_TOKEN/i);
+    assert.equal(none.v.calls.length, 0);
+  } finally { await none.stop(); }
+
+  const cap = await boot({ SITE_DAILY_LIMIT: '1' });
+  try {
+    const a1 = (await cap.build()).d.approvals.find((x) => x.kind === 'site_deploy');
+    assert.equal((await cap.decide(a1.id, 'approve')).d.approval.status, 'done');
+    const a2 = (await cap.build({ headline: 'Another fine headline for us' })).d.approvals.find((x) => x.kind === 'site_deploy');
+    const r2 = await cap.decide(a2.id, 'approve');
+    assert.equal(r2.d.approval.status, 'failed'); assert.match(r2.d.approval.result, /limit/i);
+    assert.equal(cap.v.calls.length, 1);
+  } finally { await cap.stop(); }
+});
+
+test('customers cannot write site rows or approvals, and a site approval cannot be edited', async () => {
+  const t = await boot();
+  try {
+    const put = (k, v) => fetch(t.s.base + '/api/kv', { method: 'PUT', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + t.tok }, body: JSON.stringify({ k, v }) });
+    assert.equal((await put('as_site:' + t.email, JSON.stringify({ name: 'x' }))).status, 400);
+    assert.equal((await put('as_appr:' + t.email, JSON.stringify([{ id: 'a1', kind: 'site_deploy', status: 'pending', preview: '<script>x</script>' }]))).status, 400);
+    const a = (await t.build()).d.approvals.find((x) => x.kind === 'site_deploy');
+    const ed = await t.s.api('/api/agents/approval/edit', { id: a.id, preview: '<script>alert(1)</script>' }, t.tok);
+    assert.equal(ed.status, 400);
+    assert.equal(t.v.calls.length, 0);
+    // the stored row is not readable through the shared-data endpoint either
+    const got = await t.s.api('/api/kv', undefined, t.tok);
+    assert.ok(!JSON.stringify(got.d).includes('as_site:'));
+  } finally { await t.stop(); }
+});
+
+test('only Chief in the workplace chat gets build_site: not an agent chat, not the owner-app chat', async () => {
+  const t = await boot();
+  try {
+    // an agent's own chat
+    const data = { agents: [{ id: 1, name: 'Helper', kind: 'custom', d: 'Writes replies.' }] };
+    await fetch(t.s.base + '/api/kv', { method: 'PUT', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + t.tok }, body: JSON.stringify({ k: 'as_data:' + t.email, v: JSON.stringify(data) }) });
+    const viaAgent = await t.chat(`make a page [[mock:build_site ${JSON.stringify(CONTENT)}]]`, { agent_id: 1 });
+    assert.equal((viaAgent.d.approvals || []).length, 0);
+    const viaOwnerApp = await t.s.api('/api/clinic/chat', { message: `make a page [[mock:build_site ${JSON.stringify(CONTENT)}]]` }, t.tok);
+    assert.equal(viaOwnerApp.status, 200, JSON.stringify(viaOwnerApp.d));
+    assert.equal((await t.pending()).length, 0, 'no site card was created from those surfaces');
+    // the prompt: Chief has the website playbook, agents and the owner-app chat do not
+    const chief = String((await t.chat('[[mock:echo_system]]')).d.answer);
+    assert.match(chief, /build_site/); assert.match(chief, /ask_user/); assert.match(chief, /never write HTML/i);
+    assert.match(chief, /Websites:/);
+    const ag = String((await t.chat('[[mock:echo_system]]', { agent_id: 1 })).d.answer);
+    assert.doesNotMatch(ag, /Websites:/);
+    const oa = String((await t.s.api('/api/clinic/chat', { message: '[[mock:echo_system]]' }, t.tok)).d.answer);
+    assert.doesNotMatch(oa, /Websites:/);
+    // the scope rule explicitly allows this feature (the page is built by the app, not written as code by Chief)
+    assert.match(chief, /So is building the business's own web page with the build_site tool/);
+  } finally { await t.stop(); }
+});
