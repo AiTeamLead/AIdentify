@@ -20,12 +20,12 @@ test('a paste of name and phone becomes customer rows', () => {
   assert.deepEqual(parsePaste(''), []);
 });
 
-test('the setup screen is a wizard plus a call request and an optional AI key', () => {
+test('the setup screen is a wizard plus a call request, with no AI key step', () => {
   const src = html();
   assert.match(src, /15-minute setup/);
   assert.match(src, /Book a setup call/);
-  assert.match(src, /Use your own AI key/);
-  assert.match(src, /data-act="setup-key"/);
+  assert.doesNotMatch(src, /Use your own AI key/);
+  assert.doesNotMatch(src, /data-act="setup-key"/);
   assert.doesNotMatch(src, /data-act="setup-key-skip"/);
   assert.doesNotMatch(src, /Choose this plan/);
   assert.match(src, /data-act="setup-tone"/);
@@ -55,9 +55,6 @@ test('finishing setup queues three approval drafts and does not send them', asyn
     const tone = 'Hi, just checking in. Want me to hold Thursday?';
     const paste = 'Asha Rao, 919000000111, asha@example.com';
     const csv = 'type,name,phone\npatient,Meera Iyer,919000000222\n';
-    const blocked = await s.api('/api/clinic/setup/finish', { tone, phone: '919812340099', paste, csv, ack: true }, token);
-    assert.equal(blocked.status, 400, JSON.stringify(blocked.d));
-    assert.equal(blocked.d.error, 'needs_ai_key');
     const saved = await s.api('/api/ai/key', { provider: 'openrouter', key: KEY }, token);
     assert.equal(saved.status, 200, JSON.stringify(saved.d));
     assert.equal(saved.d.byok.hint, '…wxyz');
@@ -133,7 +130,7 @@ test('booking a setup call stores the request and does not email it', async () =
   } finally { await s.stop(); }
 });
 
-test('setup finish needs a saved AI key, and a setup call still stores without sending', async () => {
+test('setup finish needs no AI key from the owner (templates when the server has no AI), and a setup call still stores without sending', async () => {
   const s = await startServer(MOCK);
   try {
     const signed = await s.api('/api/auth/signup', { email: 'setup-key@example.com', name: 'Key Setup', password: PW });
@@ -142,8 +139,9 @@ test('setup finish needs a saved AI key, and a setup call still stores without s
     const role = await s.api('/api/clinic/role', { role: 'coach' }, token);
     assert.equal(role.d.biz, 'Key Desk');
     const finish = await s.api('/api/clinic/setup/finish', { tone: 'Short and warm', phone: '919812340099', ack: true }, token);
-    assert.equal(finish.status, 400, JSON.stringify(finish.d));
-    assert.equal(finish.d.error, 'needs_ai_key');
+    assert.equal(finish.status, 200, JSON.stringify(finish.d));
+    assert.equal(finish.d.drafts.length, 3);
+    assert.ok(finish.d.drafts.every((d) => d.status === 'pending' && d.setup === true), 'drafts wait for approval, nothing is sent');
     const call = await s.api('/api/clinic/setup/call', { name: 'Key Setup', phone: '919800002222', when: 'Friday 16:00' }, token);
     assert.equal(call.status, 200, JSON.stringify(call.d));
     assert.equal(call.d.sent, false);

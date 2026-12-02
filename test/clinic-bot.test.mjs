@@ -75,9 +75,9 @@ test('the Chief opener uses today’s leads, approvals and payments', () => {
   assert.ok(brief.pending > 0);
 });
 
-test('the demo-key continue is rendered only for a demo platform key', () => {
+test('owners are never shown a key box or a demo-key button (the platform supplies the AI)', () => {
   const src = read('clinic.html');
-  assert.match(src, /state\.aiKey\.source === 'demo'\) \? '<p><button class="btn-ghost" type="button" data-act="setup-demo-key">Continue with demo key \(demo only\)<\/button><\/p>' : ''/);
+  assert.doesNotMatch(src, /setup-demo-key|data-act="setup-key"|data-act="ai-key"|aiKeyFields|Use your own AI key/);
   assert.doesNotMatch(src, /data-act="setup-key-skip"/);
 });
 
@@ -90,9 +90,10 @@ test('setup can finish on the demo key only when the flag is set', async () => {
     const role = await off.api('/api/clinic/role', { role: 'coach' }, token);
     assert.equal(role.status, 200, JSON.stringify(role.d));
     assert.notEqual(role.d.aiKey.source, 'demo');
-    const blocked = await off.api('/api/clinic/setup/finish', { tone: 'Short', phone: '919812340099', ack: true, demoKey: true }, token);
-    assert.equal(blocked.status, 400, JSON.stringify(blocked.d));
-    assert.equal(blocked.d.error, 'needs_ai_key');
+    // ONB-7.1: no key screen. With no real AI on the server the first drafts come from templates, so setup never dead-ends.
+    const finished = await off.api('/api/clinic/setup/finish', { tone: 'Short', phone: '919812340099', ack: true, demoKey: true }, token);
+    assert.equal(finished.status, 200, JSON.stringify(finished.d));
+    assert.equal(finished.d.drafts.length, 3);
   } finally { await off.stop(); }
 
   const on = await startServer({ RATE_LIMIT: 'off', AI_PROVIDER: 'mock', AI_MOCK: 'on', CLINIC_DEMO_PLATFORM_KEY: '1', CLINIC_DEMO: '1' });
@@ -103,8 +104,8 @@ test('setup can finish on the demo key only when the flag is set', async () => {
     const role = await on.api('/api/clinic/role', { role: 'coach' }, token);
     assert.equal(role.d.aiKey.source, 'demo');
     assert.equal(role.d.aiKey.label, 'Demo key, demo only');
-    const still = await on.api('/api/clinic/setup/finish', { tone: 'Short', phone: '919812340099', ack: true }, token);
-    assert.equal(still.status, 400, JSON.stringify(still.d));
+    // the owner no longer has to confirm anything about a key: finish works with or without the demo flag
+    assert.equal(role.d.aiKey.source, 'demo');
     const done = await on.api('/api/clinic/setup/finish', { tone: 'Short and warm', phone: '919812340099', ack: true, demoKey: true }, token);
     assert.equal(done.status, 200, JSON.stringify(done.d));
     assert.equal(done.d.drafts.length, 3);

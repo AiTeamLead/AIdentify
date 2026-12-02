@@ -1440,7 +1440,7 @@ function renderUser(){
   $('#avatarBtn').textContent=initials(user.name);
   $('#userPop').innerHTML=`<div class="u-head"><span class="avatar-btn big">${initials(user.name)}</span><div><b>${esc(user.name)}</b><small>${esc(user.email)}</small></div></div>
    ${navGridHtml('goTab')}
-   <button data-act="profile">${ic('user',18)} Profile</button>${isStaff()?'':`<button data-act="aikey">${ic('gear',18)} AI key</button>`}<button data-act="goSettings">${ic('gear',18)} Settings</button><button class="dn" data-act="signout">${ic('logout',18)} Sign out</button>`;
+   <button data-act="profile">${ic('user',18)} Profile</button><button data-act="goSettings">${ic('gear',18)} Settings</button><button class="dn" data-act="signout">${ic('logout',18)} Sign out</button>`;
 }
 function applyBrand(b){
   const name=(b&&b.name)||'AaaS';
@@ -2176,7 +2176,6 @@ function settingsHtml(){
   return `<div class="sec first"><h2>Settings</h2></div><div class="set">
   <section class="card panel"><h3>Server settings</h3><p class="muted" style="margin:0 0 10px">AI providers and models, keys, usage and spending, Slack, browser, approvals, backups and updates. For the server owner.</p><div class="acts l"><a class="btn gh sm" href="/settings">Open Settings</a></div></section>
   <section class="card panel"><h3>Profile</h3><div class="u-head" style="border:0"><span class="avatar-btn big">${initials(user.name)}</span><div><b>${esc(user.name)}</b><small>${esc(user.email)}</small></div></div><div class="acts l"><button class="btn gh sm" data-act="profile">Edit profile</button></div></section>
-  ${cust?`<section class="card panel"><h3>AI key</h3><p class="muted" id="aiKeyNote" style="margin:0 0 10px">Agents use the shared demo key unless you add your own OpenRouter (or OpenAI, xAI, Gemini, Anthropic) key.</p><div class="acts l"><button class="btn gh sm" data-act="aikey">Manage AI key</button></div></section>`:''}
   <section class="card panel"><h3>Password &amp; security</h3><p class="muted" style="margin:0 0 10px">Use at least 8 characters.</p><div class="acts l"><button class="btn gh sm" data-act="chpw">Change password</button><button class="btn gh sm" data-act="signout">Sign out</button></div></section>
   <section class="card panel"><h3>Appearance</h3><div class="tools" style="margin:0">${['system','light','dark'].map(v=>`<button class="fpill ${theme()===v?'on':''}" data-act="theme" data-v="${v}">${v[0].toUpperCase()+v.slice(1)}</button>`).join('')}</div></section>
   <section class="card panel"><h3>Preferences</h3>${sw('card','Show task progress card','See the steps while an agent works',pf.card!==false)}${sw('voice','Speak assistant replies','The voice assistant reads its answers aloud',pf.voice!==false)}</section>

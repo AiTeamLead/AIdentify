@@ -11,21 +11,16 @@ const PLATFORM = 'sk-or-v1-platform-' + 'p'.repeat(30);
 const MINE = 'sk-or-v1-clinic-' + 'c'.repeat(30) + 'wxyz';
 const html = () => fs.readFileSync(path.join(ROOT, 'clinic.html'), 'utf8');
 
-test('clinic settings, the wizard and pricing mention the owner key', () => {
+test('clinic settings, the wizard and pricing never ask an owner for an AI key (ONB-7.1)', () => {
   const src = html();
-  assert.match(src, /data-act="ai-key"/);
-  assert.match(src, /Test & save/);
-  assert.match(src, /data-act="ai-key-del"/);
-  assert.match(src, /Use your own AI key/);
-  assert.match(src, /This step is required|Required\./);
-  assert.match(src, /You pay the provider directly/);
+  assert.doesNotMatch(src, /data-act="ai-key"|data-act="ai-key-del"|data-act="setup-key"|aiKeyFields|saveAiFrom/);
+  assert.doesNotMatch(src, /Use your own AI key|You pay the provider directly|OpenRouter, OpenAI, xAI, Gemini or Anthropic|AI & API key/);
   assert.doesNotMatch(src, /data-act="setup-key-skip"/);
   assert.doesNotMatch(src, /Choose this plan/);
   assert.doesNotMatch(src, /₹8,000|₹15,000|14-day|free trial|all-in/i);
-  assert.match(src, /OpenRouter, OpenAI, xAI, Gemini or Anthropic/);
 });
 
-test('a clinic agent call uses that business key only', async () => {
+test('an owner runs on the platform key; a key saved through the API (agency/staff path) is used instead, and only that one', async () => {
   const llm = await mockLLM(() => ({ text: 'DRAFT post from the key under test.' }));
   const s = await startServer({
     AI_PROVIDER: 'openrouter', OPENROUTER_API_KEY: PLATFORM, OPENROUTER_BASE_URL: llm.url, OPENROUTER_MODEL: 'mock/clinic-model', RATE_LIMIT: 'off',
@@ -36,17 +31,18 @@ test('a clinic agent call uses that business key only', async () => {
     const token = signed.d.token;
     const role = await s.api('/api/clinic/role', { role: 'coach' }, token);
     assert.equal(role.status, 200, JSON.stringify(role.d));
-    assert.equal(role.d.aiKey.source, 'none');
+    assert.equal(role.d.aiKey.source, 'platform');
     assert.equal(role.d.aiKey.model, 'mock/clinic-model');
-    assert.match(role.d.usage.billedTo, /Save your AI key/);
+    assert.match(role.d.usage.billedTo, /Included with your plan/);
+    assert.doesNotMatch(JSON.stringify(role.d.aiKey) + JSON.stringify(role.d.usage), /Save your AI key/);
     assert.deepEqual(role.d.aiKey.providers.map((p) => p.name), ['OpenRouter', 'OpenAI', 'xAI Grok', 'Google Gemini', 'Amazon Bedrock', 'Anthropic']);
 
     const before = llm.calls.length;
     const first = await s.api('/api/clinic/social/draft', { topic: 'Thursday session' }, token);
-    assert.equal(first.status, 403, JSON.stringify(first.d));
-    assert.equal(first.d.error, 'needs_ai_key');
-    assert.equal(llm.calls.slice(before).some((c) => String(c.path).endsWith('/chat/completions')), false);
-
+    assert.equal(first.status, 200, JSON.stringify(first.d));
+    const platformCalls = llm.calls.slice(before).filter((c) => String(c.path).endsWith('/chat/completions'));
+    assert.ok(platformCalls.length >= 1, 'the owner reached the model with no key of their own');
+    assert.ok(platformCalls.every((c) => c.auth === 'Bearer ' + PLATFORM), 'and it used the platform key');
     const rejected = await s.api('/api/ai/key', { provider: 'openrouter', key: 'sk-or-v1-rejected-' + 'r'.repeat(30) }, token);
     assert.equal(rejected.status, 400);
     assert.equal(rejected.d.error, 'key_rejected');
@@ -80,8 +76,9 @@ test('a clinic agent call uses that business key only', async () => {
     const otherMark = llm.calls.length;
     const otherPost = await s.api('/api/clinic/social/draft', { topic: 'Other business' }, other.d.token);
     const otherPostCalls = llm.calls.slice(otherMark).filter((c) => String(c.path).endsWith('/chat/completions'));
-    assert.equal(otherPost.status, 403);
-    assert.equal(otherPostCalls.length, 0);
+    assert.equal(otherPost.status, 200, JSON.stringify(otherPost.d));
+    assert.ok(otherPostCalls.length >= 1);
+    assert.ok(otherPostCalls.every((c) => c.auth === 'Bearer ' + PLATFORM), 'another owner is never served on the first owner\'s own key');
 
     const raw = fs.readFileSync(path.join(s.dir, 'data', 'kv.json'), 'utf8');
     assert.equal(raw.includes(MINE), false);
@@ -90,8 +87,8 @@ test('a clinic agent call uses that business key only', async () => {
     const removed = await s.api('/api/ai/key/delete', {}, token);
     assert.equal(removed.status, 200);
     const usage = await s.api('/api/clinic/usage', undefined, token);
-    assert.match(usage.d.usage.billedTo, /Save your AI key/);
-    assert.equal(usage.d.aiKey.source, 'none');
+    assert.match(usage.d.usage.billedTo, /Included with your plan/);
+    assert.equal(usage.d.aiKey.source, 'platform');
   } finally {
     await s.stop();
     await llm.close();

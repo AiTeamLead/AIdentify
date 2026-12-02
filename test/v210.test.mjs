@@ -91,16 +91,17 @@ test('usage counts every AI call (Chief included); record questions skip the AI'
   try {
     const { tok } = await account(s, 'use@example.com', 'institute');
     const before = (await req(s, 'GET', '/api/clinic/usage', undefined, tok)).d;
-    assert.equal(before.usage.calls, 0); assert.equal(before.provider.available, false);
+    // setting the role up makes one summary call on the platform AI, so measure from here (owners no longer start with zero AI)
+    const base = before.usage.calls; assert.equal(before.provider.available, false);
     const t0 = Date.now();
     const fast = await req(s, 'POST', '/api/workplace/chat', { message: 'Which invoices are unpaid?', history: [] }, tok);
     assert.equal(fast.status, 200, JSON.stringify(fast.d)); assert.equal(fast.d.mode, 'records'); assert.match(fast.d.answer, /No unpaid invoices/);
     assert.ok(Date.now() - t0 < 1500, 'the fast path answers quickly');
-    assert.equal((await req(s, 'GET', '/api/clinic/usage', undefined, tok)).d.usage.calls, 0, 'no AI call was made for it');
+    assert.equal((await req(s, 'GET', '/api/clinic/usage', undefined, tok)).d.usage.calls, base, 'no AI call was made for it');
     const slow = await req(s, 'POST', '/api/workplace/chat', { message: 'Suggest three ideas to get more students next month', history: [] }, tok);
     assert.equal(slow.status, 200, JSON.stringify(slow.d)); assert.notEqual(slow.d.mode, 'records');
     const after = (await req(s, 'GET', '/api/clinic/usage', undefined, tok)).d.usage;
-    assert.ok(after.calls >= 1, 'Chief’s call is counted'); assert.ok(after.tokensIn > 0 && after.tokensOut > 0, JSON.stringify(after).slice(0, 200));
+    assert.ok(after.calls >= base + 1, 'Chief’s call is counted'); assert.ok(after.tokensIn > 0 && after.tokensOut > 0, JSON.stringify(after).slice(0, 200));
     assert.ok(after.runs.length >= 1); assert.equal(after.runs[0].name, 'Chief'); assert.ok(after.costUsd > 0);
   } finally { await s.stop(); }
 });

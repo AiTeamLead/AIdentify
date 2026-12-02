@@ -29,7 +29,7 @@ test('new customer chats on the shared key until the daily allowance is used', a
   for (let i = 0; i < 2; i++) { const r = await srv.api('/api/ai', { prompt: 'hi ' + i }, tok); assert.equal(r.status, 200, JSON.stringify(r.d)); }
   assert.equal(lastChat().auth, 'Bearer ' + PLATFORM);
   const over = await srv.api('/api/ai', { prompt: 'third' }, tok);
-  assert.equal(over.status, 429); assert.equal(over.d.error, 'platform_cap'); assert.match(over.d.message, /own OpenRouter key/);
+  assert.equal(over.status, 429); assert.equal(over.d.error, 'platform_cap'); assert.match(over.d.message, /try again tomorrow/i); assert.doesNotMatch(over.d.message, /own OpenRouter key|AI key/);
 });
 
 test('BYOK: bad keys are refused, a good key is stored encrypted and used instead of the shared pool', async () => {

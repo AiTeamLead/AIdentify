@@ -7,15 +7,9 @@ import { ROOT, startServer } from './helpers.mjs';
 
 const PW = 'Clinic-pass-123!';
 
-test('profile page offers provider, model and API key', () => {
+test('the owner app never offers a provider, model or API key (the platform supplies the AI)', () => {
   const src = fs.readFileSync(path.join(ROOT, 'clinic.html'), 'utf8');
-  assert.match(src, /Connect your AI/);
-  assert.match(src, /data-ob="skip"/);
-  assert.match(src, /\$\{aiKeyFields\('profile'\)\}/);
-  assert.match(src, /<select name="model" data-ai-model>/);
-  assert.doesNotMatch(src, /Load all models/);
-  assert.match(src, /Other… \(type a model id\)/);
-  assert.match(src, /data-ai-provider>/);
+  assert.doesNotMatch(src, /Connect your AI|data-ob="skip"|aiKeyFields|data-ai-provider|data-ai-model|Load all models|Other… (type a model id)/);
 });
 
 test('a chosen model is saved with the key and can be changed without re-pasting', async () => {

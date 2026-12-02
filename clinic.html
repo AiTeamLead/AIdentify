@@ -721,58 +721,6 @@ function loginView() {
     ${meta.demoLogin?'<button class="btn-ghost" type="button" data-act="demo">Explore the sample business</button><p class="small">Local or staging only. Opens a sample owner account. No password is shown.</p>':''}
   </form></div>`}`;
 }
-const AI_PROVIDERS_FALLBACK = [
-  { id: 'openrouter', name: 'OpenRouter', models: ['anthropic/claude-sonnet-4.5', 'openai/gpt-4o', 'google/gemini-2.5-pro'], defaultModel: 'anthropic/claude-sonnet-4.5' },
-  { id: 'openai', name: 'OpenAI', models: ['gpt-4o-mini', 'gpt-4o', 'gpt-4.1'], defaultModel: 'gpt-4o-mini' },
-  { id: 'xai', name: 'xAI Grok', models: ['grok-4.5', 'grok-4', 'grok-3'], defaultModel: 'grok-4.5' },
-  { id: 'google', name: 'Google Gemini', models: ['gemini-2.5-flash', 'gemini-2.5-pro'], defaultModel: 'gemini-2.5-flash' },
-  { id: 'anthropic', name: 'Anthropic', models: ['claude-sonnet-4-5', 'claude-opus-4-1', 'claude-haiku-4-5'], defaultModel: 'claude-sonnet-4-5' },
-  { id: 'bedrock', name: 'Amazon Bedrock', models: ['global.anthropic.claude-sonnet-4-5-20250929-v1:0', 'apac.anthropic.claude-sonnet-4-20250514-v1:0', 'amazon.nova-pro-v1:0', 'amazon.nova-lite-v1:0'], defaultModel: 'global.anthropic.claude-sonnet-4-5-20250929-v1:0', regions: ['us-east-1', 'us-west-2', 'ap-south-1', 'ap-southeast-1', 'eu-central-1', 'eu-west-1'], defaultRegion: 'us-east-1' },
-];
-function aiProviders() { const l = state && state.aiKey && state.aiKey.providers; return (l && l.length) ? l : (meta.aiProviders || AI_PROVIDERS_FALLBACK); }
-// Provider + model + API key, shared by the profile page, setup step 6 and Settings.
-function aiKeyFields(ctx, opts = {}) {
-  const k = (state && state.aiKey) || {};
-  const provs = aiProviders();
-  const cur = provs.find((p) => p.id === k.provider) || provs[0];
-  const own = k.source === 'own';
-  const model = own ? (k.model || '') : '';
-  return `<label>AI provider<select name="provider" data-ai-provider>${provs.map((p) => `<option value="${esc(p.id)}" ${p.id === cur.id ? 'selected' : ''}>${esc(p.name)}</option>`).join('')}</select></label>
-    <label>Model<select name="model" data-ai-model>${modelOptions(cur, model)}</select></label>
-    <label class="ai-region" ${cur.regions ? '' : 'hidden'}>AWS region<select name="region" data-ai-region>${regionOptions(cur, own && k.provider === cur.id ? k.region : '')}</select></label>
-    <label class="model-other" ${modelIsOther(cur, model) ? '' : 'hidden'}>Model id<input name="modelOther" value="${esc(modelIsOther(cur, model) ? model : '')}" placeholder="Exact model id from the provider" autocomplete="off" spellcheck="false"></label>
-    <p class="small ai-load-msg" role="status" hidden></p>
-    <label>API key<input name="key" type="password" autocomplete="off" placeholder="${own ? 'Saved ' + esc(k.name || '') + ' key ' + esc(k.hint || '') + '. Paste a new one to replace it' : 'Paste the whole key'}" ${opts.required && !own ? 'required' : ''}></label>
-    <p class="small">The model list fills in from the provider once your key is pasted. The key is checked once, stored encrypted, and only the last 4 characters are shown.</p>`;
-}
-const liveModels = {}; // provider id -> models loaded from the provider this session
-function modelList(p) { return liveModels[p.id] || p.models || []; }
-function modelIsOther(p, m) { return !!m && !modelList(p).includes(m); }
-function modelOptions(p, sel) {
-  const list = modelList(p), def = p.defaultModel || list[0] || '';
-  const other = modelIsOther(p, sel);
-  return `<option value="" ${!sel ? 'selected' : ''}>Provider default${def ? ' (' + esc(def) + ')' : ''}</option>`
-    + `<optgroup label="${liveModels[p.id] ? 'All models on your key (' + list.length + ')' : 'Popular models'}">${list.map((m) => `<option value="${esc(m)}" ${m === sel ? 'selected' : ''}>${esc(m)}</option>`).join('')}</optgroup>`
-    + `<option value="__other" ${other ? 'selected' : ''}>Other… (type a model id)</option>`;
-}
-// Amazon Bedrock runs in one AWS region (where your models are enabled); other providers have none
-function regionOptions(p, sel) { const L = p.regions || [], cur = sel || p.defaultRegion || L[0] || ''; return L.concat(cur && !L.includes(cur) ? [cur] : []).map((r) => `<option value="${esc(r)}" ${r === cur ? 'selected' : ''}>${esc(r)}${r === 'ap-south-1' ? ' (Mumbai)' : r === 'us-east-1' ? ' (N. Virginia)' : ''}</option>`).join(''); }
-function modelFromForm(f) { return f.model === '__other' ? String(f.modelOther || '').trim() : String(f.model || '').trim(); }
-// Saves the AI choice from a form. Returns true when something was saved.
-async function saveAiFrom(f) {
-  const key = String(f.key || '').trim(), model = modelFromForm(f);
-  if (f.model === '__other' && !model) throw new Error('Type the model id, or pick one from the list.');
-  const k = (state && state.aiKey) || {};
-  const provider = f.provider || 'openrouter';
-  const region = provider === 'bedrock' ? String(f.region || '') : '';
-  if (key) { await api('/api/ai/key', { provider, key, model, region }); return true; }
-  if (k.source === 'own' && k.provider === provider && region && region !== (k.region || '')) { await api('/api/ai/key', { provider, key: '', model, region }); return true; }
-  if (k.source === 'own' && k.provider === provider && model !== (k.model || '') && !(model === '' && k.model === (aiProviders().find((p) => p.id === provider) || {}).defaultModel)) {
-    await api('/api/ai/key', { provider, key: '', model, region }); return true;
-  }
-  if (k.source === 'own' && k.provider !== provider && model) throw new Error('Paste the API key for the new provider.');
-  return false;
-}
 // ---------- Onboarding: one question at a time, 7 steps ----------
 // Field rules come from /onboarding-rules.js (window.OBRules): the same file the server uses to re-check every save.
 // Answers live in `ob`, are saved to the account on each OK, and a copy sits in this tab's sessionStorage, so
@@ -807,7 +755,7 @@ function obSteps() {
   return [
     ...(locked ? [] : [{ id: 'role', label: 'Business' }]),
     { id: 'biz', label: 'Name' }, { id: 'city', label: 'Locations' }, { id: 'services', label: 'Services & offers' },
-    { id: 'audience', label: 'Customers' }, { id: 'ai', label: 'AI key' }, { id: 'review', label: 'Review' },
+    { id: 'audience', label: 'Customers' }, { id: 'review', label: 'Review' },
   ];
 }
 function obPacks() { return (state && state.packs) || meta.packs || []; }
@@ -913,11 +861,6 @@ function obAdd(field, raw) {
 function obRemove(field, v) { ob[field] = ob[field].filter((x) => x.toLowerCase() !== String(v).toLowerCase()); obSetErr(field === 'locations' ? 'city' : field, ''); obPaintField(field); }
 function obToggle(field, v) { return obHas(field, v) ? (obRemove(field, v), true) : obAdd(field, v); }
 function obKey(n) { return `<span class="ob-n">${n}<span aria-hidden="true">→</span></span>`; }
-function obAiLine() {
-  const k = (state && state.aiKey) || {};
-  if (k.source === 'own') return `Connected · ${k.name || 'your'} key ${k.hint || ''}`;
-  return 'Not connected yet. Agents stay off until you add a key in Settings › AI & API key.';
-}
 function profileView() {
   obInit();
   const steps = obSteps(), at = Math.min(ob.step, steps.length - 1), total = steps.length;
@@ -928,7 +871,7 @@ function profileView() {
   const step = (id, body, opts = {}) => `<section class="ob-step${steps[at].id === id ? ' on' : ''}" data-step="${id}" aria-hidden="${steps[at].id === id ? 'false' : 'true'}">
       <p class="ob-q">${obKey(idx(id))}<span>${body.q}</span></p>${body.sub ? `<p class="ob-sub">${body.sub}</p>` : ''}
       <div class="ob-body">${body.html}</div>
-      ${opts.final ? '' : `<div class="ob-actions"><button class="btn ob-ok" type="button" data-ob="next">${opts.ok || 'OK'} <span aria-hidden="true">✓</span></button><span class="ob-hint">press <b>Enter ↵</b></span>${opts.skip ? `<button class="ob-skip" type="button" data-ob="skip">${opts.skip}</button>` : ''}</div>`}
+      ${opts.final ? '' : `<div class="ob-actions"><button class="btn ob-ok" type="button" data-ob="next">${opts.ok || 'OK'} <span aria-hidden="true">✓</span></button><span class="ob-hint">press <b>Enter ↵</b></span></div>`}
     </section>`;
   const roleStep = state && state.role ? '' : step('role', {
     q: 'What kind of business are you running?', sub: 'Pick one, then press OK. Your team, labels and workflow follow this. It is set once, at setup.',
@@ -941,7 +884,7 @@ function profileView() {
   const reviewRows = [
     ...(state && state.role ? [] : [['Business', ob.role === 'other' ? (ob.businessType || 'Other') : ((pk && pk.title) || '—'), 'role']]),
     ['Name', nm.ok ? nm.value : '—', 'biz'], ['Locations', ob.locations.join(', ') || '—', 'city'], ['Services', ob.services.join(', ') || '—', 'services'],
-    ['Offers', ob.offers.join(', ') || 'None yet', 'services'], ['Customers', ob.audience.join(', ') || '—', 'audience'], ['AI', obAiLine(), 'ai'],
+    ['Offers', ob.offers.join(', ') || 'None yet', 'services'], ['Customers', ob.audience.join(', ') || '—', 'audience'],
   ];
   const form = `<form class="ob-form" data-act="profile" novalidate>
     ${roleStep}
@@ -958,9 +901,7 @@ function profileView() {
     ${step('audience', { q: 'Who do you want to reach?', sub: `Tap the customers that fit, or type your own. Nothing is selected for you. Up to ${L.audience.count}.`,
       html: `${obTagsHtml('audience', 'e.g. ' + ((sug.audience || [])[0] || 'Families nearby'), 'Add a customer group', L.audience.max)}${obErr('audience')}<p class="ob-cheer" data-cheer="audience" aria-live="polite">${esc(obCheer('audience'))}</p>
         <p class="ob-lab2">Recommended for ${esc(kit ? R.clean(ob.businessType).toLowerCase() : (pk && pk.title.toLowerCase()) || 'your business')}</p>${obChips('audience', sug.audience || [])}` })}
-    ${step('ai', { q: 'Connect your AI', sub: 'Agents run on your own key and you pay the provider directly. Press OK to check the key. You can skip this and add it later in Settings › AI & API key.',
-      html: `<div class="ob-ai">${aiKeyFields('profile')}</div><p class="ob-ai-status" data-ai-status role="status" aria-live="polite" hidden></p>${obErr('ai')}` }, { ok: 'Check key & continue', skip: 'Skip for now' })}
-    ${step('review', { q: 'All set? Here’s your team brief.', sub: 'Check it once. Your team is created as soon as you confirm.',
+${step('review', { q: 'All set? Here’s your team brief.', sub: 'Check it once. Your team is created as soon as you confirm.',
       html: `<dl class="ob-review">${reviewRows.map(([k, v, id]) => `<div><dt>${k}</dt><dd>${esc(v)}</dd><button type="button" class="ob-edit" data-ob="goto" data-to="${id}" aria-label="Edit ${esc(k)}">Edit</button></div>`).join('')}</dl>
       <div class="err">${esc(err)}</div>
       <button class="btn ob-go" type="submit">${state && state.role ? 'Save' : 'Create my team'} <span aria-hidden="true">→</span></button>` }, { final: true })}
@@ -992,18 +933,6 @@ function obShow(i, opts = {}) {
   render();
   const fm = root.querySelector('.ob-form'); if (fm) fm.dataset.dir = ob.dir;
   setTimeout(() => { const sec = root.querySelector('.ob-step.on'); const f = sec && (sec.querySelector('.ob-loc-in, .ob-tag-in, .ob-input:not([hidden] *), .ob-card input:checked, .ob-card input, select, .ob-go') || sec.querySelector('input')); if (f && !(f.closest('[hidden]'))) f.focus({ preventScroll: true }); }, 40);
-}
-function obRestore(k) {
-  const f = root.querySelector('.ob-form'); if (!f) return;
-  const ps = f.querySelector('[name="provider"]'), ms = f.querySelector('[name="model"]');
-  if (ps && k.provider && ps.value !== k.provider && [...ps.options].some((o) => o.value === k.provider)) {
-    ps.value = k.provider; const pk = aiProviders().find((x) => x.id === k.provider); if (ms && pk) ms.innerHTML = modelOptions(pk, '');
-    const rg = f.querySelector('.ai-region'); if (rg && pk) { rg.hidden = !pk.regions; const rs = rg.querySelector('select'); if (rs && pk.regions) rs.innerHTML = regionOptions(pk, k.region || ''); }
-  }
-  if (ms && k.model && [...ms.options].some((o) => o.value === k.model)) ms.value = k.model;
-  const mo = f.querySelector('[name="modelOther"]'); if (mo && k.modelOther) mo.value = k.modelOther;
-  const box = f.querySelector('.model-other'); if (box && ms) box.hidden = ms.value !== '__other';
-  const key = f.querySelector('[name="key"]'); if (key && k.key) key.value = k.key;
 }
 // One check per step. Returns { ok, message, focus } and never lets a half-typed answer through.
 function obCheck(id) {
@@ -1054,35 +983,16 @@ async function obNext() {
   const form = root.querySelector('.ob-form'), id = obSteps()[ob.step].id;
   if (!obSave(form)) return;
   const c = obCheck(id); if (!c.ok) return obFail(c);
-  ['role', 'biz', 'city', 'services', 'audience', 'offers', 'ai'].forEach((k) => obSetErr(k, ''));
+  ['role', 'biz', 'city', 'services', 'audience', 'offers'].forEach((k) => obSetErr(k, ''));
   const btn = root.querySelector('.ob-step.on .ob-ok');
   obBusy = true; if (btn) btn.disabled = true;
   try {
-    if (id === 'ai') { if (!(await obCheckKey(form))) return; }
     const body = obPayload(id);
     if (body) { try { await api('/api/clinic/profile', body); } catch (e) { if (!token) { render(); return; } obSetErr(id, e.message); return; } }
     obShow(ob.step + 1);
   } finally { obBusy = false; const b = root.querySelector('.ob-step.on .ob-ok'); if (b) b.disabled = false; }
 }
 // Step 6: the key is tested against the provider before anything is marked connected. A failure never moves on.
-async function obCheckKey(form) {
-  const f = Object.fromEntries(new FormData(form).entries());
-  const box = root.querySelector('[data-ai-status]'); const say = (cls, t) => { if (box) { box.hidden = !t; box.className = 'ob-ai-status ' + cls; box.textContent = t; } };
-  const own = state && state.aiKey && state.aiKey.source === 'own';
-  if (!String(f.key || '').trim() && !own) { obSetErr('ai', 'Paste your API key and press OK, or choose “Skip for now”.'); const k = form.querySelector('[name="key"]'); if (k) k.focus(); return false; }
-  say('busy', 'Validating your key with the provider…');
-  try {
-    const saved = await saveAiFrom({ provider: f.provider, model: f.model, modelOther: f.modelOther, key: f.key, region: f.region });
-    if (saved || !own) { try { const kk = await api('/api/ai/key'); state.aiKey = { ...(state.aiKey || {}), source: kk.source, model: kk.model, provider: kk.byok ? kk.byok.provider : (state.aiKey || {}).provider, name: kk.byok ? kk.byok.name : '', hint: kk.byok ? kk.byok.hint : '', region: kk.byok ? kk.byok.region || '' : '', providers: kk.providers || aiProviders() }; } catch (e) {} }
-    const k = form.querySelector('[name="key"]'); if (k) k.value = '';
-    ob.aiSkipped = false; say('ok', '✅ API key validated successfully.'); flash('API key validated successfully.');
-    return true;
-  } catch (e) {
-    if (!token) { render(); return false; }
-    say('bad', '❌ ' + (e.message || 'Unable to validate the API key.') + ' Check the key and the selected provider, then try again.');
-    return false;
-  }
-}
 function setupView() {
   const packs = (state && state.packs) || meta.packs || [];
   const wa = (state && state.whatsapp) || {};
@@ -1095,9 +1005,8 @@ function setupView() {
     <label class="wide">Note<input name="note" placeholder="What you want help with"></label>
     <div><button class="btn" type="submit">Book a setup call</button></div></form>`;
   if (wiz === 'call') return `<div class="auth"><div class="panel" style="width:min(640px,100%)"><h1>Book a setup call</h1>${call}<p><button class="btn-ghost" type="button" data-act="go" data-screen="setup" data-wiz="1">Back to the 15-minute setup</button></p></div></div>`;
-  const steps = ['Industry', 'Business', 'Import', 'WhatsApp', 'Tone', 'AI key', 'Drafts'];
-  const head = `<p class="small">Step ${wiz} of 7 · about 15 minutes. Nothing is sent.</p><p class="small">${steps.map((s, i) => (i + 1 === Number(wiz) ? '<b>' + s + '</b>' : s)).join(' · ')}</p>`;
-  const provs = (state && state.aiKey && state.aiKey.providers) || [{ id: 'openrouter', name: 'OpenRouter' }, { id: 'openai', name: 'OpenAI' }, { id: 'xai', name: 'xAI Grok' }, { id: 'google', name: 'Google Gemini' }, { id: 'anthropic', name: 'Anthropic' }];
+  const steps = ['Industry', 'Business', 'Import', 'WhatsApp', 'Tone', 'Drafts']; const shown = Number(wiz) >= 6 ? 6 : Number(wiz); // numbering inside stays 1-7; step 6 (the old key step) is gone
+  const head = `<p class="small">Step ${shown} of 6 · about 15 minutes. Nothing is sent.</p><p class="small">${steps.map((s, i) => (i + 1 === shown ? '<b>' + s + '</b>' : s)).join(' · ')}</p>`;
   let body = '';
   if (Number(wiz) === 1) wiz = 2;
   if (Number(wiz) === 2) body = `<h1>Business details</h1>${head}<form class="stack" data-act="setup-details">
@@ -1117,15 +1026,6 @@ function setupView() {
   else if (Number(wiz) === 5) body = `<h1>A tone sample</h1>${head}<p class="sub">One message in your voice. Later drafts lean on it.</p>
     <form class="stack" data-act="setup-tone"><label>How you write<textarea name="tone" rows="4" required placeholder="Hi, just checking in. Want me to hold Thursday?"></textarea></label>
     <button class="btn" type="submit">Continue</button></form>`;
-  else if (Number(wiz) === 6) body = `<h1>Use your own AI key</h1>${head}
-    <p class="sub">Required. OpenRouter, OpenAI, xAI, Gemini or Anthropic. The key is checked once and stored encrypted. Only the last 4 characters are shown. Every agent call for this business uses that key only. You pay the provider directly.</p>
-    ${(state && state.aiKey && state.aiKey.source === 'own') ? `<p class="small" role="status">Saved ${esc(state.aiKey.name)} key ${esc(state.aiKey.hint)}. Model: ${esc(state.aiKey.model)}. ${esc(state.aiKey.label || '')}</p>` : `<p class="small">Paste a key to continue. Agent calls stay off until it is saved.</p>`}
-    <form class="stack" data-act="setup-key">
-      ${aiKeyFields('setup')}
-      <div><button class="btn" type="submit">Test & save</button></div>
-    </form>
-    ${(state && state.aiKey && state.aiKey.source === 'demo') ? '<p><button class="btn-ghost" type="button" data-act="setup-demo-key">Continue with demo key (demo only)</button></p>' : ''}
-    <p class="small">This step saves the key, then creates the first 3 drafts. Nothing is sent.</p>`;
   else body = `<h1>The first 3 drafts are waiting</h1>${head}<p class="sub">They are in Approvals. Nothing has been sent.</p>
     ${(wizDrafts || []).map((d) => `<article class="draft"><b>${esc(d.title)}</b><p>${esc(d.body)}</p></article>`).join('') || '<p class="small">Finish the earlier steps to queue them.</p>'}
     <p><button class="btn" type="button" data-act="go" data-screen="approvals">Open Approvals</button></p>${call}`;
@@ -1612,8 +1512,8 @@ function modalHtml() {
 // ---- Settings: one page, six tabs ----
 function settings() {
   if (tabs.settings === 'plan' || tabs.settings === 'reminders') tabs.settings = tabs.settings === 'plan' ? 'usage' : 'business';
-  const body = { business: setBusiness, ai: setAi, integrations: setIntegrations, usage: setUsage, privacy: setPrivacy }[tabs.settings] || setBusiness;
-  return `<h1>Settings</h1>${tabBar('settings', [['business', 'Business profile'], ['ai', 'AI & API key'], ['integrations', 'Integrations'], ['usage', 'Usage'], ['privacy', 'Privacy & data']])}${body()}`;
+  const body = { business: setBusiness, integrations: setIntegrations, usage: setUsage, privacy: setPrivacy }[tabs.settings] || setBusiness;
+  return `<h1>Settings</h1>${tabBar('settings', [['business', 'Business profile'], ['integrations', 'Integrations'], ['usage', 'Usage'], ['privacy', 'Privacy & data']])}${body()}`;
 }
 function setCatalogue() {
   const rows = state.flow.catalogue || [], W = FW();
@@ -1678,17 +1578,6 @@ function updateBusinessLocationSummary(form) {
   const selected = [...form.querySelectorAll('input[name="locations"]:checked')].map((input) => input.value);
   summary.textContent = selected.join(', ') || 'Select locations';
 }
-function setAi() {
-  const k = state.aiKey || { source: 'none' };
-  const using = k.source === 'own' ? `Connected: your own ${k.name} key (${k.hint}). Model: ${k.model}. ${k.label || ''}` : (k.label || 'No AI key yet. Agent calls stay off until you save one.');
-  return `<form class="card stack" data-act="ai-key" style="padding:14px">
-      <b>AI & API key</b>
-      <p class="small" role="status"><span class="pill ${k.source === 'own' ? 'approved' : 'pending'}">${k.source === 'own' ? 'Connected' : k.source === 'demo' ? 'Demo key' : 'Not connected'}</span> ${esc(using)}</p>
-      ${aiKeyFields('settings')}
-      <div><button class="btn" type="submit">Test & save</button>${k.source === 'own' ? ' <button class="btn-danger" type="button" data-act="ai-key-del">Remove key</button>' : ''}</div>
-    </form>`;
-}
-// Integrations: status + Connect / Reconnect / Disconnect for each account, loaded from /api/connectors.
 const INTEGRATIONS = [
   ['gmail', 'Gmail', 'Send approved follow-ups and invoices from your own mailbox.'],
   ['gcal', 'Google Calendar', 'Put bookings on your calendar.'],
@@ -1976,14 +1865,14 @@ function marketingGuide() {
       ['<b>Chief</b> takes your request and hands it to the right agent: Front Desk (enquiries, bookings), Follow-up, Reviews, Social Media, Billing.', 'The agent writes a <b>draft</b>. It appears in Approvals (and in Chief with Approve / Deny / Always allow).', 'You approve. Only then is anything sent or posted. “Always allow” saves a rule for that kind of action.', '<b>Skills</b> are your standing instructions (“Always sign off as Team ' + esc(state.biz || 'Agency') + '”). Every agent follows them.', 'Settings › Usage shows what the AI cost.'],
       'You: “Draft a Diwali post and remind unpaid clients.” Chief: two drafts, both waiting for you.',
       'Work is prepared for you; you stay in control.',
-      'Add your AI key in Settings › AI & API key first. Without it agents cannot write.'],
+      'Your AI is included. Nothing to set up: agents can write as soon as your business is set up.'],
   ];
   return `<h1>Guide</h1><p class="sub">The working handbook for ${esc(state.biz || 'your agency')} (${esc(state.roleTitle || 'Digital marketing agency')}). Twelve steps, from the first lead to renewal. Each step is marked ${now}, ${part} or ${plan}, so you know what the app does today.</p>
     <ol class="guide">${S.map(([t, tag, where, how, ex, out, chk]) => `<li><b>${esc(t)}</b> ${tag}<p><b>Where:</b> ${where}</p><ul>${how.map((x) => `<li>${x}</li>`).join('')}</ul><p><b>Example:</b> ${ex}</p><p><b>Result:</b> ${out}</p><p><b>Check:</b> ${chk}</p></li>`).join('')}</ol>
     <h2>A normal day</h2>
     <ol class="guide small-gap"><li>Morning: Dashboard. Then Front Desk › Pipeline: work the Hot leads and everything marked “Follow-up due”.</li><li>Approvals: approve or reject what the team drafted overnight.</li><li>Social Media: check this week’s calendar; draft what is missing.</li><li>Afternoon: strategy calls. Mark each one completed and create the invoice.</li><li>Evening: Billing: mark payments, queue reminders. Ask Chief: “What should I do tomorrow?”</li></ol>
     <h2>First week checklist</h2>
-    <ol class="guide small-gap"><li>Settings › AI & API key: add your key.</li><li>Settings › Integrations: connect WhatsApp by QR (free), then Gmail and your social pages.</li><li>Import your clients (Settings › Privacy & data › Import a CSV).</li><li>Add two Skills so messages sound like your agency.</li><li>Draft this month’s festival posts in Social Media.</li></ol>`;
+    <ol class="guide small-gap"><li>Settings › Integrations: connect WhatsApp by QR (free), then Gmail and your social pages.</li><li>Import your clients (Settings › Privacy & data › Import a CSV).</li><li>Add two Skills so messages sound like your agency.</li><li>Draft this month’s festival posts in Social Media.</li></ol>`;
 }
 // Guide: the workflow of this business, in its own words.
 function guidePage() {
@@ -2031,10 +1920,10 @@ function guidePage() {
       <tr><td><b>Billing & Invoicing</b></td><td>Invoices, payment links, reminders.</td></tr>
       <tr><td><b>Approvals</b></td><td>Nothing is sent or posted until you approve it here.</td></tr>
       <tr><td><b>Skills</b></td><td>Instructions your AI team follows in every draft.</td></tr>
-      <tr><td><b>Settings</b></td><td>Business profile, AI key, Integrations (WhatsApp by QR, Gmail, social), Usage, Privacy & data.</td></tr>
+      <tr><td><b>Settings</b></td><td>Business profile, Integrations (WhatsApp by QR, Gmail, social), Usage, Privacy & data.</td></tr>
     </tbody></table></div>
     <h2>First week checklist</h2>
-    <ol class="guide small-gap"><li>Settings › AI & API key: add your key so the team can write drafts.</li><li>Settings › Integrations: connect WhatsApp with the QR code (free), then Gmail and your social pages.</li><li>Add or import your ${esc(who)} (Settings › Privacy & data › Import a CSV).</li><li>Add two Skills so messages sound like you.</li><li>Ask Chief: “What should I do today?”</li></ol>`;
+    <ol class="guide small-gap"><li>Settings › Integrations: connect WhatsApp with the QR code (free), then Gmail and your social pages.</li><li>Add or import your ${esc(who)} (Settings › Privacy & data › Import a CSV).</li><li>Add two Skills so messages sound like you.</li><li>Ask Chief: “What should I do today?”</li></ol>`;
 }
 // Usage: counted from every AI call this account made, plus what the provider itself reports for the key.
 let usageLive = null, usageBusy = false;
@@ -2054,8 +1943,8 @@ function setUsage() {
     ? `<div class="kpis"><div class="tile"><div class="k">Spent on this key (OpenRouter)</div><div class="v">${usd(p.usedUsd)}</div><div class="hint">${p.usedInr == null ? '' : inr(p.usedInr) + ' · '}all apps using this key</div></div>
         <div class="tile"><div class="k">This month / today</div><div class="v">${usd(p.monthUsd)} / ${usd(p.todayUsd)}</div><div class="hint">as reported by OpenRouter</div></div>
         <div class="tile"><div class="k">Credit left</div><div class="v">${p.remainingUsd == null ? 'No limit set' : usd(p.remainingUsd)}</div><div class="hint">${p.limitUsd == null ? 'Set a limit on openrouter.ai to cap spend' : 'limit ' + usd(p.limitUsd)}</div></div></div>`
-    : `<p class="small" role="status">${p.reason === 'no_key' ? 'No AI key connected yet, so nothing is counted. Add your OpenRouter key in <button class="linkbtn" type="button" data-act="tab" data-screen="settings" data-tab="ai">Settings › AI & API key</button>: this page then shows what OpenRouter says the key has spent (total, this month, today, credit left) and the exact tokens and cost of every call by Chief and each agent.' : p.reason === 'not_reported' ? 'This provider does not report spend for a key. The numbers below are counted from every call this account made.' : p.reason === 'test_key' ? 'Test key: provider spend is not read.' : 'OpenRouter could not be reached just now (' + esc(p.reason || 'unknown') + '). The numbers below are counted by AIdentify.'}</p>`;
-  return `<h2>AI usage and cost</h2><p class="sub">${esc(k.label || 'Usage on your own key, paid to your AI provider.')} <button class="btn-ghost" type="button" data-act="usage-refresh">Refresh</button></p>
+    : `<p class="small" role="status">${p.reason === 'no_key' ? 'AI is included with your plan. The numbers below are counted by AIdentify from every call this account made.' : p.reason === 'not_reported' ? 'This provider does not report spend for a key. The numbers below are counted from every call this account made.' : p.reason === 'test_key' ? 'Test key: provider spend is not read.' : 'OpenRouter could not be reached just now (' + esc(p.reason || 'unknown') + '). The numbers below are counted by AIdentify.'}</p>`;
+  return `<h2>AI usage and cost</h2><p class="sub">${esc(k.label || 'AI is included with your plan.')} <button class="btn-ghost" type="button" data-act="usage-refresh">Refresh</button></p>
     ${prov}
     <h2>Counted by AIdentify this month</h2>
     <div class="kpis">
@@ -2313,13 +2202,8 @@ function render() {
   }
   if (toast) body += `<div class="toast" role="status">${esc(toast)}</div>`;
   const navTop = (root.querySelector('.side') || {}).scrollTop || 0;
-  // keep the onboarding AI fields (provider, model, pasted key) across a re-render
-  const obf = root.querySelector('.ob-form');
-  const obKeep = obf ? Object.fromEntries(['provider', 'model', 'modelOther', 'key', 'region'].map((n) => { const el = obf.querySelector(`[name="${n}"]`); return [n, el ? el.value : '']; })) : null;
   root.innerHTML = body;
-  if (obKeep) obRestore(obKeep);
   const navEl = root.querySelector('.side'); if (navEl) navEl.scrollTop = navTop;
-  if (root.querySelector('select[data-ai-model]')) setTimeout(primeModels, 0);
   syncMini(); syncBot();
   if (tourAt >= 0) { const b = root.querySelector(`.nav [data-tour="${TOUR[tourAt][0]}"]`); if (b) b.classList.add('tour-on'); }
   const mf = root.querySelector('.modal input:not([type=hidden]), .modal select'); if (mf && !root.contains(document.activeElement)) mf.focus();
@@ -2589,33 +2473,9 @@ async function act(name, el) {
     }
     if (name === 'setup-tone') {
       wizTone = new FormData(el).get('tone') || '';
-      wiz = 6; screen = 'setup'; render(); return;
-    }
-    if (name === 'setup-key') {
-      const f = Object.fromEntries(new FormData(el).entries());
-      const key = String(f.key || '').trim();
-      if (!key && !(state && state.aiKey && state.aiKey.source === 'own')) throw new Error('Paste your AI key. This step is required.');
-      await saveAiFrom(f);
       const r = await api('/api/clinic/setup/finish', { tone: wizTone, phone: wizPhone, paste: wizPaste, csv: wizCsv, ack: true });
       state = r.clinic || state; wizDrafts = r.drafts || []; wiz = 7; screen = 'setup';
       flash('Three drafts are waiting in Approvals. Nothing was sent.'); render(); return;
-    }
-    if (name === 'setup-demo-key') {
-      if (!(state && state.aiKey && state.aiKey.source === 'demo')) throw new Error('The demo key is not available on this server.');
-      const r = await api('/api/clinic/setup/finish', { tone: wizTone, phone: wizPhone, paste: wizPaste, csv: wizCsv, ack: true, demoKey: true });
-      state = r.clinic || state; wizDrafts = r.drafts || []; wiz = 7; screen = 'setup';
-      flash('Three drafts are waiting in Approvals. Nothing was sent. Demo key, demo only.'); render(); return;
-    }
-    if (name === 'ai-key') {
-      const f = Object.fromEntries(new FormData(el).entries());
-      if (!(await saveAiFrom(f))) throw new Error('Paste an API key, or change the model of the saved key.');
-      flash('Saved. Key checked and saved. Only the last 4 characters are shown. Agent calls use this key only.');
-      await reload(); screen = 'settings'; render(); return;
-    }
-    if (name === 'ai-key-del') {
-      await api('/api/ai/key/delete', {});
-      flash('Key removed.');
-      await reload(); screen = 'settings'; render(); return;
     }
     if (name === 'setup-call') {
       const f = Object.fromEntries(new FormData(el).entries());
@@ -2845,7 +2705,6 @@ root.addEventListener('click', (e) => {
   const steps = obSteps();
   if (b.dataset.ob === 'next') obNext();
   else if (b.dataset.ob === 'back') { obSave(f); ob.locQ = ''; obShow(ob.step - 1); }
-  else if (b.dataset.ob === 'skip') { const k = f.querySelector('[name="key"]'); if (k) k.value = ''; ob.aiSkipped = true; flash('Skipped. Add your AI key later in Settings › AI & API key. Agents stay off until then.'); obShow(ob.step + 1); }
   else if (b.dataset.ob === 'goto') {
     const t = steps.findIndex((x) => x.id === b.dataset.to);
     if (t < 0) return;
@@ -2871,7 +2730,6 @@ root.addEventListener('input', (e) => {
   if (t.matches('[data-loc-in]')) { ob.locQ = t.value; obSetErr('city', ''); const pos = t.selectionStart; obPaintField('locations'); const n = root.querySelector('[data-loc-in]'); if (n) n.setSelectionRange(pos, pos); return; }
   if (t.classList.contains('ob-tag-in')) { const fld = t.dataset.tagIn, c = root.querySelector(`[data-count="${fld}"]`); if (c) c.textContent = t.value.length + '/' + t.maxLength; obSetErr(fld, ''); return; }
   if (t.name === 'biz' || t.name === 'businessType') { ob[t.name] = t.value; obSetErr(t.name === 'biz' ? 'biz' : 'role', ''); obDraftSave(); obPaintPreview(); }
-  if (t.name === 'key') obSetErr('ai', '');
 });
 document.addEventListener('keydown', (e) => {
   const f = root.querySelector('.ob-form'); if (!f || !ob || e.isComposing) return;
@@ -2953,57 +2811,13 @@ root.addEventListener('click', (e) => {
 });
 root.addEventListener('change', (e) => {
   if (e.target && e.target.dataset && e.target.dataset.act === 'pick') act('pick', e.target);
-  const sel = e.target && e.target.closest && e.target.closest('select[data-ai-provider]');
-  if (sel && sel.form) {
-    const p = aiProviders().find((x) => x.id === sel.value) || {};
-    const ms = sel.form.querySelector('select[data-ai-model]'); if (ms) ms.innerHTML = modelOptions(p, '');
-    const rg = sel.form.querySelector('.ai-region'); if (rg) { rg.hidden = !p.regions; const rs = rg.querySelector('select'); if (rs && p.regions) rs.innerHTML = regionOptions(p, ''); }
-    const o = sel.form.querySelector('.model-other'); if (o) { o.hidden = true; o.querySelector('input').value = ''; }
-    const msg = sel.form.querySelector('.ai-load-msg'); if (msg) msg.hidden = true;
-    autoLoadModels(sel.form);
-  }
-  const rgs = e.target && e.target.closest && e.target.closest('select[data-ai-region]');
-  if (rgs && rgs.form) autoLoadModels(rgs.form);
   const na = e.target && e.target.matches && e.target.closest('[data-nets]');
   if (na) { const boxes = [...na.querySelectorAll('input[type=checkbox]:not([data-net-all])')], all = na.querySelector('[data-net-all]'); if (e.target === all) boxes.forEach((b) => { b.checked = all.checked; }); else all.checked = boxes.every((b) => b.checked); }
   const ws = e.target && e.target.closest && e.target.closest('select[data-who]');
   if (ws && ws.form) { const np = ws.form.querySelector('[data-newp]'); if (np) { np.hidden = !!ws.value; if (!ws.value) np.querySelector('input').focus(); } }
   const bs = e.target && e.target.closest && e.target.closest('select[data-business]');
   if (bs && bs.form) { const o = bs.form.querySelector('.biz-other'); if (o) { o.hidden = bs.value !== 'other'; const i = o.querySelector('input'); i.required = bs.value === 'other'; if (!o.hidden) i.focus(); } }
-  const ms = e.target && e.target.closest && e.target.closest('select[data-ai-model]');
-  if (ms && ms.form) { const o = ms.form.querySelector('.model-other'); if (o) { o.hidden = ms.value !== '__other'; if (!o.hidden) o.querySelector('input').focus(); } }
 });
-// The model dropdown fills itself with the provider's live list (pasted key, else the saved key).
-const modelTried = {};
-async function autoLoadModels(f) {
-  if (!f) return;
-  const ps = f.querySelector('select[data-ai-provider]'), ms = f.querySelector('select[data-ai-model]');
-  if (!ps || !ms) return;
-  const provider = ps.value, keyEl = f.querySelector('input[name="key"]'), key = (keyEl && keyEl.value || '').trim(), rgEl = f.querySelector('select[data-ai-region]'), region = provider === 'bedrock' && rgEl ? rgEl.value : '';
-  if (key && key.length < 20) return;
-  const tag = provider + ':' + region + ':' + (key ? key.slice(-6) : 'saved');
-  if (modelTried[tag]) return;
-  modelTried[tag] = true;
-  const msg = f.querySelector('.ai-load-msg');
-  ms.setAttribute('aria-busy', 'true');
-  try {
-    const d = await api('/api/ai/models', { provider, key, region });
-    if (!d.live || !d.models || !d.models.length) return;
-    liveModels[provider] = d.models;
-    if (ps.value !== provider) return; // provider changed while loading
-    const p = aiProviders().find((x) => x.id === provider) || {};
-    const keep = ms.value === '__other' ? '__other' : ms.value;
-    ms.innerHTML = modelOptions(p, keep === '__other' ? '' : (d.models.includes(keep) ? keep : ''));
-    if (keep === '__other') ms.value = '__other';
-    if (msg) msg.hidden = true;
-  } catch (err) {
-    if (/didn’t accept|didn't accept|look like an API key/.test(err.message || '') && msg) { msg.hidden = false; msg.textContent = err.message; }
-    if (/didn’t accept|didn't accept|look like an API key/.test(err.message || '')) delete modelTried[tag];
-  } finally { ms.removeAttribute('aria-busy'); }
-}
-function primeModels() { root.querySelectorAll('form select[data-ai-model]').forEach((ms) => autoLoadModels(ms.form)); }
-root.addEventListener('change', (e) => { if (e.target && e.target.name === 'key' && e.target.form && e.target.form.querySelector('select[data-ai-model]')) autoLoadModels(e.target.form); });
-root.addEventListener('paste', (e) => { if (e.target && e.target.name === 'key' && e.target.form && e.target.form.querySelector('select[data-ai-model]')) setTimeout(() => autoLoadModels(e.target.form), 0); });
 root.addEventListener('submit', (e) => { const f = e.target.closest('form[data-act]'); if (!f) return; e.preventDefault(); window.__submitter = e.submitter || null; act(f.dataset.act, f); });
 root.addEventListener('change', (e) => { const t = e.target; if (t && t.dataset && t.dataset.change) act(t.dataset.change, t); });
 root.addEventListener('input', (e) => { if (e.target.id === 'chatIn') chatDraft = e.target.value; });
