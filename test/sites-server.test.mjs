@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
+import os from 'node:os';
 import { startServer } from './helpers.mjs';
 
 const PW = 'Clinic-pass-123!';
@@ -30,8 +31,9 @@ function fakeVercel() {
 }
 
 async function boot(extra = {}) {
+  const mediaDir = fs.mkdtempSync(path.join(os.tmpdir(), 'site-media-')); // pictures made during a test go here, never into the real data/ folder
   const v = fakeVercel(); await new Promise((r) => v.srv.listen(0, '127.0.0.1', r));
-  const s = await startServer({ ...BASE_ENV, VERCEL_API_BASE: 'http://127.0.0.1:' + v.srv.address().port, VERCEL_TOKEN: 'test-token', ...extra });
+  const s = await startServer({ ...BASE_ENV, VERCEL_API_BASE: 'http://127.0.0.1:' + v.srv.address().port, VERCEL_TOKEN: 'test-token', DATA_DIR: mediaDir, ...extra });
   const email = 'owner@example.com';
   const tok = (await s.api('/api/auth/signup', { email, name: 'Dr Rao', password: PW })).d.token;
   const prof = await s.api('/api/clinic/profile', { biz: 'Smile Dental', city: 'Hyderabad', services: 'Check-up, Braces', prices: '₹500', audience: 'Families', offer: 'Free first visit', phone: '9876543210', contactEmail: 'hello@smile.example', address: 'Plot 12, Madhapur' }, tok);
@@ -41,9 +43,12 @@ async function boot(extra = {}) {
   const build = (patch = {}, say = 'make a web page for my business') => chat(`${say} [[mock:build_site ${JSON.stringify({ ...CONTENT, ...patch })}]]`);
   const pending = async () => (await s.api('/api/agents/approvals?status=pending', undefined, tok)).d.items.filter((a) => a.kind === 'site_deploy');
   const decide = (id, decision) => s.api('/api/agents/approval', { id, decision }, tok);
-  const kv = () => JSON.parse(fs.readFileSync(path.join(s.dir, 'data', 'kv.json'), 'utf8'));
-  const stop = async () => { await s.stop(); await new Promise((r) => v.srv.close(r)); };
-  return { s, v, tok, email, chat, build, pending, decide, kv, stop };
+  const kvOf = () => JSON.parse(fs.readFileSync(path.join(s.dir, 'data', 'kv.json'), 'utf8'));
+  const kv = kvOf;
+  const rows = () => { const r = Object.values(kvOf()).find((x) => x && x.k === 'as_appr:' + email); return r ? JSON.parse(r.v).filter((x) => x.kind === 'site_deploy') : []; }; // the stored site approvals, parsed
+  const made = () => { try { return fs.readdirSync(path.join(mediaDir, 'media')).filter((x) => x.endsWith('.png')).length; } catch { return 0; } }; // pictures generated so far
+  const stop = async () => { await s.stop(); await new Promise((r) => v.srv.close(r)); fs.rmSync(mediaDir, { recursive: true, force: true }); };
+  return { s, v, tok, email, chat, build, pending, decide, kv, rows, made, stop };
 }
 
 test('build_site shows a preview card, calls Vercel zero times, and nothing is published yet', async () => {
@@ -277,4 +282,64 @@ test('the Approvals page shows the page for a website and does not send an empty
   assert.match(panel, /site_deploy/, 'the list knows about websites');
   assert.match(panel, /<iframe[^>]*sandbox=""/, 'an empty-sandbox preview in the list');
   assert.match(panel, /Object\.keys\(edit\)\.length/, 'an edit is only sent when a field was changed');
+});
+
+// ---- SITE-1.2: pictures on the page ----
+const IMG = /<img class="(?:himg|aimg|banner)" src="data:image\/jpeg;base64,[A-Za-z0-9+/=]+"/g;
+const IDEAS = { hero: 'a bright treatment room', about: 'a friendly dentist', banner: 'clean instruments on a tray' };
+
+test('SITE-1.2: the preview has three pictures; what is published is exactly that page; the picture copies never reach the browser or outlive the decision', async () => {
+  const t = await boot();
+  try {
+    const r = await t.build({ images: IDEAS });
+    const a = r.d.approvals.find((x) => x.kind === 'site_deploy');
+    assert.equal((a.preview.match(IMG) || []).length, 3, 'hero, about and banner');
+    assert.match(a.preview, /alt="a bright treatment room"/);
+    assert.match(a.preview, /img-src data:;/);
+    assert.ok(a.preview.length < 700_000, 'within the size cap: ' + a.preview.length);
+    assert.ok(!('imgs' in a), 'the chat response does not carry the reuse copies');
+    assert.ok(r.d.steps.some((s) => s.k === 'image' && /3 pictures/.test(s.t)), JSON.stringify(r.d.steps));
+    assert.equal(t.made(), 3, 'three pictures were generated (mock provider)');
+    const list = (await t.s.api('/api/agents/approvals?status=pending', undefined, t.tok)).d.items.find((x) => x.id === a.id);
+    assert.ok(!('imgs' in list) && !JSON.stringify(list).includes('"imgs"'), 'the approvals list does not carry them either');
+    assert.ok(t.rows().some((x) => x.status === 'pending' && x.imgs && Object.keys(x.imgs).length === 3), 'kept on the pending row so the next build can reuse them');
+    const ok = await t.decide(a.id, 'approve');
+    assert.equal(ok.d.approval.status, 'done', JSON.stringify(ok.d));
+    assert.equal(t.v.calls[0].body.files[0].data, a.preview, 'the published bytes are the previewed page, pictures included');
+    assert.equal(t.v.calls[0].body.files.length, 1);
+    assert.ok(t.rows().length === 1 && t.rows().every((x) => !x.imgs && !x.preview), 'dropped once decided: ' + JSON.stringify(t.rows().map((x) => Object.keys(x))));
+  } finally { await t.stop(); }
+});
+
+test('SITE-1.2: a text-only change keeps the pictures (no new image calls); a changed picture idea makes just that one again; declining drops the copies', async () => {
+  const t = await boot();
+  try {
+    await t.build({ images: IDEAS });
+    assert.equal(t.made(), 3);
+    const r2 = await t.build({ images: IDEAS, headline: 'Dental care your whole family will like' });
+    const a2 = r2.d.approvals.find((x) => x.kind === 'site_deploy');
+    assert.match(a2.preview, /Dental care your whole family will like/);
+    assert.equal(t.made(), 3, 'nothing was generated again');
+    assert.ok(r2.d.steps.some((s) => s.k === 'image' && /3 kept from the last version/.test(s.t)), JSON.stringify(r2.d.steps));
+    const r3 = await t.build({ images: { ...IDEAS, about: 'a smiling family in a waiting room' } });
+    assert.equal(t.made(), 4, 'only the changed picture was made again');
+    assert.ok(r3.d.steps.some((s) => s.k === 'image' && /2 kept from the last version/.test(s.t)), JSON.stringify(r3.d.steps));
+    const a3 = r3.d.approvals.find((x) => x.kind === 'site_deploy');
+    assert.equal((await t.pending()).length, 1, 'the older versions were replaced');
+    await t.decide(a3.id, 'deny');
+    assert.ok(t.rows().length >= 1 && t.rows().every((x) => !x.imgs && !x.preview), 'declined or replaced: no page and no copies are kept');
+    assert.equal(t.v.calls.length, 0);
+  } finally { await t.stop(); }
+});
+
+test('SITE-1.2: a picture idea with a link, phone number or placeholder is refused like any other words', async () => {
+  const t = await boot();
+  try {
+    for (const [images, re] of [[{ hero: 'a shop at [shop name]' }, /placeholder/i], [{ about: 'see https://evil.example' }, /link|contact/i], [{ banner: 'call 98765 43210' }, /phone|number|contact/i]]) {
+      const r = await t.build({ images });
+      assert.equal((r.d.approvals || []).length, 0, JSON.stringify(images));
+      assert.match(String(r.d.answer), re, JSON.stringify(images) + ' -> ' + r.d.answer);
+    }
+    assert.equal(t.made(), 0, 'nothing is generated for a request that is refused');
+  } finally { await t.stop(); }
 });

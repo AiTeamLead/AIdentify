@@ -1,5 +1,31 @@
 # Fix report — v2.15.12 (30 Nov 2026), earlier versions below
 
+## SITE-1.1 / SITE-1.2 — Website template v2 and pictures on the page
+
+| Problem | Cause | Fix |
+|---|---|---|
+| The page was plain text with three colour themes and no pictures | `renderSite` in `lib/sites.js` had no image slot and the CSP allows only `img-src data:` | **SITE-1.1** (`lib/sites.js`): three more themes (`ocean`, `rose`, `forest`), an optional "How it works" section (max 3 steps, same text rules as every other word), a "Find us" block from the saved address and city, a hero band and a stronger contact section. Optional sections appear only when there is something true to show; no invented stats or testimonials. **SITE-1.2** (new `lib/site-images.js`): three pictures (hero, about, banner) made with the existing `generateImage()` and the account's own AI key, cropped and compressed to JPEG and inlined as `data:` URIs, so the page is still one `index.html` and the hash the owner approves covers the pictures. |
+
+How it is kept safe (covered by tests):
+- **The model cannot steer the picture.** It gives one short line per picture (checked like all other words: no links, phone numbers or `[placeholders]`). The prompt is built in `lib/site-images.js` with a fixed style prefix ("no text, no logos…").
+- **Always has pictures.** When there is no image key, the call fails, or it takes longer than `SITE_IMAGE_MS` (default 35 s), that picture is a designed card (`brandCard`, no AI) in the theme colour, so building never fails because of pictures. Hero and about cards are drawn square, so cropping never cuts the start of the text. The tool result tells Chief, and so the owner, which pictures are cards.
+- **Only a JPEG `data:` URI can reach `<img src>`**; anything else is dropped. The CSP is unchanged.
+- **No re-billing on small edits.** A picture whose prompt did not change is reused from the pending version. The copies live only on the pending approval row and are deleted when it is decided or replaced; they are never sent to the browser (the approvals list and chat response are checked).
+- **Size.** No pictures: under 40 KB as before. With pictures the cap is `MAX_PAGE` (700,000 characters); over it, the banner, then about, then hero are dropped (`renderSiteFit`). A real page with three designed cards is about 80 KB.
+
+Verified:
+- Full suite, `npm test`: 351 tests, 340 passed, 0 failed, 11 skipped. This run was before one last fix (card shape, below); after it the three site test files were run again: 39 tests, 39 passed. The full suite was not run a second time.
+- New tests: `test/site-images.test.mjs` (10, injected image functions, no live key), 4 template tests in `test/sites-unit.test.mjs`, 3 through the real server in `test/sites-server.test.mjs` (preview has three pictures; published bytes equal the previewed page; a text-only change makes no new image calls and a changed idea makes one; the copies never appear in the list or the chat response and are gone after Approve or Deny). The tests were written together with the code, not run against the old code first. One of my own assertions was found passing for the wrong reason (searching a JSON string for `"imgs"`) and was rewritten to parse the stored rows.
+- Server tests now set `DATA_DIR` to a temp folder, because `lib/media.js` otherwise writes pictures into the repository's real `data/media`.
+- Visual check: a real page with designed cards was rendered and screenshotted in Edge at 1280 px and in a 390 px frame. It found a bug: the wide card was cropped to 4:3 and square, cutting off the start of the text. Fixed (square cards for those slots) and covered by a test. On the phone the pictures stack above the text and nothing scrolls sideways. Lazy-loaded pictures do not appear in a headless screenshot, so the check was repeated with `loading="lazy"` removed.
+
+**UNVERIFIED — a human must run these.**
+- Real AI pictures with a live OpenRouter, OpenAI or Bedrock key: quality, how they look for several industries, cost, and that three pictures in parallel plus the model call fit inside Vercel's 60 s function limit.
+- A real publish of a page with pictures (about 0.1–0.7 MB of HTML) to Vercel with a real `VERCEL_TOKEN`.
+- Whether Postgres/Neon accepts approval rows that carry a preview and picture copies of that size (the file store was tested).
+- The new themes and layout on a real phone and with real business wording.
+- Pictures made during a build are also saved by `generateImage` in the media folder (on Vercel `/tmp`); they are not cleaned up here.
+
 ## SITE-1.0 — Chief builds a business web page; the owner approves; the app publishes it to Vercel
 
 | Problem | Cause | Fix |
