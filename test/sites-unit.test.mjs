@@ -162,3 +162,48 @@ test('renderSite: the hero keeps the side padding of .wrap (a shorthand padding 
   assert.match(html, /\.hero\{padding-top:72px;padding-bottom:56px\}/);
   assert.match(html, /@media\(max-width:560px\)\{\.hero\{padding-top:48px;padding-bottom:36px\}/);
 });
+
+// ---- SITE-1.1: template v2 (more themes, "How it works", "Find us") ----
+const EMAIL = resolveContact({ channel: 'email', facts: FACTS, said: '' });
+
+test('SITE-1.1: six themes, each with a complete palette, and cleanContent accepts them all', () => {
+  assert.deepEqual(Object.keys(THEMES).sort(), ['bold', 'forest', 'fresh', 'ocean', 'rose', 'warm']);
+  for (const [k, t] of Object.entries(THEMES)) {
+    for (const f of ['bg', 'ink', 'mute', 'brand', 'on', 'soft', 'line']) assert.match(t[f], /^#[0-9a-f]{6}$/i, `${k}.${f}`);
+    assert.equal(cleanContent({ ...GOOD, theme: k }).content.theme, k);
+    assert.ok(renderSite({ content: cleanContent({ ...GOOD, theme: k }).content, contact: EMAIL, facts: FACTS }).includes(THEMES[k].brand), k);
+  }
+});
+
+test('SITE-1.1: steps are optional, capped at 3, and held to the same rules as other words', () => {
+  assert.deepEqual(cleanContent(GOOD).content.steps, []);
+  const ok = cleanContent({ ...GOOD, steps: [{ title: 'Message us', text: 'Tell us what you need.' }, 'Pick a time', { title: 'Visit' }, { title: 'fourth is dropped' }] });
+  assert.equal(ok.ok, true, JSON.stringify(ok));
+  assert.equal(ok.content.steps.length, 3);
+  for (const [steps, re] of [
+    [[{ title: 'Call 98765 43210' }], /phone|number|contact/i],
+    [[{ title: 'Step [one]' }], /placeholder/i],
+    [[{ title: 'Visit', text: 'See https://example.com' }], /link|contact/i],
+    [[{ title: '' }], /steps\[0\]\.title/],
+  ]) { const r = cleanContent({ ...GOOD, steps }); assert.equal(r.ok, false, JSON.stringify(steps)); assert.match(r.error, re); }
+});
+
+test('SITE-1.1: "How it works" and "Find us" appear only when there is something true to show', () => {
+  const full = renderSite({ content: cleanContent({ ...GOOD, steps: [{ title: 'Message us', text: 'Tell us what you need.' }, { title: 'Visit' }] }).content, contact: EMAIL, facts: FACTS });
+  assert.match(full, /<h2>How it works<\/h2>/);
+  assert.match(full, /class="step"><b>Message us<\/b><span>Tell us what you need\.<\/span>/);
+  assert.match(full, /<h2>Find us<\/h2><p class="place">Plot 12, Madhapur, Hyderabad<\/p>/);
+  assert.match(full, /class="eyebrow">Hyderabad</);
+  const bare = renderSite({ content: cleanContent(GOOD).content, contact: EMAIL, facts: { biz: 'Smile Dental' } });
+  assert.doesNotMatch(bare, /How it works|Find us|eyebrow">/);
+  assert.match(bare, /id="contact"/);
+});
+
+test('SITE-1.1: the new fields are escaped like everything else', () => {
+  const evil = '<script>alert(1)</script>';
+  const c = cleanContent({ ...GOOD, steps: [{ title: evil, text: evil }] }).content;
+  const html = renderSite({ content: c, contact: EMAIL, facts: { ...FACTS, address: evil, city: evil } });
+  assert.doesNotMatch(html, /<script/i);
+  assert.match(html, /&lt;script&gt;/);
+  assert.ok(html.length < 40_000);
+});
