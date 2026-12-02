@@ -221,12 +221,60 @@ test('only Chief in the workplace chat gets build_site: not an agent chat, not t
     // the prompt: Chief has the website playbook, agents and the owner-app chat do not
     const chief = String((await t.chat('[[mock:echo_system]]')).d.answer);
     assert.match(chief, /build_site/); assert.match(chief, /ask_user/); assert.match(chief, /never write HTML/i);
-    assert.match(chief, /Websites:/);
+    assert.match(chief, /Websites: when the user asks for a web page/);
     const ag = String((await t.chat('[[mock:echo_system]]', { agent_id: 1 })).d.answer);
-    assert.doesNotMatch(ag, /Websites:/);
     const oa = String((await t.s.api('/api/clinic/chat', { message: '[[mock:echo_system]]' }, t.tok)).d.answer);
-    assert.doesNotMatch(oa, /Websites:/);
+    for (const p of [ag, oa]) {
+      assert.doesNotMatch(p, /Websites: when the user asks for a web page/, 'no website playbook here');
+      assert.match(p, /Websites: you cannot build or publish a website from here/, 'told to send the owner to the Chief panel');
+      assert.match(p, /never write HTML/i);
+    }
     // the scope rule explicitly allows this feature (the page is built by the app, not written as code by Chief)
     assert.match(chief, /So is building the business's own web page with the build_site tool/);
   } finally { await t.stop(); }
+});
+
+test('only the single-item approve route (which shows the page) can approve a website; batch and the owner-app route refuse', async () => {
+  const t = await boot();
+  try {
+    const a = (await t.build()).d.approvals.find((x) => x.kind === 'site_deploy');
+    const batch = await t.s.api('/api/agents/approvals/batch', { ids: [a.id], decision: 'approve' }, t.tok);
+    assert.equal(batch.status, 200, JSON.stringify(batch.d));
+    assert.equal(batch.d.results[0].status, 'pending', 'batch approve leaves it waiting');
+    assert.match(batch.d.results[0].result, /review the page/i);
+    const viaOwnerApp = await t.s.api('/api/clinic/decide', { id: a.id, decision: 'approve' }, t.tok);
+    assert.equal(viaOwnerApp.d.approval.status, 'pending', JSON.stringify(viaOwnerApp.d));
+    assert.equal(t.v.calls.length, 0, 'Vercel is not called from those routes');
+    assert.equal((await t.pending()).length, 1, 'still waiting for the owner to look at it');
+    // declining from anywhere is safe
+    const rej = await t.s.api('/api/agents/approvals/batch', { ids: [a.id], decision: 'reject' }, t.tok);
+    assert.equal(rej.d.results[0].status, 'declined');
+    // the single route (chat card and Approvals page, both show the page) still works
+    const b = (await t.build({ headline: 'A second headline for the clinic' })).d.approvals.find((x) => x.kind === 'site_deploy');
+    const ok = await t.decide(b.id, 'approve');
+    assert.equal(ok.d.approval.status, 'done', JSON.stringify(ok.d));
+    assert.equal(t.v.calls.length, 1);
+  } finally { await t.stop(); }
+});
+
+test('with no Vercel token the owner is told before they review: the tool result and the card both say publishing is not set up', async () => {
+  const t = await boot({ VERCEL_TOKEN: '' });
+  try {
+    const r = await t.build();
+    const a = (r.d.approvals || []).find((x) => x.kind === 'site_deploy');
+    assert.ok(a, JSON.stringify(r.d).slice(0, 300));
+    assert.equal(a.canPublish, false);
+    assert.match(String(r.d.answer), /not set up|VERCEL_TOKEN/i, 'Chief is told, so it can tell the owner');
+    assert.equal((await t.pending())[0].canPublish, false);
+  } finally { await t.stop(); }
+  const ok = await boot();
+  try { assert.equal((await ok.build()).d.approvals.find((x) => x.kind === 'site_deploy').canPublish, true); } finally { await ok.stop(); }
+});
+
+test('the Approvals page shows the page for a website and does not send an empty edit', () => {
+  const src = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  const panel = src.match(/async function apprPanel\(\)\{[\s\S]*?\n  load\(\)\}/)[0];
+  assert.match(panel, /site_deploy/, 'the list knows about websites');
+  assert.match(panel, /<iframe[^>]*sandbox=""/, 'an empty-sandbox preview in the list');
+  assert.match(panel, /Object\.keys\(edit\)\.length/, 'an edit is only sent when a field was changed');
 });

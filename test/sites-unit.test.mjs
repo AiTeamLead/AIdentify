@@ -144,3 +144,21 @@ test('chat page: the preview is a fully sandboxed iframe, the page is never save
   assert.doesNotMatch(mapped, /preview/, 'preview HTML is not copied into the saved message');
   assert.match(src, /a\.kind==='site_deploy'\?'':`<button type="button" class="btn gh sm wp-always"/);
 });
+
+test('cleanContent: prices and ranges are fine, phone numbers are not', () => {
+  for (const ok of ['Braces from 25000 - 45000', 'Braces from ₹25000-45000', 'Check-up ₹500', 'Pin code 500081', 'Open since 1998, 2 branches', '₹1,00,000 packages']) {
+    const r = cleanContent({ ...GOOD, tagline: ok });
+    assert.equal(r.ok, true, ok + ' -> ' + r.error);
+  }
+  for (const bad of ['Call 98765 43210 today', 'Call +91 98765 43210', 'Landline 040-2345-6789', 'WhatsApp 9876543210']) {
+    assert.equal(cleanContent({ ...GOOD, tagline: bad }).ok, false, bad);
+  }
+});
+
+test('renderSite: the hero keeps the side padding of .wrap (a shorthand padding on .hero used to push the headline to the screen edge)', () => {
+  const c = cleanContent(GOOD).content;
+  const html = renderSite({ content: c, contact: resolveContact({ channel: 'email', facts: FACTS, said: '' }), facts: FACTS });
+  assert.doesNotMatch(html, /\.hero\{padding:/, 'use padding-top and padding-bottom only, so .wrap keeps its left and right padding');
+  assert.match(html, /\.hero\{padding-top:72px;padding-bottom:56px\}/);
+  assert.match(html, /@media\(max-width:560px\)\{\.hero\{padding-top:48px;padding-bottom:36px\}/);
+});
