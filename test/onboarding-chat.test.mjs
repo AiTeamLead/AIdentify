@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { startServer } from './helpers.mjs';
+import { startServer, ROOT } from './helpers.mjs';
 import { turn } from '../lib/onboarding-chat.js';
 import '../lib/onboarding-rules.js';
 
@@ -191,5 +191,35 @@ test('after the team exists the route answers "done" and never throws, messages 
     await say(b.tok, '');
     const long = await say(b.tok, 'dental clinic ' + 'very long '.repeat(80));
     assert.equal(long.status, 200, JSON.stringify(long.d));
+  } finally { await s.stop(); }
+});
+
+test('the page asks nothing itself: a chat box that talks to /api/clinic/onboard, with no option widgets, no key step and no client-side draft (ONB-7.3)', () => {
+  const html = fs.readFileSync(path.join(ROOT, 'clinic.html'), 'utf8');
+  assert.match(html, /\/api\/clinic\/onboard/);
+  assert.match(html, /data-act="onboard"/);
+  assert.match(html, /role="log"/, 'the conversation is a live region for screen readers');
+  assert.match(html, /aria-label="Your answer"/);
+  // nothing to click or pick: no cards, chips, tag boxes, city list, step buttons or radio groups for the industry
+  assert.doesNotMatch(html, /ob-cards|ob-chip|ob-tag|ob-loc|ob-step|data-ob=|name="role"/);
+  // no AI key anywhere in the owner page, and the old browser-side draft is gone
+  assert.doesNotMatch(html, /aaas_ob_draft|Connect your AI|aiKeyFields|Use your own AI key/);
+  // the page carries no question order and no field list of its own
+  assert.doesNotMatch(html, /obSteps|obCheck|obPayload|obNext/);
+  // Back, Start over and the setup-call and sign-out links remain
+  assert.match(html, /data-cb="back"/); assert.match(html, /data-cb="restart"/);
+  assert.match(html, /Prefer a setup call\?/);
+});
+
+test('an answer typed as the very first message (the opening request never arrived) is read as an answer, not answered with the greeting', async () => {
+  const { s, account, say } = await boot();
+  try {
+    const a = await account();
+    const r = await say(a.tok, 'we run a dental clinic');
+    assert.equal(r.status, 200, JSON.stringify(r.d));
+    assert.equal(r.d.step, 'biz'); assert.match(text(r), /dental clinic/i);
+    const b = await account();
+    const g = await say(b.tok, '12345');
+    assert.equal(g.d.step, 'type', 'a number is not a kind of business'); assert.match(text(g), /could not tell what kind of business/i);
   } finally { await s.stop(); }
 });
