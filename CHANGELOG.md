@@ -5,6 +5,23 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+- **Onboarding is a conversation.** Chief asks six questions in a chat and the owner types the answers; the option cards, chips, tag boxes and
+  city picker are gone. The order is set by the server, so it works with no AI. Answers are checked with the same rules as before, a
+  half-finished conversation resumes on any device, and typing `back`, `start over` or `change services` works. New route:
+  `POST|GET /api/clinic/onboard`.
+- **AI is included for owners.** The server's own key serves every owner; no one is asked for a key. A per-owner daily allowance now applies
+  even with no pool budget. `OWNER_AI_BYOK_ONLY=1` brings back the old bring-your-own-key rule.
+- A placeholder key (`keyyy`, empty, `changeme`, …) counts as "no key": the app answers from records and templates and no longer fails
+  every call with a provider 401.
+
+### Removed
+- The owner-facing AI key screens: the onboarding step, the setup wizard's key step (the wizard is 6 steps), Settings → AI & API key,
+  and the "AI key" items in the Chief menu and settings. The `/api/ai/key` routes stay for agency and staff use.
+
+### Added
+- `.env.example` (it was missing, which broke the CI step that copies it).
+
 ## [2.15.12] - 2026-11-27 — sign-in no longer breaks when the database password is wrong
 
 ### Fixed

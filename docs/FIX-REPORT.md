@@ -1,5 +1,42 @@
 # Fix report — v2.15.12 (30 Nov 2026), earlier versions below
 
+## ONB-7.0 – ONB-7.3 — Chief runs onboarding as a conversation; owners never get an AI key
+
+| Problem | Cause | Fix |
+|---|---|---|
+| Onboarding was a 7-step form of cards, chips and tag boxes. The owner wanted Chief to ask and the owner to answer. | `clinic.html` `profileView()` and the `ob*` form code. Chief had no tool that writes profile fields, and with no AI key the AI loop never runs. | **ONB-7.2** `lib/onboarding-chat.js` + `POST/GET /api/clinic/onboard` (route in `lib/clinic.js`): a scripted step machine (kind of business, name, cities, services, offers, customers, brief). The server sets the order, so it works with no AI. Every answer is checked with `OBRules`, so the wording of every refusal is the old form's. **ONB-7.3** the page is now only a chat box; the form, its styles and its listeners are gone. |
+| Owners were asked for an AI key (onboarding step, setup wizard step, Settings tab, Chief menu) and AI features were refused without one. | `clinicAiBlock` and the `setup/finish` gate in `lib/aikeys.js` / `lib/clinic.js` accepted only an owner's own key. | **ONB-7.1** The server's key serves owners (`source: 'platform'`, "Included with your plan"). No owner key UI remains (the wizard is 6 steps). `OWNER_AI_BYOK_ONLY=1` brings the old rule back. `/api/ai/key` stays for agency/staff. |
+| The placeholder key `keyyy` would make every AI call fail with a real provider 401. | `providerOn` only checked "not empty". | **ONB-7.0** `realKey()` in `lib/llm.js`: empty values and placeholders (`keyyy`, `changeme`, `your-key-here`, …) mean "no key", so the app answers from records and templates. Settings shows them as "not set". |
+| Once every owner uses one server key, nothing capped one owner's spend unless a pool budget was set. | `poolCheck` returned at once when `PLATFORM_AI_BUDGET_USD` was unset. | **ONB-7.1** The per-owner daily limits (`PLATFORM_AI_USER_DAILY_CALLS` 60, `PLATFORM_AI_USER_DAILY_USD` 0.5) apply whenever the server has a real key. The pool budget and daily cap still need a budget. The mock AI never counts as a platform key. Limit messages no longer tell owners to add a key. |
+| `.env.example` did not exist although CI, README, `start.sh` and `install.sh` copy it. | It was never committed, and `.gitignore` line 33 (`.env*`) hid it after the `!.env.example` line. | **ONB-7.0** The file is added (only `keyyy` and empty values) and `.gitignore` now un-ignores it; `.env` and `data/` stay ignored. |
+
+How the conversation reads what is typed (covered by tests):
+- **Lists.** Services, customers and offers split on commas, semicolons and new lines only, because pack items contain "and" ("Manicure and pedicure", "Startups and founders"). Cities also split on "and" and "&" ("Hyderabad and Secunderabad" is two places). Mutation checks: splitting items on "and" fails 2 tests; not splitting cities on "and" fails 1.
+- **Industry from words** uses the pack titles and the shared `INDUSTRY_WORDS` table (no table of its own). A weak or tied match is confirmed ("Did you mean …?"), never assumed. An unknown kind becomes "other" with what was typed (the bakery kit then supplies the examples). Nonsense, "yes" and "something else" are never taken as a kind of business. A page opened on an industry URL sends `pack`, and Chief asks "Are you running a …?" first.
+- **Commands.** `back`, `start over`, `help`, `change <name|cities|services|offers|customers>` (goes straight back to the brief), `change industry` (keeps the answers that still fit, redoes the ones that do not).
+- **The draft** is `ob` on the owner's `as_clinic:<email>` row: the step and the few small answers, no transcript. It resumes on any device, is never returned to the page, is removed on finish, and is written under its own short lock (the data lock is not re-entrant, so it is never held across the inner calls).
+- **Finish** re-enters `clinicRoutes` for `/api/clinic/profile {final: true}` and then `/api/clinic/role`, so the account ends exactly as the old form left it and the server checks every answer once more. A test compares the stored account against the old two-call flow with the same answers.
+
+**Deviations from the approved plan (rule 0, stated so they are not a surprise):**
+- The plan said to extract `saveProfile` / `applyRole` into functions. Both branches close over about 15 helpers of the big handler, so I re-enter `clinicRoutes` instead: one code path, zero behaviour change.
+- **ONB-7.4 (optional AI help for messy answers) is not built.** It was marked optional and separate; it can only be judged with a real key (today `keyyy`), so there is nothing to verify it against. The scripted engine does not need it.
+- The "building your team" animation that played at the end of the old form is gone; the last Chief message and the new dashboard replace it.
+- Accounts that already have an industry but an unfinished profile no longer get a form; they complete it in Settings › Business profile (unchanged).
+
+Verified:
+- Full suite, `npm test`, on the final code: **377 tests, 366 passed, 0 failed, 11 skipped** (the skips existed before this work). New: `test/ai-placeholder-key.test.mjs` (7), `test/owner-platform-ai.test.mjs` (6), `test/onboarding-chat.test.mjs` (11). Rewritten because they asserted the old owner-key rules or the old form: `aikeys`, `clinic-bot`, `clinic-byok`, `clinic-setup`, `ai-model`, `v210`.
+- **Fail before, pass after.** The new platform-key tests were run against the old `lib/aikeys.js` and `lib/clinic.js`: 3 of 6 failed (the other 3 check the legacy flag, the mock AI and the menu, which were already true). The placeholder-key server test failed without the fix with "OpenRouter 401: Missing Authentication header" shown to the owner.
+- **Real browser** (Playwright with Edge, 1280 px and a 390 px phone, a fresh account on a server with `OPENROUTER_API_KEY=keyyy`): opened on `/Marketing`, answered "yes", a number as the name (refused), a name, "Hyderabad and Secunderabad", a service that does not fit (refused), real services, an offer and customers; closed the browser and opened the same account on a phone, which resumed at the brief; "change cities" to Pune; "yes"; the dashboard opened and the server held `marketing / Reach Co / Pune`. No horizontal scroll on the phone and the input stayed on screen. It found two bugs that the tests could not: my bubble class `chief` collided with the page's existing `.chief` panel rule (`display:flex; height:calc(100dvh - 28px)`), which stretched every bubble; and every repaint replayed the fade-in of all earlier messages. Both are fixed.
+- The browser run also showed a 404 and, after sign-in, a 503 from `/api/agents/kb/generate` (the Chief page asks for a knowledge base with no AI key). The 404 appears on the previous version of the page too; the 503 is the Chief page's call, not this change.
+
+**UNVERIFIED — a human must run these.**
+- The **real platform key**: model quality, cost, and whether 60 calls / $0.50 per owner per day suits real traffic. Today the key is the placeholder `keyyy`; replace it in `.env` (or Settings) to switch AI on.
+- The chat on a **real phone** (keyboard behaviour, `100dvh` with the on-screen keyboard); I tested a 390 px emulated phone only.
+- **Hindi, Telugu or Hinglish** answers. The rules accept letters of any script, but the reading of industry words and "change …" commands is tested only in English.
+- Industry guessing on real owners' wording beyond the cases in `test/onboarding-chat.test.mjs`.
+- **Postgres/Neon**: the draft sits in the existing `as_clinic` row and the tests use the file store.
+- A server key the provider refuses (401) was tested with a mock provider; a real expired key was not.
+
 ## SITE-1.1 / SITE-1.2 — Website template v2 and pictures on the page
 
 | Problem | Cause | Fix |

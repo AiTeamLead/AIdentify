@@ -1,18 +1,18 @@
 # AI keys
 
-Both AaaS plans (Self-hosted and Hosted, in `lib/pricing.js`) use the customer’s own AI key. AI usage is paid by the client directly to OpenRouter, OpenAI, xAI, Gemini or Anthropic. We do not sell a token allowance.
+Owners never see, enter or pay for an AI key. The application's own key (set in `.env` or Settings by whoever runs the server) serves every owner, so AI is included in both plans (`lib/pricing.js`). Whoever runs the server pays the provider, so the limits below matter.
 
-## How a clinic gets AI
-1. Settings → **AI key**, or the required step in the 15-minute setup. Paste an OpenRouter, OpenAI, xAI, Gemini or Anthropic key.
-2. The key is checked once with the provider, stored AES-256-GCM encrypted (`as_aikey:<email>`, key derived from `SESSION_SECRET`), and only the last 4 characters are shown.
-3. Every clinic agent call for that account uses that key only. It does not fall back to the server key.
-4. With no saved key, those calls return 403 `needs_ai_key`.
-5. `CLINIC_DEMO_PLATFORM_KEY=1` is the only way the server key is used. The screen says **Demo key, demo only**. Set it on staging, with `CLINIC_DEMO=1`, so the sample business runs without a key prompt. Leave it unset in production and on a client’s own server.
+## How an owner gets AI
+1. Nothing to do. There is no key screen for owners (onboarding is a chat with Chief, and setup has no key step).
+2. The server key is read from the provider variable (`OPENROUTER_API_KEY`, `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `XAI_API_KEY`, `GOOGLE_AI_API_KEY`, `AWS_BEARER_TOKEN_BEDROCK`). `keyyy` (see `.env.example`), an empty value or another obvious placeholder counts as **not set**: the app then answers from records and templates and shows no provider error. Replace `keyyy` with the real key to switch AI on.
+3. Every agent call for an owner uses the server key, counted per owner against the daily allowance below. A key saved through `POST /api/ai/key` (agency or staff accounts) is used instead of the server key and is not limited.
+4. With no real server key, AI-written drafts fall back to ready-made templates; nothing dead-ends. A server key the provider refuses (401) falls back the same way for drafts. Set `OWNER_AI_BYOK_ONLY=1` to bring back the old rule (each owner saves their own key; without one, calls return 403 `needs_ai_key`).
+5. `CLINIC_DEMO_PLATFORM_KEY=1` only matters with `OWNER_AI_BYOK_ONLY=1`: it lets the sample business use the server key and the screen says **Demo key, demo only**.
 
 Keys are never logged or returned by any API.
 
-## Internal cap on the demo server key
-This is not a product allowance. It only limits spend if someone turns on `CLINIC_DEMO_PLATFORM_KEY` and a server key is set.
+## Limits on the server key
+The per-owner daily allowance applies whenever the server has a real key, even with no pool budget set. The pool-wide budget and daily cap apply only when `PLATFORM_AI_BUDGET_USD` is set.
 
 ## The cap on that server key: two layers
 ### 1. Hard cap at OpenRouter (recommended, do this once)
@@ -26,15 +26,15 @@ An existing key's limit can also be edited on the same page (⋯ → Edit → Cr
 
 ### 2. Soft cap in the app (`lib/aikeys.js`)
 Spend on the shared key is recorded per call in `as_sys_aipool` (OpenRouter's real `usage.cost`; other providers are estimated
-at $3 / $15 per million tokens in / out). Calls are refused with a friendly "add your own key" message when:
+at $3 / $15 per million tokens in / out). Calls are refused with a friendly "try again tomorrow" message when:
 
 | Env var | Default | Meaning |
 | --- | --- | --- |
 | `PLATFORM_AI_BUDGET_USD` | unset (off) | Total shared budget. Set to `10` on the demo. Turns the soft cap on. |
 | `PLATFORM_AI_STOP_AT` | `0.95` | Stop at this fraction of the budget (one call can overshoot). |
 | `PLATFORM_AI_DAILY_USD` | `2` | Shared pool per day (IST), so $10 lasts at least 5 days. |
-| `PLATFORM_AI_USER_DAILY_CALLS` | `60` | Model calls per customer per day on the shared key (one chat can be a few calls). |
-| `PLATFORM_AI_USER_DAILY_USD` | `0.5` | Spend per customer per day on the shared key. |
+| `PLATFORM_AI_USER_DAILY_CALLS` | `60` | Model calls per owner per day on the server key (one chat can be a few calls). Applies even with no budget. |
+| `PLATFORM_AI_USER_DAILY_USD` | `0.5` | Spend per owner per day on the server key. Applies even with no budget. |
 
 Staff accounts skip the per-customer limits but still count toward the total and daily pool. Routines and public pages count
 toward the pool too. BYOK users are not limited.
