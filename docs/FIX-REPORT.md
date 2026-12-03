@@ -1,5 +1,28 @@
 # Fix report — v2.15.12 (30 Nov 2026), earlier versions below
 
+## ONB-8 — One fixed question script, a neutral first question, cities that understand "hyd"
+
+| Problem | Cause | Fix |
+|---|---|---|
+| Onboarding questions were terse and unpolished | The wording was scattered through the step machine as one-liners, with error text taken from the old form | **`lib/onboarding-script.js`: one script, as data.** Every sentence Chief says is there (question, one-line hint, input placeholder, thank-you, retry wording, summary). `lib/onboarding-chat.js` only decides what happens next. Nothing is made up by an AI, so the questions are identical every time and cost no credits |
+| Every new visitor was asked "Are you running a skin, hair and aesthetic clinic?" (read by owners as "a parlour") | Every landing sign-in and sign-up link opens `/Aesthetic`; the page stored that path and Chief treated it as the owner's industry | `/Aesthetic` is the shared sign-in door, so it no longer makes Chief guess (`SIGN_IN_DOOR` in `clinic.html`). The first question is "What kind of business do you run?" with examples. A real industry page (`/Realestate`, `/clinic`…) still gets a guess, in softer words: "You came in through our real estate page. Is that the kind of business you run?" The onboarding header no longer shows the guessed industry either |
+| "hyd" was saved as "Hyd" | `OBRules.location()` accepted any real-looking word that was not in the city list | `OBRules.resolveCity`: nicknames (hyd, blr, bangalore, bombay, vizag, madras…) and 3+ letter prefixes that fit one city are **registered at once**, and Chief says how it read them ("I read “hyd” as Hyderabad."). A likely typo ("hydrabad") is **confirmed** ("Did you mean Hyderabad?"); several possible cities are **asked** ("Which one did you mean by “kol”: Kolkata, Kollam, Kolhapur?"); a real place that is not on the list is kept as typed. The shared `location()` rule also stores "Hyderabad", never "Hyd" |
+| The business phone and website were never asked | The chat had six questions | Two optional questions (type "skip"): the business phone and a website or Instagram link. New `OBRules.website()`; `/api/clinic/profile` re-checks it. The count is now "n of 8", read from Chief and not hard-coded in the page |
+| The answer box said "Type your answer…" on every question | One fixed string in the page | Each step has its own placeholder; the route returns it and the page updates the box each turn |
+
+Verified:
+- `test/onboarding-script.test.mjs` (11 tests). **Failed before** (the script module did not exist); pass after. Covers the script, the neutral first question, the nickname/typo/which/unknown/bad cases, the website rule, a whole conversation through the real route ending in "Hyderabad, Visakhapatnam" with phone and website saved, the unsure-city loop (yes, no, same word again, resume on another session), skip and retry on the optional steps, and the server refusing a bad website.
+- `test/onboarding-chat.test.mjs` updated for the two new questions and the new wording; the earlier tests (bad answers, lists, resume, back, change industry) pass unchanged.
+- Full suite, `npm test`: 413 tests, 402 passed, 0 failed, 11 skipped (the skips existed before). It ran before three small last edits (the summary line wording, the onboarding header and two test assertions); the onboarding, clinic, clinic-byok and credits tests (65) were rerun after them and pass.
+- Real browser (Playwright with Edge) at 1280 px and 390 px: on `/Aesthetic` the first question is neutral; the placeholder changes per step; "hydrabad and vizag" asked "Did you mean Hyderabad?", "yes" gave "Got it: Hyderabad, Visakhapatnam. I read “vizag” as Visakhapatnam."; phone and website saved; the account shows city "Hyderabad, Visakhapatnam"; no horizontal scroll; no page errors. `/Realestate` shows "You came in through our real estate page…".
+
+Not done (said plainly):
+- The nickname table covers the common cities plus the existing list of about 140; a small town that is not in it is kept as the owner typed it (shown in the summary), and no AI is used to guess it.
+- The sign-in screen at `/Aesthetic` still shows the skin-and-hair landing copy (it is the shared door). Moving sign-in to its own neutral page would touch the landing page, password reset, Google sign-in, Vercel rewrites and several tests, so it was left alone. A plan step proposed `/clinic` as the neutral page, but that path belongs to the dental pack, so it would have guessed "dental" for everyone.
+- "dentist" still asks "Just checking: do you run a dental clinic?" once, because a one-word match is treated as weak. A word list tweak could make it certain.
+
+**UNVERIFIED** (a human must run): the chat on a real phone; typing Hindi or Telugu spellings of city names (the table is Latin script only); a live check that a typed website exists (links are only checked for shape, never opened).
+
 ## PLAN-1 — New plans (Free / Standard / Premium / Agency) and the AI credit limiter
 
 | Problem | Cause | Fix |

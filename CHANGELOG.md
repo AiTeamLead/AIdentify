@@ -6,6 +6,8 @@ and the project uses [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- **Chief's onboarding follows one fixed question script** (`lib/onboarding-script.js`): a question, a one-line hint, an input placeholder, a thank-you and fixed retry wording for each of 8 questions, plus a short confirmation. Two new optional questions: the business phone and a website or Instagram link.
+- **Cities understand nicknames and typos.** "hyd" is registered as Hyderabad (and Chief says how it read it), "hydrabad" asks "Did you mean Hyderabad?", "kol" asks which of Kolkata, Kollam or Kolhapur. A real place that is not on the list is kept as typed.
 - **AI credits and the new plans.** Free (₹0, 50 credits one time), Standard (₹499, 500 a month), Premium (₹1,499, 2,500 a month) and Agency (₹4,999,
   5,000 a month shared by 5 client workspaces), with GST prices shown (₹589, ₹1,769, ₹5,899). Every owner has a credit wallet; a credit is a fixed amount of
   real provider cost (`CREDIT_USD`). When it runs out AI stops: a free account is asked to upgrade, a paid account to wait for the monthly reset or buy extra
@@ -13,6 +15,7 @@ and the project uses [Semantic Versioning](https://semver.org/).
   `GET /api/credits`, `POST /api/credits/request`, admin `POST /api/credits/grant`. No payment is taken in the app: requests are saved for staff.
 
 ### Changed
+- The first onboarding question is "What kind of business do you run?" for everyone. Chief no longer assumes a skin, hair and aesthetic clinic when the person came in through the shared sign-in link (`/Aesthetic`); a real industry page still gets a softer guess.
 - The landing page pricing cards and the plans in the owner app are the four new plans. `/api/clinic/plan` no longer switches a plan: a paid plan saves an
   upgrade request. The Self-hosted / Hosted prices in `lib/pricing.js` stay for the white-label page.
 - Opening the owner app no longer makes 5 background AI calls per new account (the Chief workplace seeded every agent's knowledge base with the AI). It uses
