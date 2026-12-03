@@ -1,5 +1,32 @@
 # Fix report — v2.15.12 (30 Nov 2026), earlier versions below
 
+## PLAN-1 — New plans (Free / Standard / Premium / Agency) and the AI credit limiter
+
+| Problem | Cause | Fix |
+|---|---|---|
+| Nothing stopped a free account from using the platform AI key without limit, and the plans were the old Self-hosted / Hosted pair | No wallet, no plan, no per-account balance; the only caps were per-day pool caps | `lib/credits.js`: a wallet per account (`as_credits:<email>`). Free: 50 credits one time. Standard 500, Premium 2,500, Agency 5,000 a month (monthly reset on the 1st, extras never expire). 1 credit = $0.0025 of real provider cost (`CREDIT_USD`). `withAiFor` checks before each call (402 `credits_exhausted`, no provider call) and debits after. Free is asked to upgrade; paid is told the reset date or to buy extra credits |
+| Pictures were never counted | `lib/media.js` did not report usage | Flat `IMAGE_COST_USD` (0.03 = 12 credits) through the same check and debit |
+| Agency: no workspace limit, no shared balance | Clients were separate accounts | Clients spend the agency owner's wallet; the Agency plan caps client workspaces at 5 (402 `workspace_limit`) |
+| Owner app and landing showed the old plans | `PLANS` in `lib/pricing.js` and `home.js` | `SAAS_PLANS` and `EXTRA_PACKS` in `lib/pricing.js`; the owner app has a credits meter on every page and a Plan and credits card; the landing has the four cards from the design with GST prices. `test/plans-landing.test.mjs` fails if the landing numbers drift from `SAAS_PLANS` |
+| **Found while testing:** opening the owner app spent 5 AI calls per new account | The Chief workplace wrote every agent's knowledge base with the AI at first sign-in | That seed now uses the no-AI starter base; agents the owner creates still get an AI-written one |
+
+Verified:
+- Full suite, `npm test`, on the final code: 402 tests, 391 passed, 0 failed, 11 skipped (the skips existed before).
+- `test/credits.test.mjs` (17 tests: plan table and GST, wallet order and rollover, messages, 80% warning, trial, debit, free stop, paid stop and extras, upgrade request, staff and BYOK exempt, parallel burst, agency shared wallet and the 5-workspace cap, placeholder key not enforced, owner-app wiring, no AI call on opening the app) and `test/plans-landing.test.mjs` (3 tests, **failed before** the landing change: 0 of 3 passed on the old `home.js`, pass after). A mutation check showed the credit tests fail when the limiter is removed.
+- Real browser (Playwright with Edge): the meter went from 48 to 46 to low (22) to 0 of 50 with the upgrade banner; "Request Premium" saved a request and listed it; no horizontal scroll at 390 px or 1280 px; landing cards correct at both widths; no page errors.
+
+Not done (said plainly):
+- **No payment.** Upgrade and extra credits only save a request; staff activate it with `POST /api/credits/grant`. Razorpay checkout is a separate task.
+- Features on the cards (own domain, WhatsApp and email follow-ups, invoices with UPI QR, best model for page builds, priority support) are not gated by plan. Only credits and the 5-workspace cap are enforced.
+- Background routines and cron AI have no owner email, so they are not charged to a wallet.
+- "Add workspaces as you grow" has no purchase path. Extra-credit pack prices (₹299, ₹999, ₹2,499) are proposals.
+
+**UNVERIFIED** (a human must run):
+- Real cost per request with the real OpenRouter key and model. The credits-per-turn figures in `docs/HOSTED-AI.md` are list-price estimates: after a week of use compare `GET /api/credits` totals with the OpenRouter dashboard, then tune `CREDIT_USD`, `IMAGE_COST_USD` and `OPENROUTER_MODEL`.
+- Free-trial abuse with many email addresses (one trial per account, not per person).
+- Postgres/Neon behaviour of the wallet row (tests use the file store).
+- The meter and banners on a real phone.
+
 ## LAND-1.1 — Landing page: live example prompts and industry example chips
 
 | Problem | Cause | Fix |

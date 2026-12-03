@@ -5,7 +5,18 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+- **AI credits and the new plans.** Free (₹0, 50 credits one time), Standard (₹499, 500 a month), Premium (₹1,499, 2,500 a month) and Agency (₹4,999,
+  5,000 a month shared by 5 client workspaces), with GST prices shown (₹589, ₹1,769, ₹5,899). Every owner has a credit wallet; a credit is a fixed amount of
+  real provider cost (`CREDIT_USD`). When it runs out AI stops: a free account is asked to upgrade, a paid account to wait for the monthly reset or buy extra
+  credits. A meter shows on every page and Settings > Usage has a Plan and credits card (credits left, tokens and calls this month, reset date). Routes:
+  `GET /api/credits`, `POST /api/credits/request`, admin `POST /api/credits/grant`. No payment is taken in the app: requests are saved for staff.
+
 ### Changed
+- The landing page pricing cards and the plans in the owner app are the four new plans. `/api/clinic/plan` no longer switches a plan: a paid plan saves an
+  upgrade request. The Self-hosted / Hosted prices in `lib/pricing.js` stay for the white-label page.
+- Opening the owner app no longer makes 5 background AI calls per new account (the Chief workplace seeded every agent's knowledge base with the AI). It uses
+  the no-AI starter base; an agent the owner creates still gets an AI-written one.
 - **Landing page: live example prompts.** The prompt box on `/` now shows example prompts typing themselves, one after another (a typewriter
   with a blinking cursor), instead of one fixed hint. The four agent buttons under the box are replaced by five example chips (Clinic, Salon,
   Coach, Broker, Agency); a click fills the box with that example. The agent list stays in the "/" menu. It pauses when the box has text, the

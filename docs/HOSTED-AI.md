@@ -11,6 +11,37 @@ Owners never see, enter or pay for an AI key. The application's own key (set in 
 
 Keys are never logged or returned by any API.
 
+## AI credits and plans (PLAN-1)
+Every owner has a credit wallet (`as_credits:<email>`, `lib/credits.js`). It is what stops AI, so the platform key cannot be drained.
+
+| Plan | Price (ex GST) | Credits | AI cost if all used* |
+| --- | --- | --- | --- |
+| Free | ₹0 | 50, one time per account, never refills | $0.125 |
+| Standard | ₹499 / month | 500 / month | $1.25 (about 22% of the price) |
+| Premium | ₹1,499 / month | 2,500 / month | $6.25 (about 37%) |
+| Agency | ₹4,999 / month | 5,000 / month, shared by 5 client workspaces | $12.50 (about 22%) |
+
+*At `CREDIT_USD=0.0025`. **One credit is a fixed amount of real cost**, not a token count, so the limit holds whatever model is set. Each call is
+debited from the cost OpenRouter reports (`usage.cost`), else a $3 / $15 per million token estimate. Pictures are a flat `IMAGE_COST_USD`
+(default 0.03 = 12 credits). The wallet also counts tokens in and out and calls, shown in Settings > Usage and by `GET /api/credits`.
+
+- **Order of use:** the free trial, then the monthly allowance, then extra credits. Monthly credits reset on the 1st (`APP_TIMEZONE`, default IST)
+  and unused ones do not carry over. The trial and extra credits never reset.
+- **When nothing is left** (under one credit) AI calls return 402 `credits_exhausted` and no provider call is made. Free: "Upgrade to keep going."
+  Paid: "They reset on 1 January, or you can buy extra credits." The rest of the app keeps working. A run already in progress can finish; the
+  overshoot is at most one call, and the balance is never shown below zero.
+- **Counted:** owners on the platform key (chat, agents, drafts, website builds, pictures). **Not counted:** staff, owners who use their own provider key,
+  the mock AI (unless `CREDITS_ENFORCE=1`), and background routines that run with no owner email. An agency client spends the agency owner's shared wallet.
+- **Counting only starts with a real platform key** (or `CREDITS_ENFORCE=1`). With the placeholder `keyyy` nothing is spent, so nothing is debited.
+- **Nothing is paid inside the app yet.** "Request Standard / Premium / Agency" and "extra credits" save a request (`as_creq:<email>`); an admin sees
+  them at `GET /api/credits/requests` and activates them with `POST /api/credits/grant {email, plan?, add?}`. Extra-credit packs (250 for ₹299, 1,000 for
+  ₹999, 3,000 for ₹2,499) are proposed prices in `lib/pricing.js` `EXTRA_PACKS`.
+- **Opening the owner app costs nothing:** the Chief workplace used to write each agent's knowledge base with the AI at first sign-in (5 calls per new
+  account). That seed now uses the no-AI starter base.
+- **Tune it:** `CREDIT_USD` (smaller = stingier), `IMAGE_COST_USD`, and the everyday model (`OPENROUTER_MODEL`). On a Sonnet-class model ($3/$15 per million) one
+  3,000-in / 600-out turn is about $0.018, roughly 7 credits (free trial about 7 turns, Standard about 70 a month). A cheaper tool-calling model makes the
+  same turn 2 to 3 credits. These are list-price estimates: check a week of real usage before selling.
+
 ## Limits on the server key
 The per-owner daily allowance applies whenever the server has a real key, even with no pool budget set. The pool-wide budget and daily cap apply only when `PLATFORM_AI_BUDGET_USD` is set.
 
