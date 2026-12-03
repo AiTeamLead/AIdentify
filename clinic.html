@@ -43,6 +43,16 @@ button { cursor:pointer; }
 .role-switch button.on { background:var(--solid); color:var(--solid-contrast); border-color:var(--solid); }
 .out { margin:6px 8px 0; background:transparent; border:0; color:var(--muted); text-align:left; padding:6px; }
 .main { flex:1; min-width:0; padding:28px 32px 96px; overflow-x:auto; }
+.crd { display:flex; flex-wrap:wrap; align-items:center; gap:6px 12px; margin:0 0 14px; padding:8px 12px; border:1px solid var(--line); border-radius:10px; background:var(--card); font-size:13px; color:var(--muted); }
+.crd b { color:var(--ink); font-size:15px; }
+.crd .meter { flex:1 1 120px; min-width:90px; max-width:240px; height:6px; border-radius:99px; background:rgba(255,255,255,.09); overflow:hidden; }
+.crd .meter i { display:block; height:100%; border-radius:99px; background:var(--blue); }
+.crd.low { border-color:rgba(251,191,36,.35); background:var(--amber-bg); } .crd.low .meter i { background:#FBBF24; }
+.crd.exhausted { border-color:rgba(248,113,113,.45); background:rgba(248,113,113,.08); color:var(--ink); } .crd.exhausted .meter i { background:#F87171; }
+.crd .why { flex:1 1 100%; color:var(--ink); }
+.plans.four { grid-template-columns:repeat(4, minmax(0, 1fr)); }
+.plans .tile .price { font-size:22px; font-weight:650; margin:6px 0 2px; } .plans .tile ul { margin:8px 0 0; padding-left:18px; font-size:13px; color:var(--muted); }
+@media (max-width:1100px) { .plans.four { grid-template-columns:1fr 1fr; } } @media (max-width:560px) { .plans.four { grid-template-columns:1fr; } }
 .banner { background:var(--amber-bg); color:#FBBF24; border:1px solid rgba(251,191,36,.3); border-radius:10px; padding:10px 12px; margin-bottom:16px; font-size:13px; }
 h1 { font-size:26px; letter-spacing:-.03em; margin:0 0 4px; font-weight:650; }
 .sub { color:var(--muted); margin:0 0 18px; }
@@ -509,6 +519,7 @@ async function api(path, body) {
   catch (e) { throw new Error('The server could not be reached. Check your internet connection, or that the server is running, and try again.'); } // was a bare “Failed to fetch”
   const d = await r.json().catch(() => ({}));
   if (r.status === 401) { const had = !!token && !/\/api\/auth\/(login|signup)$/.test(path); token = ''; localStorage.removeItem('aaas_clinic_token'); state = null; screen = 'login'; if (had) { mode = 'signin'; notice = 'Your session expired. Sign in to continue — your progress is saved.'; dropBot(); toRoot(); } throw new Error(had ? 'Your session expired. Sign in to continue.' : (d.message || 'Your email or password is incorrect.')); }
+  if (!r.ok && d.error === 'credits_exhausted' && path !== '/api/credits') loadCredits(); // AI stopped: show the banner
   if (!r.ok) { const e = new Error(d.message || 'That did not work.'); e.fields = d.fields || null; e.code = d.error || ''; e.existing = d.existing || null; throw e; }
   return d;
 }
@@ -1586,6 +1597,37 @@ function guidePage() {
 }
 // Usage: counted from every AI call this account made, plus what the provider itself reports for the key.
 let usageLive = null, usageBusy = false;
+// PLAN-1: the AI credit wallet (GET /api/credits). Shown as a small meter above every page and as a card in Settings > Usage.
+let creditsLive = null, creditsBusy = false;
+async function loadCredits() {
+  if (creditsBusy || !token) return; creditsBusy = true;
+  try { const c = await api('/api/credits'), before = JSON.stringify(creditsLive); creditsLive = c; if (JSON.stringify(c) !== before) render(); }
+  catch (e) { /* the meter is optional: never block a page */ }
+  creditsBusy = false;
+}
+function creditsBar() {
+  const c = creditsLive; if (!c || !c.enforced) return '';
+  const m = c.meter || { left: c.left, of: c.left }, pct = m.of ? Math.max(0, Math.min(100, Math.round((m.left / m.of) * 100))) : 0;
+  const act = c.state === 'ok' ? '' : `<button class="btn-ghost" type="button" data-act="credits-open">${c.plan.id === 'free' ? 'See plans' : 'Buy extra credits'}</button>`;
+  return `<div class="crd ${esc(c.state)}" role="status" aria-label="AI credits"><b>${esc(Number(m.left).toLocaleString('en-IN'))}</b> of ${esc(Number(m.of).toLocaleString('en-IN'))} ${esc(m.label)}<span class="meter" aria-hidden="true"><i style="width:${pct}%"></i></span>${act}${c.message ? `<span class="why">${esc(c.message)}</span>` : ''}</div>`;
+}
+function plansCard() {
+  if (!creditsLive) { loadCredits(); return '<p class="small">Loading your plan…</p>'; }
+  const c = creditsLive, m = c.monthly, plans = state.plans || [], t = c.tokens || {};
+  const tiles = plans.map((p) => `<div class="tile${p.id === c.plan.id ? ' cur' : ''}"><div class="k">${esc(p.name)}${p.id === c.plan.id ? ' · your plan' : ''}</div><div class="price">${p.priceInr ? inr(p.priceInr) + '<small> / month</small>' : '₹0'}</div><div class="hint">${p.priceInr ? inr(p.gstInr) + ' with 18% GST' : esc(p.note || '')}</div><p class="small">${esc(p.creditsLine)}</p>${p.id !== c.plan.id && p.id !== 'free' ? `<button class="btn-ghost" type="button" data-act="credits-request" data-kind="upgrade" data-plan="${esc(p.id)}">Request ${esc(p.name)}</button>` : ''}</div>`).join('');
+  const packs = c.plan.id === 'free' ? '' : `<h3>Need more this month?</h3><p class="small">Extra credits do not reset. Nothing is charged here: we save your request and switch it on.</p><div class="row-actions">${(c.packs || []).map((k) => `<button class="btn-ghost" type="button" data-act="credits-request" data-kind="extra" data-pack="${esc(k.id)}">${esc(Number(k.credits).toLocaleString('en-IN'))} credits · ${inr(k.priceInr)}</button>`).join('')}</div>`;
+  const asked = (c.requests || []).filter((r) => r.status === 'open').slice(-3).map((r) => `<li>${r.kind === 'upgrade' ? 'Upgrade to ' + esc((plans.find((p) => p.id === r.plan) || {}).name || r.plan) : esc(Number(r.credits).toLocaleString('en-IN')) + ' extra credits'} · asked ${esc(when(new Date(r.at).toISOString()))}</li>`).join('');
+  return `<h2>Plan and AI credits</h2>
+    <p class="sub">${c.enforced ? '' : 'Counting starts once the platform AI key is switched on. '}${c.shared ? 'These credits are shared by your agency. ' : ''}${esc((state.pricing && state.pricing.creditNote) || '')}</p>
+    <div class="kpis">
+      <div class="tile"><div class="k">Plan</div><div class="v">${esc(c.plan.name)}</div><div class="hint">${c.plan.priceInr ? inr(c.plan.priceInr) + ' / month, ' + inr(c.plan.gstInr) + ' with GST' : 'No card needed'}</div></div>
+      <div class="tile"><div class="k">Credits left</div><div class="v">${esc(Number(c.left).toLocaleString('en-IN'))}</div><div class="hint">${c.plan.id === 'free' ? 'free trial: ' + esc(c.trial.left) + ' of ' + esc(c.trial.granted) + ' left, one time' : esc(m.left) + ' of ' + esc(m.allowance) + ' this month' + (c.extra.left ? ' + ' + esc(c.extra.left) + ' extra' : '')}</div></div>
+      <div class="tile"><div class="k">AI work this month</div><div class="v">${esc(Number(t.calls || 0).toLocaleString('en-IN'))} calls</div><div class="hint">${esc(Number(t.in || 0).toLocaleString('en-IN'))} tokens in, ${esc(Number(t.out || 0).toLocaleString('en-IN'))} out</div></div>
+      <div class="tile"><div class="k">${m ? 'Monthly credits reset' : 'Free trial'}</div><div class="v">${m ? esc(m.resetsLabel) : 'One time'}</div><div class="hint">${m ? 'extra credits stay until used' : 'it does not come back; upgrade for monthly credits'}</div></div>
+    </div>
+    ${c.message ? `<p class="banner" role="status">${esc(c.message)}</p>` : ''}
+    <div class="plans four">${tiles}</div>${packs}${asked ? `<h3>Your requests</h3><ul class="small">${asked}</ul>` : ''}`;
+}
 async function loadUsage() {
   if (usageBusy) return; usageBusy = true;
   try { usageLive = await api('/api/clinic/usage'); } catch (e) { usageLive = { error: e.message }; }
@@ -1603,7 +1645,7 @@ function setUsage() {
         <div class="tile"><div class="k">This month / today</div><div class="v">${usd(p.monthUsd)} / ${usd(p.todayUsd)}</div><div class="hint">as reported by OpenRouter</div></div>
         <div class="tile"><div class="k">Credit left</div><div class="v">${p.remainingUsd == null ? 'No limit set' : usd(p.remainingUsd)}</div><div class="hint">${p.limitUsd == null ? 'Set a limit on openrouter.ai to cap spend' : 'limit ' + usd(p.limitUsd)}</div></div></div>`
     : `<p class="small" role="status">${p.reason === 'no_key' ? 'AI is included with your plan. The numbers below are counted by AIdentify from every call this account made.' : p.reason === 'not_reported' ? 'This provider does not report spend for a key. The numbers below are counted from every call this account made.' : p.reason === 'test_key' ? 'Test key: provider spend is not read.' : 'OpenRouter could not be reached just now (' + esc(p.reason || 'unknown') + '). The numbers below are counted by AIdentify.'}</p>`;
-  return `<h2>AI usage and cost</h2><p class="sub">${esc(k.label || 'AI is included with your plan.')} <button class="btn-ghost" type="button" data-act="usage-refresh">Refresh</button></p>
+  return `${plansCard()}<h2>AI usage and cost</h2><p class="sub">${esc(k.label || 'AI is included with your plan.')} <button class="btn-ghost" type="button" data-act="usage-refresh">Refresh</button></p>
     ${prov}
     <h2>Counted by AIdentify this month</h2>
     <div class="kpis">
@@ -1633,7 +1675,7 @@ function drawerHtml() {
 function chiefPage() {
   const opener = (state.chief && state.chief.opener) || 'I’m Chief. Ask me about this business. Nothing is sent until you approve a draft.';
   if (!chatLog.length) chatLog = [{ r: 'a', t: opener }];
-  return `<section class="chief" aria-label="Chief"><header><b>Chief</b><span>${esc(state.biz || '')}. Answers come from this account’s records. Drafts still need approval.</span> <button class="btn-ghost" type="button" data-act="go" data-screen="dash">Dashboard</button></header>
+  return `<section class="chief" aria-label="Chief">${creditsBar()}<header><b>Chief</b><span>${esc(state.biz || '')}. Answers come from this account’s records. Drafts still need approval.</span> <button class="btn-ghost" type="button" data-act="go" data-screen="dash">Dashboard</button></header>
     <div class="log">${chatLog.map((m) => `<div class="bubble ${m.r}">${m.r === 'a' ? chatMd(m.t) : esc(m.t)}</div>`).join('')}${chatBusy ? '<div class="small">Checking the records…</div>' : ''}</div>
     <form data-act="chat"><input id="chatIn" name="message" value="${esc(chatDraft)}" placeholder="Ask about leads, approvals or payments" autocomplete="off"><button class="btn" type="submit">Send</button></form></section>`;
 }
@@ -1857,7 +1899,7 @@ function render() {
   else {
     screen = route(screen);
     const page = { dash, front, crm, skills: skillsPage, guide: guidePage, social, billing, approvals, settings, setup: setupView, chat: chiefPage }[screen] || dash;
-    body = `<div class="app">${side()}<main class="main" data-screen="${esc(screen)}">${page()}</main></div>${botSwitch()}${drawerHtml()}${modalHtml()}${tourHtml()}${tourAt < 0 ? chiefTip() : ''}<button class="chat-fab bot${miniOpen ? ' open' : ''}${chiefTipShown() ? ' pulse' : ''}" type="button" data-act="chief-mini" aria-expanded="${miniOpen ? 'true' : 'false'}" aria-controls="chiefMini">${ROBOT}<span>Chief</span></button>`;
+    body = `<div class="app">${side()}<main class="main" data-screen="${esc(screen)}">${creditsBar()}${page()}</main></div>${botSwitch()}${drawerHtml()}${modalHtml()}${tourHtml()}${tourAt < 0 ? chiefTip() : ''}<button class="chat-fab bot${miniOpen ? ' open' : ''}${chiefTipShown() ? ' pulse' : ''}" type="button" data-act="chief-mini" aria-expanded="${miniOpen ? 'true' : 'false'}" aria-controls="chiefMini">${ROBOT}<span>Chief</span></button>`;
   }
   if (toast) body += `<div class="toast" role="status">${esc(toast)}</div>`;
   const navTop = (root.querySelector('.side') || {}).scrollTop || 0;
@@ -1875,6 +1917,7 @@ async function reload() {
   if (!state.role && skipProfile) { state = await api('/api/clinic/role', { role: 'dental' }); syncPath(); } // the sample business opens as a dental clinic; it can switch in the sidebar
   if (!state.role) screen = 'profile';
   render();
+  loadCredits();
   if ((state.posts || []).some((p) => p.publish && p.publish.status === 'publishing') && !pollT) pollPublishing();
 }
 async function act(name, el) {
@@ -2143,7 +2186,12 @@ async function act(name, el) {
       flash('Setup call saved. Nothing was emailed.'); render(); return;
     }
     if (name === 'onboard') { await cbSubmit(el); return; }
-    if (name === 'plan') { await api('/api/clinic/plan', { plan: el.dataset.plan }); flash('Plan saved. No card was charged.'); await reload(); return; }
+    if (name === 'plan') { const r = await api('/api/clinic/plan', { plan: el.dataset.plan }); flash(r.message || 'Done. No card was charged.'); creditsLive = null; await reload(); return; }
+    if (name === 'credits-open') { go('settings', 'usage'); return; }
+    if (name === 'credits-request') {
+      const r = await api('/api/credits/request', el.dataset.kind === 'extra' ? { kind: 'extra', pack: el.dataset.pack } : { kind: 'upgrade', plan: el.dataset.plan });
+      flash(r.message); creditsLive = null; loadCredits(); return;
+    }
     if (name === 'pick') {
       const role = el.dataset.role || el.value;
       if (!role || role === (state && state.role)) return;

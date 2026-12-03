@@ -229,3 +229,28 @@ test('with no real server key and no CREDITS_ENFORCE nothing is counted (the pla
     assert.equal(r.status, 200); assert.equal(r.d.enforced, false); assert.equal(r.d.left, 50);
   } finally { await s.stop(); }
 });
+
+// ---------- the owner app (static checks; the screens were also run in a real browser, see docs/FIX-REPORT.md) ----------
+import fs from 'node:fs';
+import path from 'node:path';
+import { ROOT } from './helpers.mjs';
+const read = (f) => fs.readFileSync(path.join(ROOT, f), 'utf8');
+
+test('owner app: a credits meter on every page, a Plan and credits card, request buttons, and a refresh when AI is refused', () => {
+  const h = read('clinic.html');
+  assert.match(h, /\$\{creditsBar\(\)\}\$\{page\(\)\}/, 'the meter sits above every screen');
+  assert.match(h, /aria-label="Chief">\$\{creditsBar\(\)\}/, 'and above Chief');
+  assert.match(h, /return `\$\{plansCard\(\)\}<h2>AI usage and cost<\/h2>/, 'the plan card is the top of Settings > Usage');
+  assert.match(h, /data-act="credits-request" data-kind="upgrade"/); assert.match(h, /data-act="credits-request" data-kind="extra"/);
+  assert.match(h, /d\.error === 'credits_exhausted'[^\n]*loadCredits\(\)/, 'a refused AI call refreshes the meter');
+  assert.doesNotMatch(h, /Choose this plan|Plan saved\. No card was charged/, 'no button switches a paid plan by itself');
+  assert.match(h, /\.plans\.four/);
+});
+
+test('opening the owner app must not spend credits: the background knowledge-base seed no longer calls the AI', () => {
+  const h = read('index.html');
+  assert.match(h, /a\.kbSeeded='pending';kbBuild\(a,true\)/, 'the sign-in seed passes auto');
+  assert.match(h, /async function kbBuild\(a,auto\)/);
+  assert.match(h, /if\(auto\)\{text=''\}\s*else if\(SYNC\.token\)\{const r=await SYNC\.api\('\/api\/agents\/kb\/generate'/, 'auto never reaches kb/generate');
+  assert.match(h, /setTimeout\(\(\)=>kbBuild\(a\),0\);log\(a\.kind,a\.name\+' created'/, 'an agent the owner creates still gets an AI-written base');
+});

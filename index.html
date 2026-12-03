@@ -4256,17 +4256,20 @@ function kbSeedAll(){let changed=false;
   for(const a of agents){if(a.kbSeeded===true||a._new||kbBusy.has(a.id))continue;
     const builtin=KB_DEFAULT_NAMES.includes(a.name)&&KB_STARTER[a.kind]&&!a.custom;
     if(builtin){a.kb=(a.kb||[]).concat(kbDocs(KB_STARTER[a.kind],'starter'));a.kbSeeded=true;changed=true}
-    else if(!(a.kb||[]).length){a.kbSeeded='pending';kbBuild(a)}
+    else if(!(a.kb||[]).length){a.kbSeeded='pending';kbBuild(a,true)}
     else{a.kbSeeded=true;changed=true}}
   return changed}
 // write a knowledge base for a custom agent: AI when available, otherwise a structured base from its description + skills
-async function kbBuild(a){
+// auto=true: the background seed at sign-in. It never calls the AI (every account would spend credits before doing anything);
+// the structured starter base is used. An agent the owner creates themselves still gets an AI-written base.
+async function kbBuild(a,auto){
   if(kbBusy.has(a.id))return;kbBusy.add(a.id);if(tab==='My Workplace'&&wpSet===a.id)renderTab();
   const base=kbFromProfile(a);let docs=null;
   try{
     const prompt=`You are setting up the starting knowledge base for an AI agent.\nAgent name: ${a.name}\nLabel: ${a.label||''}\nWhat it does: ${a.d||''}\nSkill area: ${(KINFO[a.kind]||KINFO.research).desc}\n\nWrite 3 short knowledge documents from THIS agent's perspective that make it useful on day one: (1) "${a.name} playbook" — how it does its job step by step, what it checks, when it asks the user or escalates; (2) "What to keep track of" — the facts, records and dates it should collect and remember for the user, as a checklist; (3) "Templates and examples" — ready-to-use message, list or report templates with {placeholders}. Practical, specific to its role, no fluff, no invented personal facts about the user. Each 600-1200 characters.\nReturn ONLY JSON: [{"title":"...","text":"..."}]`;
     let text='';
-    if(SYNC.token){const r=await SYNC.api('/api/agents/kb/generate',{aid:a.id,prompt});text=r.text||''}
+    if(auto){text=''}
+    else if(SYNC.token){const r=await SYNC.api('/api/agents/kb/generate',{aid:a.id,prompt});text=r.text||''}
     else{let sample=null;try{sample=window.claude&&await claude.use('sample')}catch(e){}if(sample)text=(await sample(prompt,{cache:false})).text||''}
     const m=TXT.block(text,'[',']');if(m){const arr=JSON.parse(m);if(Array.isArray(arr)&&arr.length)docs=arr.filter(x=>x&&x.title&&x.text).slice(0,4).map(x=>[String(x.title).slice(0,120),String(x.text).slice(0,4000)])}
   }catch(e){}

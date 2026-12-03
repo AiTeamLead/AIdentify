@@ -85,11 +85,11 @@ test('dental team: seeded numbers, CRUD, approvals, import, form, and chat', asy
     assert.equal(d.biz, 'Smile Dental (sample)');
     assert.deepEqual(d.agents.map((a) => a.name), ['Front Desk', 'Patient Recall', 'Reviews & Referrals', 'Social Media', 'Owner Insights', 'Billing & Invoicing']);
     assert.equal(d.hero, "A small team's work, without hiring one");
-    assert.deepEqual(d.plans.map((p) => p.id), ['self', 'hosted']);
-    assert.deepEqual(d.plans.map((p) => p.priceInr), [2999, 4999]);
-    assert.equal(d.plans.find((p) => p.id === 'self').setupInr, 9999);
-    assert.match(d.pricing.byokNote, /paid by you directly/);
-    assert.match(d.pricing.annualNote, /waived on an annual plan/);
+    assert.deepEqual(d.plans.map((p) => p.id), ['free', 'standard', 'premium', 'agency']);
+    assert.deepEqual(d.plans.map((p) => p.priceInr), [0, 499, 1499, 4999]);
+    assert.deepEqual(d.plans.map((p) => p.gstInr), [0, 589, 1769, 5899]);
+    assert.match(d.pricing.gstNote, /18% GST/);
+    assert.match(d.pricing.creditNote, /one-time trial/);
     assert.equal(d.demo, true);
     assert.equal(d.invoices.filter((i) => i.state === 'paid').length, 3);
     assert.equal(d.invoices.filter((i) => i.state === 'overdue').length, 1);
@@ -332,7 +332,7 @@ test('dental team: seeded numbers, CRUD, approvals, import, form, and chat', asy
     assert.ok(usage.d.usage.byAgent.some((a) => a.agent === 'social'));
     assert.ok(usage.d.usage.runs.some((r) => r.source === 'model' && r.tokensIn > 0));
     assert.equal(usage.d.usage.inrPerUsd, 84);
-    assert.deepEqual(usage.d.plans.map((p) => p.priceInr), [2999, 4999]);
+    assert.deepEqual(usage.d.plans.map((p) => p.priceInr), [0, 499, 1499, 4999]);
     assert.match(usage.d.usage.billedTo, /Demo key, demo only/);
   } finally { await s.stop(); }
 });
@@ -343,9 +343,9 @@ test('every industry pack creates the same six screens with its own labels', asy
     const meta = await fetch(s.base + '/api/clinic/meta').then((r) => r.json());
     assert.equal(meta.hero, "A small team's work, without hiring one");
     assert.equal(typeof meta.google, 'boolean');
-    assert.equal(meta.plans.length, 2);
-    assert.deepEqual(meta.plans.map((p) => p.priceInr), [2999, 4999]);
-    assert.match(meta.pricing.annualNote, /9,999/);
+    assert.equal(meta.plans.length, 4);
+    assert.deepEqual(meta.plans.map((p) => p.priceInr), [0, 499, 1499, 4999]);
+    assert.match(meta.pricing.gstNote, /18% GST/);
     const ids = meta.packs.map((p) => p.id);
     assert.deepEqual(ids, ['marketing', 'dental', 'aesthetic', 'coach', 'realestate', 'studio', 'home', 'institute', 'other']);
     for (const pack of meta.packs) {
@@ -440,15 +440,17 @@ test('an old expiry stamp still allows writes, and the two plans do not take a c
     const clinic = await s.api('/api/clinic/role', { role: 'coach' }, signed.d.token);
     assert.equal(clinic.status, 200, JSON.stringify(clinic.d));
     assert.equal(clinic.d.trial, undefined);
-    assert.deepEqual(clinic.d.plans.map((p) => p.id), ['self', 'hosted']);
+    assert.deepEqual(clinic.d.plans.map((p) => p.id), ['free', 'standard', 'premium', 'agency']);
     const write = await s.api('/api/clinic/enquiries', { name: 'Asha Rao', phone: '919000000111', message: 'Hello' }, signed.d.token);
     assert.equal(write.status, 200, JSON.stringify(write.d));
     const seen = await s.api('/api/clinic', undefined, signed.d.token);
     assert.equal(seen.status, 200);
     assert.ok(seen.d.patients.length > 0);
-    const plan = await s.api('/api/clinic/plan', { plan: 'hosted' }, signed.d.token);
+    // PLAN-1: nobody switches themselves to a paid plan; asking saves a request and the plan stays Free until staff activate it
+    const plan = await s.api('/api/clinic/plan', { plan: 'standard' }, signed.d.token);
     assert.equal(plan.status, 200, JSON.stringify(plan.d));
-    assert.equal(plan.d.plan, 'hosted');
+    assert.equal(plan.d.plan, 'free'); assert.equal(plan.d.requested, 'standard'); assert.match(plan.d.message, /nothing was charged/i);
+    assert.equal((await s.api('/api/clinic/plan', { plan: 'hosted' }, signed.d.token)).status, 400, 'the old plan ids are gone');
   } finally { await s.stop(); }
 });
 

@@ -17,7 +17,7 @@ test('clinic settings, the wizard and pricing never ask an owner for an AI key (
   assert.doesNotMatch(src, /Use your own AI key|You pay the provider directly|OpenRouter, OpenAI, xAI, Gemini or Anthropic|AI & API key/);
   assert.doesNotMatch(src, /data-act="setup-key-skip"/);
   assert.doesNotMatch(src, /Choose this plan/);
-  assert.doesNotMatch(src, /₹8,000|₹15,000|14-day|free trial|all-in/i);
+  assert.doesNotMatch(src, /₹8,000|₹15,000|14-day|all-in/i); // PLAN-1: a one-time free trial is now part of the Free plan, so the words "free trial" are allowed
 });
 
 test('an owner runs on the platform key; a key saved through the API (agency/staff path) is used instead, and only that one', async () => {
@@ -61,7 +61,7 @@ test('an owner runs on the platform key; a key saved through the API (agency/sta
     assert.equal(clinic.d.usage.billedTo, 'Usage on your OpenRouter key, paid to your provider');
     assert.match(clinic.d.usage.note, /Usage on your OpenRouter key, paid to your provider/);
     assert.equal(JSON.stringify(clinic.d).includes(MINE), false);
-    assert.deepEqual(clinic.d.plans.map((p) => p.id), ['self', 'hosted']);
+    assert.deepEqual(clinic.d.plans.map((p) => p.id), ['free', 'standard', 'premium', 'agency']);
 
     const mark = llm.calls.length;
     const second = await s.api('/api/clinic/social/draft', { topic: 'Own key session' }, token);
