@@ -6,6 +6,10 @@ and the project uses [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Changed
+- **Landing page: live example prompts.** The prompt box on `/` now shows example prompts typing themselves, one after another (a typewriter
+  with a blinking cursor), instead of one fixed hint. The four agent buttons under the box are replaced by five example chips (Clinic, Salon,
+  Coach, Broker, Agency); a click fills the box with that example. The agent list stays in the "/" menu. It pauses when the box has text, the
+  tab is hidden or the page is scrolled away, and with reduced motion it swaps the line without typing.
 - **Onboarding is a conversation.** Chief asks six questions in a chat and the owner types the answers; the option cards, chips, tag boxes and
   city picker are gone. The order is set by the server, so it works with no AI. Answers are checked with the same rules as before, a
   half-finished conversation resumes on any device, and typing `back`, `start over` or `change services` works. New route:

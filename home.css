@@ -64,6 +64,12 @@ svg.i { width: 16px; height: 16px; flex: none; }
 .card.focus { border-color: rgba(155,135,255,.5); box-shadow: 0 0 0 4px rgba(124,92,255,.16), 0 25px 60px -15px rgba(0,0,0,.7); }
 .card textarea { display: block; width: 100%; min-height: 60px; max-height: 200px; resize: none; overflow: hidden; border: 0; outline: none; background: transparent; color: var(--fg); font: inherit; font-size: 16px; line-height: 1.55; padding: 1.1rem 1.2rem .6rem; }
 .card textarea::placeholder { color: var(--faint); }
+/* live example prompts: a decorative typewriter laid over the empty box (same padding and font as the textarea) */
+.ghost { position: absolute; top: 0; left: 0; right: 0; z-index: 1; padding: 1.1rem 1.2rem .6rem; font-size: 16px; line-height: 1.55; color: var(--faint); pointer-events: none; overflow: hidden; max-height: 4.9em; }
+.card.typed .ghost { display: none; }
+.card.has-ghost textarea::placeholder { color: transparent; }
+.caret { display: inline-block; width: 2px; height: 1.1em; margin-left: 2px; vertical-align: text-bottom; background: var(--violet); animation: blink 1.05s steps(1) infinite; }
+@keyframes blink { 50% { opacity: 0; } }
 .atts { display: flex; flex-wrap: wrap; gap: .45rem; padding: 0 1rem .7rem; }
 .atts:empty { display: none; }
 .att { display: inline-flex; align-items: center; gap: .4rem; max-width: 100%; font-size: .78rem; color: var(--muted); background: var(--bg-2); border: 1px solid var(--line); padding: .35rem .5rem .35rem .7rem; border-radius: 9px; animation: pop .18s ease both; }
@@ -93,7 +99,7 @@ svg.i { width: 16px; height: 16px; flex: none; }
 .chips { display: flex; flex-wrap: wrap; justify-content: center; gap: .5rem; margin-top: 1.2rem; }
 .chip { display: inline-flex; align-items: center; gap: .5rem; min-height: 40px; padding: .5rem .85rem; border-radius: 10px; border: 1px solid rgba(255,255,255,.09); background: rgba(255,255,255,.035); color: var(--muted); font-size: .88rem; cursor: pointer; transition: background .15s, color .15s, border-color .15s; animation: fade-in .4s ease both; }
 .chip:hover { background: rgba(255,255,255,.07); color: var(--fg); border-color: rgba(155,135,255,.45); }
-.chip svg { color: var(--violet); }
+.chip.live { border-color: rgba(155,135,255,.55); color: var(--fg); }
 .chip:nth-child(1) { animation-delay: .45s; } .chip:nth-child(2) { animation-delay: .55s; } .chip:nth-child(3) { animation-delay: .65s; } .chip:nth-child(4) { animation-delay: .75s; }
 .fine { margin-top: 1.4rem; font-size: .82rem; color: var(--faint); text-align: center; animation: fade-in .6s .8s ease both; }
 .thinking { position: fixed; left: 50%; bottom: calc(28px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); z-index: 45; display: flex; align-items: center; gap: .7rem; padding: .45rem 1rem .45rem .45rem; border-radius: 999px; background: #121218; border: 1px solid var(--line); box-shadow: 0 12px 30px -12px rgba(0,0,0,.8); font-size: .88rem; color: var(--muted); white-space: nowrap; }

@@ -20,6 +20,19 @@
     { icon: 'i-mega', label: 'Social media agent', prefix: '/social', text: 'Create a social media agent that drafts 3 Instagram and LinkedIn posts a week, with pictures, for my ' },
     { icon: 'i-receipt', label: 'Invoice agent', prefix: '/invoice', text: 'Create an invoice agent that sends invoices with a UPI link and reminds customers when payment is due, for my ' },
   ];
+  // Example prompts. They type themselves into the box as a live hint (decorative, the real box stays empty), and the
+  // first five are the chips under the box: clicking one fills the box with that example. Plain sentences, at most 80
+  // characters so they fit two lines on a phone.
+  const EXAMPLES = [
+    { chip: 'Clinic: bookings + follow-ups', text: 'I run a dental clinic. Reply to WhatsApp enquiries, book visits, follow up.' },
+    { chip: 'Salon: appointments + offers', text: 'I own a salon in Pune. Book appointments and send my festive offers.' },
+    { chip: 'Coach: calls + LinkedIn', text: 'I am a business coach. Qualify leads, book calls and post on LinkedIn.' },
+    { chip: 'Broker: leads + site visits', text: 'I am a real estate broker. Follow up every lead and set site visits.' },
+    { chip: 'Agency: leads + social', text: 'I run a marketing agency. Reply to new leads and draft social posts.' },
+    { text: 'I run a gym. Remind members to renew and share my class timings.' },
+    { text: 'I run a tuition centre. Answer parents\' questions and share fee details.' },
+    { text: 'I do home repairs. Quote customers on WhatsApp and send invoices.' },
+  ];
   const SIGNUP_URL = '/Aesthetic#signup';
 
   const $ = (id) => document.getElementById(id);
@@ -29,21 +42,53 @@
   const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   function fit(reset) { ta.style.height = '60px'; if (!reset) ta.style.height = Math.max(60, Math.min(ta.scrollHeight, 200)) + 'px'; ta.style.overflowY = ta.scrollHeight > 200 ? 'auto' : 'hidden'; }
-  function sync() { const ok = !!ta.value.trim(); send.disabled = !ok; send.classList.toggle('ready', ok); }
+  function sync() { const ok = !!ta.value.trim(); send.disabled = !ok; send.classList.toggle('ready', ok); card.classList.toggle('typed', !!ta.value); }
   fit(true);
   const icon = (id) => '<svg class="i"><use href="#' + id + '"/></svg>';
 
   function useAgent(a) { ta.value = a.text; sync(); fit(); closePalette(); ta.focus({ preventScroll: true }); ta.setSelectionRange(ta.value.length, ta.value.length); }
   for (const a of AGENTS) {
-    const b = document.createElement('button'); b.type = 'button'; b.className = 'chip';
-    b.innerHTML = icon(a.icon) + '<span></span>'; b.querySelector('span').textContent = a.label;
-    b.addEventListener('click', () => useAgent(a)); $('chips').appendChild(b);
     const c = document.createElement('button'); c.type = 'button'; c.className = 'cmd'; c.setAttribute('role', 'option');
     c.innerHTML = '<span class="ci">' + icon(a.icon) + '</span><b></b><small></small>';
     c.querySelector('b').textContent = a.label; c.querySelector('small').textContent = a.prefix;
     c.addEventListener('mousedown', (e) => e.preventDefault());
     c.addEventListener('click', () => useAgent(a)); palette.appendChild(c);
   }
+  // Example chips (text only). The chip whose example is being typed right now is highlighted.
+  const chipEls = [];
+  EXAMPLES.filter((e) => e.chip).forEach((e) => {
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'chip'; b.textContent = e.chip;
+    b.addEventListener('click', () => useAgent(e)); $('chips').appendChild(b); chipEls.push({ el: b, ex: e });
+  });
+
+  // Live hint: a typewriter in the decorative #ghost-text. One timer chain; it pauses while the box has text, the tab is
+  // hidden or the hero is off screen, and never touches the real textarea. Reduced motion: no typing, the line swaps.
+  const ghost = $('ghost-text');
+  let gi = Math.floor(Math.random() * EXAMPLES.length), gTimer = 0, gOn = true, gs = { phase: 'type', n: 0 };
+  const gWanted = () => !ta.value && !document.hidden && gOn;
+  function setLive(i) { chipEls.forEach((c) => c.el.classList.toggle('live', c.ex === EXAMPLES[i])); }
+  function tick() {
+    gTimer = 0;
+    if (!gWanted()) return;
+    const t = EXAMPLES[gi].text; let wait;
+    if (reduce) { ghost.textContent = t; setLive(gi); gi = (gi + 1) % EXAMPLES.length; wait = 4500; }
+    else if (gs.phase === 'type') {
+      if (gs.n === 0) setLive(gi);
+      gs.n++; ghost.textContent = t.slice(0, gs.n);
+      if (gs.n >= t.length) { gs.phase = 'erase'; wait = 2400; } else wait = 38;
+    } else {
+      gs.n--; ghost.textContent = t.slice(0, Math.max(gs.n, 0));
+      if (gs.n <= 0) { gs.phase = 'type'; gs.n = 0; gi = (gi + 1) % EXAMPLES.length; wait = 350; } else wait = 18;
+    }
+    gTimer = setTimeout(tick, wait);
+  }
+  function kick() { if (!gTimer && gWanted()) gTimer = setTimeout(tick, 0); }
+  card.classList.add('has-ghost'); card.classList.toggle('typed', !!ta.value);
+  document.addEventListener('visibilitychange', kick);
+  if ('IntersectionObserver' in window) new IntersectionObserver((es) => { gOn = es.some((e) => e.isIntersecting); kick(); }).observe($('start'));
+  ta.addEventListener('input', () => { if (!ta.value) { gs = { phase: 'type', n: 0 }; ghost.textContent = ''; gi = (gi + 1) % EXAMPLES.length; } kick(); });
+  kick();
+
   function paint() { [...palette.children].forEach((c, i) => c.classList.toggle('active', i === active)); }
   function openPalette() { palette.hidden = false; cmdBtn.classList.add('on'); cmdBtn.setAttribute('aria-expanded', 'true'); paint(); }
   function closePalette() { palette.hidden = true; cmdBtn.classList.remove('on'); cmdBtn.setAttribute('aria-expanded', 'false'); active = -1; }

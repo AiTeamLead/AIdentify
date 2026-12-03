@@ -1,5 +1,23 @@
 # Fix report — v2.15.12 (30 Nov 2026), earlier versions below
 
+## LAND-1.1 — Landing page: live example prompts and industry example chips
+
+| Problem | Cause | Fix |
+|---|---|---|
+| The prompt box on `/` showed one fixed hint ("Describe your business and what your AI team should do…") and four agent buttons that did not say what to type. | A static `placeholder` on `#prompt` in `home.html`; chips built from `AGENTS` in `home.js`. | `home.js`: `EXAMPLES` (8 sentences, at most 80 characters) typed into a decorative overlay `#ghost-text` with a typewriter engine (one timer chain: type, hold 2.4 s, erase, next). `home.html`: the overlay (`aria-hidden`); the real placeholder stays for screen readers and no-JS. `home.css`: overlay, CSS-only blinking cursor (opacity), `.chip.live`. The four agent buttons are now five text chips (Clinic, Salon, Coach, Broker, Agency); the agent list stays in the "/" menu and the command button. |
+
+Behaviour (checked in a real browser): the text grows then shrinks and moves on to different examples; typing in the box hides it and it freezes, clearing the box brings it back; a chip click fills the box with its own example and focuses it; the chip for the example being typed is highlighted; it pauses when the tab is hidden or the hero is off screen; with `prefers-reduced-motion` there is no typing and the whole line swaps every 4.5 s. The page still sends nothing anywhere.
+
+Verified:
+- Full suite, `npm test`, on the final code: 383 tests, 372 passed, 0 failed, 11 skipped (the skips existed before).
+- `test/landing-live-prompts.test.mjs` (6 tests). **Fail before, pass after:** run on the old files the file did not load (no `EXAMPLES`); on the new files all 6 pass. With `landing-v2`, `v21511` and `domain-routes`: 17 of 17.
+- Real browser (Playwright with Edge): 1280 px desktop, 390 px phone (no horizontal scroll, the overlay stays inside its 52 px of the 60 px box), reduced motion. The only console error was a 404 for `/favicon.ico` (the page has no icon link); it is not part of this change.
+
+**UNVERIFIED — a human must run these.**
+- iPhone Safari and a real Android phone: smoothness, the cursor blink and the two-line fit with the on-screen keyboard.
+- The deployed Vercel page (a CDN may serve an old `home.js`/`home.css`: hard-refresh).
+- The example wording and industries: change `EXAMPLES` in `home.js` (keep each at most 80 characters; the first five are the chips).
+
 ## ONB-7.0 – ONB-7.3 — Chief runs onboarding as a conversation; owners never get an AI key
 
 | Problem | Cause | Fix |
