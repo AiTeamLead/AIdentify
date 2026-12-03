@@ -583,8 +583,13 @@ function loginView() {
 const R = window.OBRules;
 let cb = null; // { msgs: [{ who: 'chief' | 'you', text, bad }], progress, busy, done, draft, started }
 function cbReset() { cb = null; }
-function cbPackHint() { const ep = entryPack(); return ep && ep.id !== 'other' ? ep.id : ''; }
-function cbPct() { if (cb.done) return 100; const p = cb.progress || { n: 1, of: 6 }; return Math.round(((p.n - 1) / p.of) * 100); }
+// Chief only guesses the industry when the person came in on an industry page of their own (/Realestate, /clinic, …). /Aesthetic is the
+// door every sign-in and sign-up link uses (the landing page, password reset, Google), so it says nothing about what the person runs.
+const SIGN_IN_DOOR = '/aesthetic';
+function cbPackHint() { const ep = entryPack(); return ep && ep.id !== 'other' && String(ep.path || '').toLowerCase() !== SIGN_IN_DOOR ? ep.id : ''; }
+// "3 of 8": the count comes from Chief (the question script), not from this page
+function cbNo() { const p = cb.progress || { n: 1, of: 8 }; return Math.min(p.n, p.of) + ' of ' + p.of; }
+function cbPct() { if (cb.done) return 100; const p = cb.progress || { n: 1, of: 8 }; return Math.round(((p.n - 1) / p.of) * 100); }
 function cbMsgsHtml() {
   const html = cb.msgs.map((m) => `<div class="cb-m ${m.who === 'you' ? 'cb-me' : 'cb-ai'}${m.bad ? ' bad' : ''}${m.seen ? '' : ' cb-new'}">${esc(m.text)}</div>`).join('')
     + (cb.busy ? '<div class="cb-typing" role="status" aria-label="Chief is typing"><i></i><i></i><i></i></div>' : '');
@@ -597,16 +602,16 @@ function cbPaint() {
   const log = root.querySelector('#cbLog'); if (!log) return;
   log.innerHTML = cbMsgsHtml(); log.scrollTop = log.scrollHeight;
   const bar = root.querySelector('.cb-bar'); if (bar) { bar.setAttribute('aria-valuenow', String(cbPct())); bar.firstElementChild.style.width = cbPct() + '%'; }
-  const no = root.querySelector('[data-cb-no]'); if (no) no.textContent = cb.done ? 'All set' : 'Question ' + Math.min((cb.progress || { n: 1 }).n, 6) + ' of 6';
+  const no = root.querySelector('[data-cb-no]'); if (no) no.textContent = cb.done ? 'All set' : 'Question ' + cbNo();
   const off = !!(cb.busy || cb.done);
   const inp = root.querySelector('#cbIn'), btn = root.querySelector('.cb-form button[type="submit"]');
-  if (inp) { inp.disabled = off; if (!off && document.activeElement !== inp) inp.focus({ preventScroll: true }); }
+  if (inp) { inp.disabled = off; inp.placeholder = cb.placeholder || 'Type your answer…'; if (!off && document.activeElement !== inp) inp.focus({ preventScroll: true }); }
   if (btn) btn.disabled = off;
   root.querySelectorAll('[data-cb]').forEach((b) => { b.disabled = off; });
 }
 function profileView() {
-  if (!cb) { cb = { msgs: [], progress: { n: 1, of: 6 }, busy: true, done: false, draft: '', started: false }; setTimeout(cbStart, 0); }
-  const ep = entryPack();
+  if (!cb) { cb = { msgs: [], progress: { n: 1, of: 8 }, busy: true, done: false, draft: '', started: false }; setTimeout(cbStart, 0); }
+  const ep = cbPackHint() ? entryPack() : null; // no industry name in the header unless the person came in on an industry page
   return `<div class="cb">
     <div class="cb-bar" role="progressbar" aria-label="Setup progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${cbPct()}"><i style="width:${cbPct()}%"></i></div>
     <header class="cb-head">
@@ -615,11 +620,11 @@ function profileView() {
     </header>
     <main class="cb-main">
       <section class="cb-card" aria-label="Set up your team with Chief">
-        <div class="cb-top"><div class="cb-who"><span class="cb-av" aria-hidden="true">C</span><div><b>Chief</b><br><small data-cb-no>Question ${Math.min(cb.progress.n, 6)} of 6</small></div></div>
+        <div class="cb-top"><div class="cb-who"><span class="cb-av" aria-hidden="true">C</span><div><b>Chief</b><br><small data-cb-no>Question ${cbNo()}</small></div></div>
           <button type="button" class="cb-mini" data-cb="back">← Back</button><button type="button" class="cb-mini" data-cb="restart">Start over</button></div>
         <div class="cb-log" id="cbLog" role="log" aria-live="polite">${cbMsgsHtml()}</div>
         <form class="cb-form" data-act="onboard" autocomplete="off" novalidate>
-          <input class="cb-in" id="cbIn" name="message" type="text" maxlength="500" enterkeyhint="send" aria-label="Your answer" placeholder="Type your answer…" value="${esc(cb.draft)}" ${cb.busy || cb.done ? 'disabled' : ''}>
+          <input class="cb-in" id="cbIn" name="message" type="text" maxlength="500" enterkeyhint="send" aria-label="Your answer" placeholder="${esc(cb.placeholder || 'Type your answer…')}" value="${esc(cb.draft)}" ${cb.busy || cb.done ? 'disabled' : ''}>
           <button class="btn" type="submit" ${cb.busy || cb.done ? 'disabled' : ''}>Send</button>
         </form>
       </section>
@@ -627,7 +632,7 @@ function profileView() {
   </div>`;
 }
 function cbApply(r) {
-  cb.progress = r.progress || cb.progress;
+  cb.progress = r.progress || cb.progress; cb.placeholder = r.placeholder || '';
   for (const line of r.say || []) cb.msgs.push({ who: 'chief', text: line });
   cb.busy = false;
   if (r.done && r.clinic) { cb.done = true; cbPaint(); setTimeout(() => cbFinish(r.clinic), 1400); return; }

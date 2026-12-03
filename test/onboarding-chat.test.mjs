@@ -34,7 +34,7 @@ test('a whole conversation with no AI key at all (keyyy on the server) creates t
     assert.equal(first.status, 200, JSON.stringify(first.d));
     assert.equal(first.d.done, false); assert.equal(first.d.step, 'role');
     assert.match(text(first), /Chief/); assert.match(text(first), /what kind of business/i);
-    const r = await run(say, a.tok, ['I run a dental clinic', 'Smile Care', 'Hyderabad, Secunderabad', 'Root canal treatment, Scaling and cleaning', 'Free consultation', 'Families, Working professionals']);
+    const r = await run(say, a.tok, ['I run a dental clinic', 'Smile Care', 'Hyderabad, Secunderabad', 'Root canal treatment, Scaling and cleaning', 'Free consultation', 'Families, Working professionals', 'skip', 'skip']);
     assert.equal(r.d.step, 'confirm'); assert.match(text(r), /Smile Care/); assert.match(text(r), /Root canal treatment/);
     const done = await say(a.tok, 'yes');
     assert.equal(done.status, 200, JSON.stringify(done.d));
@@ -83,7 +83,7 @@ test('lists: services and customers keep "and" inside an item; places split on "
     let r = await say(a.tok, 'Hyderabad and Secunderabad & Pune'); assert.equal(r.d.step, 'services'); assert.match(text(r), /Hyderabad, Secunderabad, Pune/);
     r = await say(a.tok, 'Manicure and pedicure, Haircut'); assert.equal(r.d.step, 'offers');
     r = await say(a.tok, 'none'); assert.equal(r.d.step, 'audience');
-    r = await say(a.tok, 'Brides and grooms, Working professionals'); assert.equal(r.d.step, 'confirm');
+    r = await say(a.tok, 'Brides and grooms, Working professionals'); assert.equal(r.d.step, 'phone'); await say(a.tok, 'skip'); r = await say(a.tok, 'skip'); assert.equal(r.d.step, 'confirm');
     assert.match(text(r), /Manicure and pedicure, Haircut/); assert.match(text(r), /Brides and grooms, Working professionals/);
     assert.match(text(r), /Where: Hyderabad, Secunderabad, Pune/);
     // lead-in words are tolerated
@@ -103,24 +103,24 @@ test('resume: closing the page and signing in again (a new session) asks the sam
     assert.equal(login.status, 200);
     const back = await say(login.d.token, '');
     assert.equal(back.d.step, 'services'); assert.match(text(back), /Welcome back/); assert.match(text(back), /what do you offer/i);
-    const r = await run(say, login.d.token, ['Site visits, Resale', 'none', 'Home buyers']);
+    const r = await run(say, login.d.token, ['Site visits, Resale', 'none', 'Home buyers', 'skip', 'skip']);
     assert.equal(r.d.step, 'confirm'); assert.match(text(r), /Prime Homes/); assert.match(text(r), /Pune/);
     const GET = await s.api('/api/clinic/onboard', undefined, login.d.token);
     assert.equal(GET.status, 200); assert.equal(GET.d.step, 'confirm');
   } finally { await s.stop(); }
 });
 
-test('a page opened on an industry URL asks "Are you running a …?" first; "yes" accepts it, anything else is read as the real answer', async () => {
+test('a page opened on an industry URL asks "You came in through our … page. Is that the kind of business you run?" first; "yes" accepts it, anything else is read as the real answer', async () => {
   const { s, account, say } = await boot();
   try {
     const a = await account();
     let r = await say(a.tok, '', 'dental');
-    assert.match(text(r), /Are you running a dental clinic\?/);
+    assert.match(text(r), /You came in through our dental clinic page/); assert.doesNotMatch(text(r), /Are you running/);
     r = await say(a.tok, 'yes'); assert.equal(r.d.step, 'biz'); assert.match(text(r), /dental clinic/i);
     const b = await account();
     await say(b.tok, '', 'dental');
     r = await say(b.tok, 'we run a digital marketing agency'); assert.equal(r.d.step, 'biz'); assert.match(text(r), /digital marketing agency/i);
-    await run(say, b.tok, ['Reach Co', 'Pune', 'SEO, Google Ads', 'none', 'Startups and founders']);
+    await run(say, b.tok, ['Reach Co', 'Pune', 'SEO, Google Ads', 'none', 'Startups and founders', 'skip', 'skip']);
     const done = await say(b.tok, 'yes');
     assert.equal(done.d.clinic.role, 'marketing', 'what they typed wins over the URL');
   } finally { await s.stop(); }
@@ -134,7 +134,7 @@ test('an industry that is not in the list becomes "other" with what the owner ty
     let r = await say(a.tok, 'bakery'); assert.equal(r.d.step, 'biz'); assert.match(text(r), /bakery/i);
     await run(say, a.tok, ['Sweet Tooth', 'Pune']);
     r = await say(a.tok, ''); assert.match(text(r), /Birthday cakes/, 'the bakery kit gives the examples');
-    await run(say, a.tok, ['Birthday cakes, Cupcakes', 'none', 'Families']);
+    await run(say, a.tok, ['Birthday cakes, Cupcakes', 'none', 'Families', 'skip', 'skip']);
     const done = await say(a.tok, 'yes');
     assert.equal(done.status, 200, JSON.stringify(done.d));
     assert.equal(done.d.clinic.role, 'other'); assert.equal(done.d.clinic.profile.businessType, 'bakery');
@@ -182,7 +182,7 @@ test('after the team exists the route answers "done" and never throws, messages 
   try {
     assert.equal((await s.api('/api/clinic/onboard', { message: 'hi' })).status, 401);
     const a = await account();
-    await run(say, a.tok, ['', 'dental clinic', 'Smile Care', 'Pune', 'Check-up', 'none', 'Families', 'yes']);
+    await run(say, a.tok, ['', 'dental clinic', 'Smile Care', 'Pune', 'Check-up', 'none', 'Families', 'skip', 'skip', 'yes']);
     const again = await say(a.tok, 'anything');
     assert.equal(again.status, 200, JSON.stringify(again.d)); assert.equal(again.d.done, true); assert.ok(again.d.clinic.role);
     const g = await s.api('/api/clinic/onboard', undefined, a.tok); assert.equal(g.status, 200); assert.equal(g.d.done, true);
