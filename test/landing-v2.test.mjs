@@ -36,7 +36,7 @@ test('landing v2 reuses the waitlist business types, with no default on the main
   assert.match(productHome, /href="\/api\/auth\/google\/start\?next=clinic"/);
   assert.match(productHome, /<meta name="theme-color" content="#07070A">/);
   const homeJs = read('home.js');
-  for (const plan of ['Free', 'Basic', 'Premium', 'Enterprise']) assert.match(homeJs, new RegExp(`name: '${plan}'`));
+  for (const plan of ['Free', 'Standard', 'Premium', 'Agency']) assert.match(homeJs, new RegExp(`name: '${plan}'`));
   for (const agent of ['Front desk agent', 'Follow-up agent', 'Social media agent', 'Invoice agent']) assert.ok(homeJs.includes(agent), agent);
   assert.match(homeJs, /SIGNUP_URL = '\/Aesthetic#signup'/);
   assert.match(homeJs, /sessionStorage\.setItem\('aidentify_intent'/);

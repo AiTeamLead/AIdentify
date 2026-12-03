@@ -2,16 +2,17 @@
 // Sign-up stays on this site: Google opens /api/auth/google/start, email opens the create-account screen at /Aesthetic#signup
 // with the email filled in (passed through sessionStorage, never sent anywhere from this page).
 (() => {
-  // Plans (prices include 18% GST).
+  // Plans: the four on the pricing card. Prices are per month, excluding GST; the GST price is shown under each. The same numbers are
+  // in lib/pricing.js (SAAS_PLANS, which the app enforces) and test/plans-landing.test.mjs fails if the two drift apart.
   const PLANS = [
-    { name: 'Free', price: '₹0', period: '', credits: '50 credits / month',
-      features: ['Unlimited integrations', 'Buy extra credits', 'Models: Haiku, Sonnet, Opus', 'Unused credits expire monthly', 'Community support'], cta: 'Start free' },
-    { name: 'Basic', price: '₹499', period: '/ month', credits: '~330 credits / month',
-      features: ['Unlimited integrations', 'Buy extra credits', 'Models: all, including Fable', 'Unused credits expire monthly', 'Usage dashboard, 7-day logs', 'GST invoice', 'Email support (48 h)'], cta: 'Choose Basic' },
-    { name: 'Premium', price: '₹1,999', period: '/ month', credits: '~1,500 credits / month', popular: true,
-      features: ['Unlimited integrations', 'Extra credits 10% off', 'Models: all', 'Up to 50% of unused credits carry over', 'Usage analytics, 30-day logs', 'GST invoice', 'Priority chat and email support (24 h)'], cta: 'Choose Premium' },
-    { name: 'Enterprise', from: 'From', price: '₹9,999', period: '/ month', credits: '~8,050 credits / month (custom pool)',
-      features: ['Unlimited integrations', 'Extra credits 15% off', 'Models: all', 'All unused credits carry over', 'Custom log retention', 'GST invoice, bank transfer', 'Named account manager'], cta: 'Get Enterprise' },
+    { id: 'free', name: 'Free', tagline: 'Try it on your own business.', price: '₹0', period: '', gst: 'No card needed', credits: '50 free AI credits to start',
+      features: ['1 website on a free link', 'AI chat widget', 'Lead CRM', 'Chief, your AI manager', 'Approve every follow-up'], cta: 'Start free' },
+    { id: 'standard', name: 'Standard', tagline: 'For one business that wants steady leads.', price: '₹499', period: '/ month', gst: '₹589 with 18% GST', credits: '500 AI credits / month', popular: true,
+      features: ['Everything in Free', 'Connect your own domain', 'WhatsApp + email follow-ups', 'Invoices with UPI QR', 'Pay by UPI, no card needed'], cta: 'Choose Standard' },
+    { id: 'premium', name: 'Premium', tagline: '5x the credits for growing teams.', price: '₹1,499', period: '/ month', gst: '₹1,769 with 18% GST', credits: '2,500 AI credits / month',
+      features: ['Everything in Standard', '5x the AI credits', 'Best AI model for page builds', 'Social posts and replies', 'Priority WhatsApp support'], cta: 'Choose Premium' },
+    { id: 'agency', name: 'Agency', tagline: 'Run it for your clients.', price: '₹4,999', period: '/ month', gst: '₹5,899 with 18% GST', credits: '5,000 AI credits / month · 5 workspaces',
+      features: ['5 client workspaces', '5,000 credits shared', 'Your brand on client pages', 'Client usage reports', 'Add workspaces as you grow'], cta: 'Choose Agency' },
   ];
   // Agent starters: chips under the box and the "/" menu.
   const AGENTS = [
@@ -199,8 +200,8 @@
   }
   PLANS.forEach((p, i) => {
     const d = document.createElement('div'); d.className = 'plan' + (p.popular ? ' pop' : ''); d.style.setProperty('--i', i);
-    d.innerHTML = (p.popular ? '<span class="ring" aria-hidden="true"></span><span class="tag">Most popular</span>' : '') + '<h3></h3><div class="price"></div><p class="cred"></p><ul></ul><a class="go" href="/Aesthetic#signup" data-start></a>';
-    d.querySelector('h3').textContent = p.name;
+    d.innerHTML = (p.popular ? '<span class="ring" aria-hidden="true"></span><span class="tag">Most popular</span>' : '') + '<h3></h3><p class="tagline"></p><div class="price"></div><p class="gst"></p><p class="cred"></p><a class="go" href="/Aesthetic#signup" data-start></a><ul></ul>';
+    d.querySelector('h3').textContent = p.name; d.querySelector('.tagline').textContent = p.tagline; d.querySelector('.gst').textContent = p.gst;
     const pr = d.querySelector('.price');
     if (p.from) { const f = document.createElement('span'); f.className = 'from'; f.textContent = p.from; pr.appendChild(f); }
     putNum(pr, p.price); pr.append(' ');
