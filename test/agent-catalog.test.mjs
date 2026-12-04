@@ -165,3 +165,14 @@ test('index.html wiring: script loaded first, catalog read on load, saved with t
   assert.ok(save.includes('catSync();') && save.includes('rev:dataRev,pubIds,catalog}'), 'saveData syncs and saves the catalog');
   assert.equal(h.split('Its design stays in your Agent catalog.').length - 1, 2, 'both delete dialogs say so');
 });
+
+test('index.html: the Agent catalog tab is registered after Agents, in the sidebar, and escapes what it prints', () => {
+  const h = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  assert.ok(h.includes("['Agents','bot'],['Agent catalog','list'],['Groups','flow']"), 'tab sits right after Agents');
+  assert.ok(h.includes("const SIDE_KEEP=['Dashboard','My Workplace','Agent catalog',"), 'shown in the sidebar');
+  assert.ok(h.includes("else if(tab==='Agent catalog')h=agentCatHtml();"), 'renderTab has a branch for it');
+  const fn = h.slice(h.indexOf('function agentCatHtml()'), h.indexOf('function agentCatAdd('));
+  for (const field of ['t.name', 't.d||', 'x.name', 'x.d||', 't.id', 'x.kind']) assert.ok(fn.includes('esc(' + field), 'escapes ' + field);
+  assert.ok(!/\$\{t\.(name|d|id)\}/.test(fn), 'no unescaped template field');
+  for (const act of ['catAdd', 'catRm', 'catBuiltin']) assert.ok(h.includes("act==='" + act + "'"), act + ' handler exists');
+});
