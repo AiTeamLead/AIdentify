@@ -176,3 +176,15 @@ test('index.html: the Agent catalog tab is registered after Agents, in the sideb
   assert.ok(!/\$\{t\.(name|d|id)\}/.test(fn), 'no unescaped template field');
   for (const act of ['catAdd', 'catRm', 'catBuiltin']) assert.ok(h.includes("act==='" + act + "'"), act + ' handler exists');
 });
+
+test('index.html: Chief checks the catalog first, can add from it, and an exact saved name skips the design step', () => {
+  const h = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  assert.ok(h.includes("if(cop==='use_catalog'){out.push(chiefUse(x.args||{}));continue}"), 'use_catalog action is dispatched');
+  assert.ok(h.includes('Chief.use_catalog || {') && h.includes('${catPrompt()}'), 'prompt teaches the action and lists the catalog');
+  assert.ok(h.indexOf('BEFORE creating an agent') < h.indexOf('Create a new agent only when nothing in the catalog fits'), 'check-first comes before create');
+  const cc = h.slice(h.indexOf('function chiefCreate(args)'), h.indexOf('function chiefDone('));
+  assert.ok(cc.indexOf('AgentCatalog.find(catalog,nm)') > 0 && cc.indexOf('AgentCatalog.find(catalog,nm)') < cc.indexOf('bpDesign('), 'the catalog is looked at before the AI design call');
+  assert.ok(cc.includes('AgentCatalog.norm(saved.name)===AgentCatalog.norm(nm)'), 'only an exact name is reused silently');
+  const mk = h.slice(h.indexOf('function catMake(t)'), h.indexOf('function catMakeBuiltin('));
+  assert.ok(mk.includes('AgentCatalog.instantiate(') && !mk.includes('bpDesign'), 'making an agent from a template calls no AI design');
+});

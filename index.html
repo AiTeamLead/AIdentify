@@ -4088,9 +4088,10 @@ Your ${pl} right now (newest first): ${L.length?' ('+L.length+' total)\n'+L.slic
 function appSpecAll(){
   const L=agents.filter(a=>APP_ACT[a.kind]||a.bp);
   const chief=`\nCHIEF ACTIONS (you are Chief of Staff, the orchestrator). End your reply with one line per action:
-- Create a new agent when the user asks for one, or when work needs a specialist no current agent covers: <<DO: Chief.create_agent || {"name":"Short Name Agent","requirements":"everything it must do: its records, fields, statuses, rules, thresholds, messages — in the user's words, as complete as possible"}>>. It gets its own records app and a written knowledge base automatically (about a minute).
+- BEFORE creating an agent, check the AGENT CATALOG at the end of these instructions. If a saved or built-in agent already does the job, add that one instead (instant, nothing to design): <<DO: Chief.use_catalog || {"agent":"Name exactly as listed in the catalog"}>>.
+- Create a new agent only when nothing in the catalog fits, when the user asks for one, or when work needs a specialist no current agent covers: <<DO: Chief.create_agent || {"name":"Short Name Agent","requirements":"everything it must do: its records, fields, statuses, rules, thresholds, messages — in the user's words, as complete as possible"}>>. It gets its own records app and a written knowledge base automatically (about a minute).
 - Teach an agent lasting knowledge (prices, policies, processes, templates, supplier lists): <<DO: Chief.add_knowledge || {"agent":"Agent name","title":"Short title","text":"the full text to remember"}>>.
-Do not ask the user to install or deploy FormFirst, AfterJob, Nudge, OpenPing, PartPing or ChangeSlip. Those workflows already live in AaaS; share the customer link. Your agents now: ${agents.filter(a=>!a._new).map(a=>a.name+(a.label?' ('+a.label+')':'')+': '+String(a.d||'').replace(/\s+/g,' ').slice(0,90)+' · '+(a.kb||[]).length+' knowledge docs').join('; ')}\n`;
+Do not ask the user to install or deploy FormFirst, AfterJob, Nudge, OpenPing, PartPing or ChangeSlip. Those workflows already live in AaaS; share the customer link. Your agents now: ${agents.filter(a=>!a._new).map(a=>a.name+(a.label?' ('+a.label+')':'')+': '+String(a.d||'').replace(/\s+/g,' ').slice(0,90)+' · '+(a.kb||[]).length+' knowledge docs').join('; ')}${catPrompt()}\n`;
   if(!L.length)return chief;
   return chief+`\nACTING THROUGH YOUR AGENTS
 You can do work in the agents' apps for the user. End your reply with one line per action: <<DO: Agent name.action || {"key":"value"}>>. Use only real details from the user, never placeholders; ask in one line if a required detail is missing.
@@ -4202,6 +4203,7 @@ function appRun(ag,acts){
     let a=ag,op=x.op;
     const cop=op.slice(op.lastIndexOf('.')+1).trim();
     if(cop==='create_agent'){out.push(chiefCreate(x.args||{}));continue}
+    if(cop==='use_catalog'){out.push(chiefUse(x.args||{}));continue}
     if(cop==='add_knowledge'){out.push(chiefKnow(x.args||{}));continue}
     if(!a||op.includes('.')){const d=op.lastIndexOf('.'),nm=d>0?op.slice(0,d).trim().toLowerCase():String(x.args.agent||'').toLowerCase();op=d>0?op.slice(d+1).trim():op;
       a=agents.find(y=>y.name.toLowerCase()===nm)||agents.find(y=>nm&&y.name.toLowerCase().includes(nm))||ag||agents.find(y=>APP_ACT[y.kind]&&APP_ACT[y.kind].ops[op])||(x.args.entity&&agents.find(y=>y.bp&&bpEnt(y,x.args.entity)))}
@@ -4220,6 +4222,7 @@ function chiefCreate(args){
   const req=String(args.requirements||args.description||args.what||'').trim(),nm=String(args.name||'').trim().slice(0,60);
   if(req.length<15)return{chief:'agent',err:'Tell Chief of Staff what the new agent should do (a sentence or the full requirements).'};
   if(nm&&chiefFind(nm))return{chief:'agent',err:'An agent called “'+nm+'” already exists.'};
+  const saved=nm&&AgentCatalog.find(catalog,nm);if(saved&&AgentCatalog.norm(saved.name)===AgentCatalog.norm(nm)&&!catOnTeam(saved))return chiefUse({agent:saved.name}); // an exact match in the catalog: reuse it, no design step
   const cid='c'+Date.now()+secureRandomInt(1e3);
   (async()=>{let D;try{D=await bpDesign((nm?'Agent name: '+nm+'\n':'')+req)}catch(e){chiefDone(cid,{err:'Couldn’t design the agent: '+(e.message||e)});return}
     const a=norm({id:nid++,name:nm||D.name,label:D.label,kind:D.kind,status:'active',d:D.d||req.slice(0,300),n:0,r:null,group:'work',avatar:{seed:'chief:'+Date.now().toString(36)}});
@@ -4229,6 +4232,30 @@ function chiefCreate(args){
     say(a.name+' is ready');refresh()})();
   return{chief:'agent',cid,pending:true,t:'Building '+(nm||'a new agent')+'…',sub:'Designing its records, rules and knowledge base from your requirements (about a minute).'}}
 function chiefDone(cid,patch){for(const c of (wp.convs||[]))for(const m of (c.msgs||[]))for(const x of (m.acts||[]))if(x.cid===cid){Object.assign(x,patch);x.pending=false;saveData();try{wpPaint(m)}catch(e){}return}}
+// Chief reuse: add a saved template (or a built-in type) to the team without designing anything
+function catMake(t){
+  const a=norm(AgentCatalog.instantiate(t,{id:nid++}));agents.push(a);catalog=AgentCatalog.markUsed(catalog,t.id);
+  setTimeout(()=>kbBuild(a),0); // its own starting knowledge, like an agent made by hand
+  log(a.kind,a.name+' added','Created from your Agent catalog.');return a}
+function catMakeBuiltin(x){
+  const a=norm({id:nid++,name:x.name,kind:x.kind,status:'active',d:x.d,n:0,r:null,group:'work'});agents.push(a);
+  log(a.kind,a.name+' added','Added from the Agent catalog.');return a}
+const catOnTeam=t=>agents.some(a=>a.catId===t.id||a.name.toLowerCase()===t.name.toLowerCase());
+function chiefUse(args){
+  const q=String(args.agent||args.name||'').trim();if(!q)return{chief:'agent',err:'Say which catalog agent to add.'};
+  const t=AgentCatalog.find(catalog,q);
+  if(t){if(catOnTeam(t))return{chief:'agent',err:t.name+' is already on your team.'};
+    const a=catMake(t);say(a.name+' added from your catalog');refresh();
+    return{chief:'agent',aid:a.id,t:'Added from your Agent catalog: '+a.name,sub:AgentCatalog.summary(t)+' · no design needed, its knowledge base is being written'}}
+  const n=AgentCatalog.norm(q),x=wpCatalog().find(c=>AgentCatalog.norm(c.name)===n)||wpCatalog().find(c=>AgentCatalog.norm(c.name).includes(n)&&n.length>=3);
+  if(x){if(agents.some(a=>a.kind===x.kind))return{chief:'agent',err:x.name+' is already on your team.'};
+    const a=catMakeBuiltin(x);say(a.name+' added to your team');refresh();return{chief:'agent',aid:a.id,t:'Added built-in agent: '+a.name,sub:String(x.d||'').slice(0,160)}}
+  return{chief:'agent',err:'Nothing called “'+q.slice(0,60)+'” in the Agent catalog. Use Chief.create_agent to design it.'}}
+// what Chief is told about the catalog, so it checks there before designing anything
+function catPrompt(){
+  const saved=catalog.filter(t=>!catOnTeam(t)).slice(0,30).map(t=>t.name+(t.label?' ('+t.label+')':'')+': '+String(t.d||'').replace(/\s+/g,' ').slice(0,90)+(t.bp?' · app: '+t.bp.entities.map(e=>e.plural||e.name).slice(0,4).join(', '):'')),
+    built=wpCatalog().filter(x=>!agents.some(a=>a.kind===x.kind)).map(x=>x.name);
+  return `\nAGENT CATALOG (ready to add to the team; no design needed). Saved: ${saved.length?saved.join('; '):'none'}. Built-in: ${built.length?built.join(', '):'all already on the team'}.`}
 function chiefKnow(args){
   const a=chiefFind(args.agent||args.to);if(!a)return{chief:'kb',err:'No agent called “'+(args.agent||'')+'”. Agents: '+agents.map(x=>x.name).join(', ')};
   const title=String(args.title||'').trim(),text=String(args.text||args.content||'').trim();
@@ -4325,9 +4352,7 @@ function agentCatHtml(){
 function agentCatAdd(cid){
   const t=catalog.find(x=>x.id===cid);if(!t)return;
   if(agents.some(a=>a.catId===cid||a.name.toLowerCase()===t.name.toLowerCase())){say(t.name+' is already on your team');return}
-  const a=norm(AgentCatalog.instantiate(t,{id:nid++}));agents.push(a);catalog=AgentCatalog.markUsed(catalog,cid);
-  setTimeout(()=>kbBuild(a),0); // its own starting knowledge, like an agent made by hand
-  log(a.kind,a.name+' added','Created from your Agent catalog.');say(a.name+' added to your team');refresh();
+  const a=catMake(t);say(a.name+' added to your team');refresh();
 }
 function agentCatRm(cid){
   const t=catalog.find(x=>x.id===cid);if(!t||agents.some(a=>a.catId===cid))return;
@@ -4335,8 +4360,7 @@ function agentCatRm(cid){
 }
 function agentCatBuiltin(kind){
   const x=wpCatalog().find(c=>c.kind===kind);if(!x||agents.some(a=>a.kind===kind))return;
-  const a=norm({id:nid++,name:x.name,kind,status:'active',d:x.d,n:0,r:null,group:'work'});agents.push(a);
-  log(kind,a.name+' added','Added from the Agent catalog.');say(a.name+' added to your team');refresh();
+  const a=catMakeBuiltin(x);say(a.name+' added to your team');refresh();
 }
 function wpMktAdd(kind){
   const x=wpCatalog().find(c=>c.kind===kind);if(!x||agents.some(a=>a.kind===kind))return;
