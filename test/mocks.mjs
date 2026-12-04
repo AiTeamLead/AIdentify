@@ -30,8 +30,10 @@ export async function mockLLM(script) {
   return { url: `http://127.0.0.1:${port}/v1`, calls, close: () => new Promise((r) => srv.close(r)) };
 }
 
+// state (change it while the server runs): rejectRcpt(address) -> true makes that recipient fail with 550 (user unknown),
+// failAuth makes sign-in fail with 535, delay holds each message for that many ms before it is accepted.
 export async function fakeSMTP() {
-  const mails = [];
+  const mails = [], state = { rejectRcpt: null, failAuth: false, delay: 0 };
   const srv = net.createServer((sock) => {
     let buf = '', inData = false, cur = null;
     const say = (l) => sock.write(l + '\r\n');
@@ -41,15 +43,16 @@ export async function fakeSMTP() {
       let i;
       while ((i = buf.indexOf('\r\n')) >= 0) {
         const line = buf.slice(0, i); buf = buf.slice(i + 2);
-        if (inData) { if (line === '.') { inData = false; mails.push(cur); say('250 OK queued'); } else cur.data += line.replace(/^\./, '') + '\n'; continue; }
+        if (inData) { if (line === '.') { inData = false; const m = cur; if (state.delay) setTimeout(() => { mails.push(m); say('250 OK queued'); }, state.delay); else { mails.push(m); say('250 OK queued'); } } else cur.data += line.replace(/^\./, '') + '\n'; continue; }
         const cmd = line.slice(0, 4).toUpperCase();
         if (cmd === 'EHLO') { sock.write('250-fake\r\n250-AUTH PLAIN LOGIN\r\n250 OK\r\n'); }
         else if (cmd === 'HELO') say('250 OK');
+        else if (cmd === 'AUTH' && state.failAuth) say('535 5.7.8 Authentication failed');
         else if (cmd === 'AUTH') { if (/PLAIN \S+/i.test(line)) say('235 OK'); else if (/LOGIN/i.test(line)) { cur = cur || {}; say('334 VXNlcm5hbWU6'); cur.step = 1; } else say('334 '); }
         else if (cur && cur.step === 1) { cur.step = 2; say('334 UGFzc3dvcmQ6'); }
         else if (cur && cur.step === 2) { cur.step = 0; say('235 OK'); }
         else if (cmd === 'MAIL') { cur = { from: line, to: [], data: '' }; say('250 OK'); }
-        else if (cmd === 'RCPT') { cur.to.push(line.replace(/^RCPT TO:\s*/i, '').replace(/[<>]/g, '')); say('250 OK'); }
+        else if (cmd === 'RCPT') { const addr = line.replace(/^RCPT TO:\s*/i, '').replace(/[<>]/g, ''); if (state.rejectRcpt && state.rejectRcpt(addr)) say('550 5.1.1 <' + addr + '> User unknown'); else { cur.to.push(addr); say('250 OK'); } }
         else if (cmd === 'DATA') { inData = true; say('354 go'); }
         else if (cmd === 'QUIT') { say('221 bye'); sock.end(); }
         else if (cmd === 'RSET' || cmd === 'NOOP') say('250 OK');
@@ -60,5 +63,5 @@ export async function fakeSMTP() {
     sock.on('error', () => {});
   });
   const port = await listen(srv);
-  return { port, mails, close: () => new Promise((r) => srv.close(r)) };
+  return { port, mails, state, close: () => new Promise((r) => srv.close(r)) };
 }
