@@ -5,6 +5,13 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+- **`.env.example` is complete and every key you must fill in is `keyyyy`.** Google sign-in, the database, Composio, Tavily, Vercel, Slack, cron, the session secret and the admin
+  password are active lines set to `keyyyy`; optional settings (other AI providers, email, WhatsApp, Razorpay, Eka, GitHub, Gumroad, browser, limits...) are commented with a
+  note. A key that is still `keyyyy` now counts as **not set** for every feature, not just AI: no broken Google button, no Composio or Tavily calls with a bogus key,
+  no Slack connection attempt, no signing secret of "keyyyy". The server prints "Not set yet: ..." at startup (names only). `test/env-example.test.mjs` fails when the
+  code reads a variable the file does not mention, or the file names one nothing reads.
+
 ### Added
 - **Lead sourcing** (Chief workplace, `/app`). A new **Lead sourcing** tab and a built-in **Lead Sourcing Agent** find businesses that could become clients
   ("dental clinics" in "Pune") and read each one's own public website for a phone number and email, keeping the page each lead came from.

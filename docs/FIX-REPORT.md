@@ -1,5 +1,26 @@
 # Fix report — v2.15.12 (30 Nov 2026), earlier versions below
 
+## ENV-1 — `.env.example` up to date, `keyyyy` placeholders behave as "not set"
+
+Branch `docs/google-signin-env` (no new branch, by request). Commits: AUTH-1 (Google block), ENV-1.1, ENV-1.2, ENV-1.3.
+
+| Issue | Fix | Status |
+|---|---|---|
+| `.env.example` did not list Google sign-in and most integration keys (it named 36 of the 216 variables the code reads) | Rewritten. Must-fill keys are active `NAME=keyyyy` lines: `OPENROUTER_API_KEY`, `SESSION_SECRET`, `DATABASE_URL`, `ADMIN_PASSWORD`, `GOOGLE_CLIENT_ID/SECRET`, `COMPOSIO_API_KEY`, `TAVILY_API_KEY`, `VERCEL_TOKEN`, `CRON_SECRET`, the four `SLACK_*` values. Everything optional is commented with a one-line note | DONE |
+| Only AI keys treated `keyyy` as "not set"; a placeholder in any other key switched the feature on with a bogus value (Google button, Composio, Tavily = all web search and Lead Sourcing down, Slack, `SESSION_SECRET` = a forgeable signing secret) | `lib/placeholders.js` `clearPlaceholders()` runs once after `.env` is read (`server.js`) and in `api/index.js` (Vercel): credential-like variables (`*KEY|TOKEN|SECRET|PASSWORD|_ID|_URL|EMAIL`) still holding a placeholder are removed from the environment. The rule itself moved from `llm.js` to `lib/placeholders.js` (`llm.js` re-exports it) | DONE |
+| The file could drift from the code again | `test/env-example.test.mjs`: every variable the code reads is in the file or on a reasoned allowlist; every variable in the file is still read; every must-fill key is an active `keyyyy` line the clearing covers; no real-looking value | DONE |
+
+Verified:
+- `test/placeholders.test.mjs` (4) and `test/placeholders-server.test.mjs` (3). Without the wiring in `server.js` the server test fails (Google reported on, no generated session secret); with it, it passes. A real Google id still switches sign-in on.
+- `test/env-example.test.mjs` (6). Four mutations of the file were each caught: a variable the code reads removed, a stale name added, a must-fill key commented out, a real-looking value in an active line.
+- The server starts from a plain copy of the example (what CI does), prints the "Not set yet" line and runs on the local file store with AI off.
+
+Not done (said plainly):
+- Operator-facing tuning and test switches that the code reads (102 names, for example endpoint overrides and timeouts) are deliberately not in the file; they are listed with the reason in `NOT_FOR_OPERATORS` in the test.
+- `ADMIN_EMAIL`, `TEAM_PASSWORD`, `APP_URL` stay commented: local runs do not need them.
+
+**UNVERIFIED** (a human must run): a real Google, Composio, Slack, Tavily or Neon value filled over the placeholder, and a Vercel deploy with a placeholder pasted in the dashboard.
+
 ## OUT-1 — Outreach agent: CSV in, one approval, rows sent under a cap, every row sent / pending / invalid
 
 New feature (not a bug fix). Branch `feat/outreach-agent`; commits OUT-1.1/1.2 (engine), 1.3 (dashboard), 1.4 (Chief), 1.6 (bounces).
