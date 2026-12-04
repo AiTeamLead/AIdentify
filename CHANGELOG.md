@@ -6,40 +6,12 @@ and the project uses [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
-- **Outreach agent (owner app › Outreach, below CRM).** Upload a CSV of businesses and emails; Chief drafts one email with `{{business_name}}` / `{{sender_name}}`; the owner reviews three rendered samples and approves **once**; the agent then sends row by row from the owner's own Gmail under a daily cap (`OUTREACH_PER_DAY` 100, `OUTREACH_PER_HOUR` 20) and every row shows **Sent**, **Pending** or **Invalid** with a reason. Invalid covers bad syntax, typo domains, duplicates, domains that cannot receive mail, addresses the server refuses and (app-password Gmail) bounces. Pause / resume / cancel / retry, opt-out list, results download. Routes: `/api/outreach/*`. Chief can report on campaigns (`outreach_status`) but never sends them. See `docs/FIX-REPORT.md` (OUT-1).
-- **Chief's onboarding follows one fixed question script** (`lib/onboarding-script.js`): a question, a one-line hint, an input placeholder, a thank-you and fixed retry wording for each of 8 questions, plus a short confirmation. Two new optional questions: the business phone and a website or Instagram link.
-- **Cities understand nicknames and typos.** "hyd" is registered as Hyderabad (and Chief says how it read it), "hydrabad" asks "Did you mean Hyderabad?", "kol" asks which of Kolkata, Kollam or Kolhapur. A real place that is not on the list is kept as typed.
-- **AI credits and the new plans.** Free (₹0, 50 credits one time), Standard (₹499, 500 a month), Premium (₹1,499, 2,500 a month) and Agency (₹4,999,
-  5,000 a month shared by 5 client workspaces), with GST prices shown (₹589, ₹1,769, ₹5,899). Every owner has a credit wallet; a credit is a fixed amount of
-  real provider cost (`CREDIT_USD`). When it runs out AI stops: a free account is asked to upgrade, a paid account to wait for the monthly reset or buy extra
-  credits. A meter shows on every page and Settings > Usage has a Plan and credits card (credits left, tokens and calls this month, reset date). Routes:
-  `GET /api/credits`, `POST /api/credits/request`, admin `POST /api/credits/grant`. No payment is taken in the app: requests are saved for staff.
-
-### Changed
-- The first onboarding question is "What kind of business do you run?" for everyone. Chief no longer assumes a skin, hair and aesthetic clinic when the person came in through the shared sign-in link (`/Aesthetic`); a real industry page still gets a softer guess.
-- The landing page pricing cards and the plans in the owner app are the four new plans. `/api/clinic/plan` no longer switches a plan: a paid plan saves an
-  upgrade request. The Self-hosted / Hosted prices in `lib/pricing.js` stay for the white-label page.
-- Opening the owner app no longer makes 5 background AI calls per new account (the Chief workplace seeded every agent's knowledge base with the AI). It uses
-  the no-AI starter base; an agent the owner creates still gets an AI-written one.
-- **Landing page: live example prompts.** The prompt box on `/` now shows example prompts typing themselves, one after another (a typewriter
-  with a blinking cursor), instead of one fixed hint. The four agent buttons under the box are replaced by five example chips (Clinic, Salon,
-  Coach, Broker, Agency); a click fills the box with that example. The agent list stays in the "/" menu. It pauses when the box has text, the
-  tab is hidden or the page is scrolled away, and with reduced motion it swaps the line without typing.
-- **Onboarding is a conversation.** Chief asks six questions in a chat and the owner types the answers; the option cards, chips, tag boxes and
-  city picker are gone. The order is set by the server, so it works with no AI. Answers are checked with the same rules as before, a
-  half-finished conversation resumes on any device, and typing `back`, `start over` or `change services` works. New route:
-  `POST|GET /api/clinic/onboard`.
-- **AI is included for owners.** The server's own key serves every owner; no one is asked for a key. A per-owner daily allowance now applies
-  even with no pool budget. `OWNER_AI_BYOK_ONLY=1` brings back the old bring-your-own-key rule.
-- A placeholder key (`keyyy`, empty, `changeme`, …) counts as "no key": the app answers from records and templates and no longer fails
-  every call with a provider 401.
-
-### Removed
-- The owner-facing AI key screens: the onboarding step, the setup wizard's key step (the wizard is 6 steps), Settings → AI & API key,
-  and the "AI key" items in the Chief menu and settings. The `/api/ai/key` routes stay for agency and staff use.
-
-### Added
-- `.env.example` (it was missing, which broke the CI step that copies it).
+- **Agent catalog** (Chief workplace, `/app`). Every agent you create is saved as a template: name, purpose, type and its designed
+  records app. Never knowledge documents, requirements text, records, files, contacts or secrets. A new **Agent catalog** tab
+  lists them (On your team / Not on your team, Add to my team, Remove from catalog) next to the built-in agent types.
+  Deleting an agent keeps its template. Chief checks the catalog before designing: an exact saved name is added at once with no
+  AI design step, and the new `Chief.use_catalog` action adds a saved or built-in agent. Limits: 40 templates, 16 KB each, 200 KB
+  total, enforced by the same file in the page and on the server (`lib/agent-catalog.js`).
 
 ## [2.15.12] - 2026-11-27 — sign-in no longer breaks when the database password is wrong
 

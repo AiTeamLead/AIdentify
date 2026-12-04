@@ -619,3 +619,16 @@ converter (`sharp`) has only its Windows binary and cannot load on Linux. **This
 "Instagram image posts fail" report on the server:** Instagram accepts JPEG only, and with `sharp` missing the app
 silently sent the PNG. The app now prints a clear warning at startup. Fix on the server: delete `node_modules`
 and run `npm install` there. Never copy `node_modules` between computers. UNVERIFIED on the live server.
+
+## CAT-1: Agent catalog (branch feat/agent-catalog)
+
+| ID | What | Status | Proof |
+|---|---|---|---|
+| CAT-1.1 | Template module `lib/agent-catalog.js` (page + server run the same file), `GET /agent-catalog.js`, server trims `catalog` on every `as_data` write | DONE | `test/agent-catalog.test.mjs`: template keeps only `id,name,label,kind,d,bp,source,at,usedAt,uses`; knowledge, requirements, records, e-mails, phone numbers and keys never reach it; limits 40 / 16 KB / 200 KB hold through a real PUT. The server test fails without the `lib/backend.js` change. |
+| CAT-1.2 | Saved with the account blob (`catalog` key next to `agents`); `AgentCatalog.sync` on every save and on load | DONE | Reload test; a server-side writer (`/api/groups/agent`) keeps the key; wiring test fails without the `index.html` change. |
+| CAT-1.3 | **Agent catalog** tab after Agents (also in the sidebar) | DONE | Driven in Edge against a real server: create → On your team → delete (dialog says the design stays) → Not on your team → reload → Add to my team → Remove from catalog → add a built-in. |
+| CAT-1.4 | Chief reuses the catalog | DONE | Edge run with `bpDesign` replaced by a counter: exact saved name = 0 design calls, new name = 1; `Chief.use_catalog` finds a saved template from a vague name and adds a built-in; prompt lists only off-team entries and says to check first. |
+
+Decisions: only the JSON template is saved (no knowledge documents of any kind), so a reused agent starts with an empty knowledge base and writes its own, like an agent made by hand. A rename updates the same template. A new agent with the name of a saved template replaces that template. Only custom agents are saved, never the built-in ones or an unfinished draft.
+
+**UNVERIFIED (a human must run):** whether the model picks the right template from a vague request (the name lookup is tested; the choice behind `Chief.use_catalog` is the model's); two browser tabs saving at once (the existing revision check applies, not specially tested); the Chief on Telegram/Slack (server-side prompt in `lib/orchestrator.js`) does not know about the catalog, only the workplace Chief does.
