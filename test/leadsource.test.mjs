@@ -2,7 +2,7 @@
 // No network: runSearch and startSearch take fake search/readRaw functions, and the quota runs on an in-memory store.
 import { test, beforeEach, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
-import { extractContacts, cleanEmail, cleanPhone, cfDecode, blockedHost, robotsAllows, runSearch, startSearch, quotaView, reserve, settle, limits, clampLimit, pickEmail, queriesFor } from '../lib/leadsource.js';
+import { chiefSearch, extractContacts, cleanEmail, cleanPhone, cfDecode, blockedHost, robotsAllows, runSearch, startSearch, quotaView, reserve, settle, limits, clampLimit, pickEmail, queriesFor } from '../lib/leadsource.js';
 import { newWallet, WALLET } from '../lib/credits.js';
 
 const NL = String.fromCharCode(10);
@@ -226,4 +226,17 @@ test('startSearch: an over-limit account is refused before anything is read, and
   const n = w.fetched.length;
   await assert.rejects(() => startSearch({ st, email: 'o@x.com', what: 'dental clinics', where: 'Goa', limit: 25 }, w), (e) => e.status === 402 && e.code === 'lead_limit');
   assert.equal(w.fetched.length, n, 'nothing was fetched'); assert.equal(ROW(st, 'o@x.com').running, null);
+});
+
+test('the answer Chief gets: the leads, what was not done, and what is left; a refused search says why', async () => {
+  process.env.LEADSRC_MONTHLY = '4'; process.env.LEADSRC_PER_DAY = '99'; const st = memStore();
+  const t = await chiefSearch({ st, email: 'o@x.com', input: { what: 'dental clinics', where: 'Pune', limit: 25 } }, fakeWeb(WEB, RESULTS));
+  assert.ok(t.startsWith('Lead search "dental clinics in Pune": 3 leads found (limit 25)'), t.slice(0, 80));
+  assert.ok(t.includes('A Clinic · hi@a.test · +919811111111 · https://a.test'), 'a lead line: name, email, phone, site');
+  assert.ok(t.includes('Nothing was sent to anyone') && t.includes('1 lead left this month'));
+  const none = await chiefSearch({ st, email: 'o@x.com', input: { what: 'dental clinics', where: 'Pune', limit: 1 } }, fakeWeb({}, []));
+  assert.match(none, /The search engine returned nothing/);
+  process.env.LEADSRC_MONTHLY = '3';
+  assert.ok((await chiefSearch({ st, email: 'o@x.com', input: { what: 'dental clinics', where: 'Goa' } }, fakeWeb(WEB, RESULTS))).startsWith('Lead search not started: Monthly lead limit reached (3)'));
+  assert.ok((await chiefSearch({ st, email: 'o@x.com', input: { what: 'x' } }, fakeWeb(WEB, RESULTS))).startsWith('Lead search not started: Say what kind of business'));
 });
