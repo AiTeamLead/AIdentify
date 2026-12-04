@@ -6,6 +6,14 @@ and the project uses [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- **Lead sourcing** (Chief workplace, `/app`). A new **Lead sourcing** tab and a built-in **Lead Sourcing Agent** find businesses that could become clients
+  ("dental clinics" in "Pune") and read each one's own public website for a phone number and email, keeping the page each lead came from.
+  Chief can run the same search from chat. Limits: at most 25 leads per search, 10 searches a day, and leads a month by plan (Free 20 one-time,
+  Standard 200, Premium 1,000, Agency 2,500 shared; 200 flat when AI credits are not enforced), all reserved before a search and settled to the real
+  count. `LEADSRC_MAX_PER_SEARCH`, `LEADSRC_PER_DAY`, `LEADSRC_MONTHLY` change them. Leads are added to the CRM as Cold outreach, consent Unknown, tag
+  sourced, without starting any workflow, and nothing is sent to them. Directories and social networks are never read; `robots.txt` is honoured.
+  Set `TAVILY_API_KEY` for a steadier search.
+- `POST /api/leads` accepts `no_events: true` to file a lead without starting any `lead.created` workflow.
 - **Google apps card** in My Workplace. A user who signed in with Google, on a server that has COMPOSIO_API_KEY, sees one dismissible card with
   Connect Gmail / Calendar / Drive buttons (one click each; Google's own consent screen still appears). "Not now" is remembered.
 - `.env.example` explains that setting COMPOSIO_API_KEY means users never sign in to Composio.
