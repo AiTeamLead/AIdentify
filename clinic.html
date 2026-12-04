@@ -93,6 +93,7 @@ select[aria-busy="true"] { cursor:progress; }
 .btn-danger { background:var(--card); border-color:rgba(248,113,113,.38); color:var(--red); }
 .btn:disabled, .btn-ghost:disabled { opacity:.5; cursor:not-allowed; }
 .row-actions { display:flex; gap:6px; flex-wrap:wrap; }
+.out-in { border:1px solid rgba(255,255,255,.12); border-radius:8px; padding:8px 10px; background:var(--card); min-width:0; }
 .form { display:grid; grid-template-columns:repeat(4, minmax(0,1fr)); gap:10px; margin:10px 0 16px; }
 .form label, .stack label { display:flex; flex-direction:column; gap:4px; font-size:13px; color:var(--muted); }
 .form input, .form select, .form textarea, .stack input, .stack select, .stack textarea { border:1px solid rgba(255,255,255,.12); border-radius:8px; padding:8px 10px; background:var(--card); width:100%; }
@@ -460,7 +461,7 @@ const dayKey = (iso) => { const t = Date.parse(iso); if (!t) return ''; return n
 const hello = () => { const h = Number(new Intl.DateTimeFormat('en-US', { timeZone:'Asia/Kolkata', hour:'numeric', hourCycle:'h23' }).format(new Date())); return h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening'; };
 const PILL = { new:'New', booked:'Booked', closed:'Closed', completed:'Completed', noshow:'No-show', cancelled:'Cancelled', pending:'Waiting', approved:'Approved', rejected:'Skipped', scheduled:'On calendar', draft:'Draft', queued:'Queued', paid:'Paid', unpaid:'Unpaid', overdue:'Overdue' };
 const pill = (s) => `<span class="pill ${esc(s)}">${esc(PILL[s] || s || '')}</span>`;
-const SCREENS = ['crm','skills','guide','dash','front','recall','reviews','social','insights','billing','approvals','connections','pricing','usage','privacy','visit','settings','setup'];
+const SCREENS = ['crm','outreach','skills','guide','dash','front','recall','reviews','social','insights','billing','approvals','connections','pricing','usage','privacy','visit','settings','setup'];
 
 let token = localStorage.getItem('aaas_clinic_token') || '';
 let meta = { demoLogin:false };
@@ -712,7 +713,7 @@ function setupView() {
 let tabs = { front: 'enquiries', settings: 'business' };
 let modal = null; // { kind: 'enquiry' | 'appointment' | 'invoice', ...prefill }
 let enqFilter = 'open';
-const NAV = [['dash', 'Dashboard'], ['front', 'Front Desk'], ['crm', 'CRM'], ['social', 'Social Media'], ['billing', 'Billing & Invoicing'], ['approvals', 'Approvals'], ['skills', 'Skills'], ['settings', 'Settings']];
+const NAV = [['dash', 'Dashboard'], ['front', 'Front Desk'], ['crm', 'CRM'], ['outreach', 'Outreach'], ['social', 'Social Media'], ['billing', 'Billing & Invoicing'], ['approvals', 'Approvals'], ['skills', 'Skills'], ['settings', 'Settings']];
 // older screens and links land on their new home
 const MOVED = { recall: ['front', 'followups'], reviews: ['front', 'reviews'], insights: ['dash'], connections: ['settings', 'integrations'], pricing: ['settings', 'usage'], usage: ['settings', 'usage'], privacy: ['settings', 'privacy'], visit: ['dash'] };
 function route(s) { const m = MOVED[s]; if (m) { if (m[1]) tabs[m[0]] = m[1]; return m[0]; } return s; }
@@ -1096,7 +1097,10 @@ function billing() {
 }
 function approvals() {
   const items = state.pending || [];
+  if (!OUT.loaded && !OUT.loading) outLoad();
+  const waiting = OUT.list.filter((c) => c.status === 'awaiting_approval');
   return `<h1>Approvals</h1><p class="sub">Every outbound draft waits here. Approve records your OK. Reject skips it.</p>
+    ${waiting.map((c) => `<div class="notice" role="status" style="margin-bottom:12px"><b>Outreach campaign “${esc(c.name)}” is waiting for your approval</b> (${c.counts.pending} emails). It is reviewed and approved on the Outreach screen. <button class="btn" type="button" data-act="go" data-screen="outreach">Open Outreach</button></div>`).join('')}
     ${items.map((d) => draftCard(d)).join('') || '<p class="small">Nothing is waiting.</p>'}`;
 }
 // ---- modal forms (validated before they are sent) ----
@@ -1459,6 +1463,161 @@ function crm() {
       ${rows.slice(0, 50).map((r) => `<tr><td><details><summary><b>${esc(r.name)}</b>${r.demo ? ' <span class="pill">SAMPLE</span>' : ''}<div class="small">${esc(r.phone)}${r.email ? ' · ' + esc(r.email) : ''}</div></summary>${hist(r)}</details></td><td>${pill(r.type === 'Lead' ? 'new' : 'booked').replace(/>[^<>]*</, '>' + esc(r.type) + '<')}</td><td>${esc(r.source)}</td><td>${esc(when(r.last))}</td></tr>`).join('') || `<tr><td colspan="4">${all.length ? 'Nobody matches that search.' : 'No contacts yet. Add your first enquiry, or import a CSV in Settings › Privacy & data.'}</td></tr>`}
     </tbody></table></div>${rows.length > 50 ? '<p class="small">Showing the first 50. Search to narrow the list.</p>' : ''}`;
 }
+// ---- OUT-1: Outreach. Upload a CSV of businesses, Chief writes one email, the owner approves once, the agent sends row by row ----
+// Every row ends up Sent, Pending or Invalid. All text typed here is kept in OUT.w / OUT.edit, so a re-render never wipes it.
+const OUT = { loaded: false, loading: false, status: null, list: [], sel: '', d: null, ap: null, view: 'list', filter: '', q: '', page: 1, w: null, edit: null, misc: { optemail: '' }, poll: null, busy: '' };
+const outWiz = () => ({ step: 1, csv: '', file: '', preview: null, name: '', goal: 'marketing', note: '', subject: '', body: '', source: '', busy: '' });
+const OUT_STATE = { draft: 'Draft', awaiting_approval: 'Waiting for your approval', running: 'Sending', paused: 'Paused', done: 'Finished', cancelled: 'Cancelled' };
+const outPill = (s) => s === 'sent' ? '<span class="pill approved">Sent</span>' : s === 'invalid' ? '<span class="pill rejected">Invalid</span>' : '<span class="pill pending">Pending</span>';
+async function outLoad() {
+  OUT.loading = true;
+  try {
+    const [s, l] = await Promise.all([api('/api/outreach/status'), api('/api/outreach/campaigns')]);
+    OUT.status = s; OUT.list = l.campaigns;
+    if (!OUT.list.some((c) => c.id === OUT.sel)) OUT.sel = OUT.list[0] ? OUT.list[0].id : '';
+    OUT.d = OUT.sel ? await api(`/api/outreach/campaigns/${OUT.sel}?status=${OUT.filter}&q=${encodeURIComponent(OUT.q)}&page=${OUT.page}`) : null;
+    OUT.ap = null;
+    if (OUT.d && OUT.d.status === 'awaiting_approval') { const p = await api('/api/agents/approvals?status=pending'); OUT.ap = (p.items || []).find((x) => x.id === OUT.d.approvalId) || null; }
+  } catch (e) { flash(e.message); }
+  OUT.loaded = true; OUT.loading = false;
+  if (screen === 'outreach' || screen === 'approvals') render();
+}
+function outreachPage() {
+  if (!OUT.loaded && !OUT.loading) outLoad();
+  if (!OUT.poll) OUT.poll = setInterval(() => { if (screen === 'outreach' && OUT.view === 'list' && !OUT.loading && !OUT.busy && OUT.d && ['running', 'awaiting_approval'].includes(OUT.d.status) && document.visibilityState === 'visible' && !(document.activeElement && document.activeElement.matches && document.activeElement.matches('input,textarea,select'))) outLoad(); }, 8000);
+  const st = OUT.status, L = (st && st.limits) || {};
+  const head = `<h1>Outreach</h1><p class="sub">Upload a CSV of businesses and their emails. Chief writes one email, you approve it once, and the agent sends it from your own Gmail within safe daily limits. Every row shows whether it was sent, is still pending, or has an invalid email.</p>
+    ${st && !st.gmail ? '<div class="notice" role="alert" style="margin-bottom:14px"><b>Gmail is not connected.</b> Emails go out from your own mailbox. <button class="btn-ghost" type="button" data-act="go" data-screen="settings" data-tab="integrations">Connect Gmail</button></div>' : ''}
+    ${st ? `<p class="small">Safe limits: up to ${esc(L.perDay)} emails a day and ${esc(L.perHour)} an hour, so your mailbox is not flagged as spam. Every email ends with an opt-out line.</p>` : ''}`;
+  if (!OUT.loaded) return head + '<p class="small">Loading…</p>';
+  return head + (OUT.view === 'new' ? outWizard() : outList());
+}
+function outList() {
+  const d = OUT.d, k = d && d.counts;
+  const picker = OUT.list.length ? `<label class="crm-search" style="max-width:420px">Campaign<select class="out-in" data-out-sel aria-label="Campaign">${OUT.list.map((c) => `<option value="${esc(c.id)}" ${c.id === OUT.sel ? 'selected' : ''}>${esc(c.name)} · ${esc(OUT_STATE[c.status] || c.status)} · ${c.counts.sent}/${c.counts.total} sent</option>`).join('')}</select></label>` : '';
+  const top = `<div class="primary-row"><button class="btn big" type="button" data-out="new">+ New campaign</button></div>${picker}`;
+  if (!d) return top + '<div class="callout"><b>No campaigns yet.</b><p class="small" style="margin:6px 0 0">Press <b>+ New campaign</b>, upload a CSV with a business name column and an email column, and Chief drafts the email for you.</p></div>';
+  const tile = (key, label, n, hint) => `<button class="tile" type="button" data-out="filter" data-f="${key}" ${OUT.filter === key ? 'aria-current="true" style="border-color:var(--blue)"' : ''}><div class="k">${esc(label)}</div><div class="v">${n}</div><div class="hint">${esc(hint)}</div></button>`;
+  const valid = k.sent + k.pending, pct = valid ? Math.round((k.sent / valid) * 100) : 100;
+  const stuck = k.check ? `<p class="small" role="alert"><b>${k.check} email${k.check === 1 ? '' : 's'} need a manual check:</b> the agent was interrupted while sending, so it may or may not have gone out. Look in your Gmail Sent folder. Then use “Send again” on the row if it did not go.</p>` : '';
+  let panel = '';
+  if (d.status === 'awaiting_approval') {
+    const samples = (OUT.ap && OUT.ap.samples) || [];
+    panel = `<section class="card" style="padding:14px;margin:12px 0"><b>Review before anything is sent</b>
+      <p class="small">${k.pending} email${k.pending === 1 ? '' : 's'} will go out from your Gmail, at most ${esc(L0().perDay)} a day. Nothing has been sent yet. These are the first ${samples.length || 3} as they will look:</p>
+      ${samples.map((s) => `<article class="draft"><div class="small">To: ${esc(s.to)}</div><b>${esc(s.subject)}</b><p style="white-space:pre-wrap">${esc(s.body)}</p></article>`).join('')}
+      <div class="row-actions"><button class="btn" type="button" data-out="approve" ${OUT.ap ? '' : 'disabled'}>Approve &amp; start sending</button><button class="btn-ghost" type="button" data-out="decline">Decline</button></div></section>`;
+  } else if (d.status === 'draft') {
+    panel = `<section class="card" style="padding:14px;margin:12px 0"><b>This campaign is a draft</b><p class="small">Nothing has been sent. Submit it to see samples and approve it.</p>
+      <div class="row-actions"><button class="btn" type="button" data-out="submit">Submit for approval</button><button class="btn-ghost" type="button" data-out="edit">Edit message</button><button class="btn-danger" type="button" data-out="delete">Delete</button></div></section>`;
+  } else if (d.status === 'running') {
+    panel = `<div class="row-actions" style="margin:12px 0"><button class="btn-ghost" type="button" data-out="pause">Pause</button><button class="btn-danger" type="button" data-out="cancel">Cancel campaign</button></div>`;
+  } else if (d.status === 'paused') {
+    panel = `<div class="notice" style="margin:12px 0"><b>Paused.</b> ${esc(d.pausedReason || '')}<div class="row-actions" style="margin-top:8px"><button class="btn" type="button" data-out="resume">Resume</button><button class="btn-danger" type="button" data-out="cancel">Cancel campaign</button></div></div>`;
+  } else panel = `<div class="row-actions" style="margin:12px 0"><button class="btn-danger" type="button" data-out="delete">Delete campaign</button></div>`;
+  const editor = OUT.edit ? `<section class="card stack" style="padding:14px;margin:12px 0"><b>Edit the message</b>
+      <label>Subject<input data-out-in="edit.subject" maxlength="200" value="${esc(OUT.edit.subject)}"></label>
+      <label>Message<textarea data-out-in="edit.body" rows="9" maxlength="5000">${esc(OUT.edit.body)}</textarea></label>
+      <p class="small" style="margin:0">Use {{business_name}} and {{sender_name}}. Saving a message that was waiting for approval withdraws that approval.</p>
+      <div class="row-actions"><button class="btn" type="button" data-out="save-tpl">Save message</button><button class="btn-ghost" type="button" data-out="edit-cancel">Cancel</button></div></section>` : '';
+  const rows = d.rows.map((r) => `<tr><td>${r.n}</td><td><b>${esc(r.name || '—')}</b></td><td>${esc(r.email)}</td><td>${outPill(r.status)}</td><td class="small">${r.status === 'sent' && r.sentAt ? esc(when(new Date(r.sentAt).toISOString())) : esc(r.reason || '')}${r.check ? ` <button class="btn-ghost" type="button" data-out="again" data-n="${r.n}">Send again</button>` : ''}</td></tr>`).join('');
+  const tabsHtml = [['', 'All', k.total], ['sent', 'Sent', k.sent], ['pending', 'Pending', k.pending], ['invalid', 'Invalid', k.invalid]].map(([id, label, n]) => `<button type="button" role="tab" aria-selected="${OUT.filter === id}" class="${OUT.filter === id ? 'on' : ''}" data-out="filter" data-f="${id}">${label} <span class="badge">${n}</span></button>`).join('');
+  return `${top}
+    <h2>${esc(d.name)} <span class="pill ${d.status === 'running' || d.status === 'done' ? 'approved' : d.status === 'cancelled' ? 'rejected' : 'pending'}">${esc(OUT_STATE[d.status] || d.status)}</span></h2>
+    <p class="small">${esc(d.goalLabel)} · Subject: “${esc(d.subject)}” · Created ${esc(when(new Date(d.createdAt).toISOString()))}${d.sentToday != null ? ` · ${d.sentToday} sent in the last 24 hours` : ''}</p>
+    <div class="kpis" data-out-kpis>${tile('', 'Rows in file', k.total, 'All rows')}${tile('sent', 'Sent', k.sent, 'Delivered to the mail server')}${tile('pending', 'Pending', k.pending, d.etaDays && (d.status === 'running' || d.status === 'paused') ? `about ${d.etaDays} day${d.etaDays === 1 ? '' : 's'} left` : 'Waiting to be sent')}${tile('invalid', 'Invalid', k.invalid, 'Wrong or unreachable email')}</div>
+    <div role="progressbar" aria-label="Sent so far" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}" style="height:8px;border-radius:99px;background:rgba(255,255,255,.08);overflow:hidden;margin:-6px 0 12px"><div style="height:100%;width:${pct}%;background:var(--green)"></div></div>
+    ${stuck}${panel}${editor}
+    <div class="tabbar" role="tablist">${tabsHtml}</div>
+    <label class="crm-search">Search<input class="out-in" data-out-q value="${esc(OUT.q)}" placeholder="Business, email or reason" autocomplete="off"></label>
+    <div class="scroll"><table><thead><tr><th>Row</th><th>Business</th><th>Email</th><th>Status</th><th>Details</th></tr></thead><tbody>${rows || `<tr><td colspan="5">${OUT.filter || OUT.q ? 'No rows match.' : 'No rows.'}</td></tr>`}</tbody></table></div>
+    <div class="row-actions" style="margin-top:10px;align-items:center">${d.pages > 1 ? `<button class="btn-ghost" type="button" data-out="page" data-p="${d.page - 1}" ${d.page <= 1 ? 'disabled' : ''}>Previous</button><span class="small">Page ${d.page} of ${d.pages} · ${d.total} rows</span><button class="btn-ghost" type="button" data-out="page" data-p="${d.page + 1}" ${d.page >= d.pages ? 'disabled' : ''}>Next</button>` : `<span class="small">${d.total} row${d.total === 1 ? '' : 's'}</span>`}
+      <button class="btn-ghost" type="button" data-out="export">Download results (CSV)</button>${k.invalid ? '<button class="btn-ghost" type="button" data-out="retry">Retry failed deliveries</button>' : ''}</div>
+    <div class="row-actions" style="margin-top:14px;align-items:center"><input class="out-in" data-out-in="misc.optemail" value="${esc(OUT.misc.optemail)}" placeholder="Someone asked to stop? Type their email" aria-label="Email to opt out" style="max-width:320px"><button class="btn-ghost" type="button" data-out="optout">Mark as opted out</button></div>`;
+}
+const L0 = () => (OUT.status && OUT.status.limits) || {};
+function outWizard() {
+  const w = OUT.w || (OUT.w = outWiz()), p = w.preview, st = OUT.status || {};
+  const goals = Object.entries(st.goals || {}).map(([id, label]) => `<option value="${esc(id)}" ${w.goal === id ? 'selected' : ''}>${esc(label)}</option>`).join('');
+  const step1 = `<section class="card stack" style="padding:14px;margin:12px 0"><b>1 · Upload your CSV</b>
+      <label>CSV file <span class="small">(needs an email column; a business name column is best. Up to ${esc(st.maxRows || 2000)} rows)</span><input type="file" accept=".csv,text/csv" data-out-file></label>
+      ${w.file ? `<p class="small">File: <b>${esc(w.file)}</b></p>` : ''}
+      ${w.busy === 'preview' ? '<p class="small">Checking every address, including whether each domain can receive email…</p>' : ''}
+      ${p ? `<div class="kpis"><div class="tile"><div class="k">Rows</div><div class="v">${p.total}</div></div><div class="tile"><div class="k">Will be sent</div><div class="v">${p.valid}</div></div><div class="tile"><div class="k">Invalid</div><div class="v">${p.invalid}</div></div></div>
+      <p class="small">Business name column: <b>${esc(p.columns.name || 'none found (greeting will say “there”)')}</b> · Email column: <b>${esc(p.columns.email)}</b>${p.unchecked ? ` · ${p.unchecked} domain${p.unchecked === 1 ? '' : 's'} could not be checked` : ''}</p>
+      ${p.invalidRows.length ? `<div class="scroll" style="max-height:220px"><table><thead><tr><th>Row</th><th>Business</th><th>Email</th><th>Problem</th></tr></thead><tbody>${p.invalidRows.map((r) => `<tr><td>${r.n}</td><td>${esc(r.name || '—')}</td><td>${esc(r.email)}</td><td class="small">${esc(r.reason)}</td></tr>`).join('')}</tbody></table></div><p class="small">Invalid rows are kept in the dashboard, marked Invalid, and are never emailed.</p>` : '<p class="small">Every row looks valid.</p>'}` : ''}</section>`;
+  const step2 = p && p.valid ? `<section class="card stack" style="padding:14px;margin:12px 0"><b>2 · The message</b>
+      <label>Campaign name<input data-out-in="w.name" maxlength="80" value="${esc(w.name)}" placeholder="e.g. Diwali offer for local shops"></label>
+      <label>What is the email for?<select data-out-in="w.goal">${goals}</select></label>
+      <label>Anything Chief should know? <span class="small">(optional)</span><input data-out-in="w.note" maxlength="300" value="${esc(w.note)}" placeholder="e.g. mention the free first month"></label>
+      <div><button class="btn-ghost" type="button" data-out="draft" ${w.busy === 'draft' ? 'disabled' : ''}>${w.busy === 'draft' ? 'Chief is writing…' : (w.subject ? 'Write it again with Chief' : 'Draft with Chief')}</button> ${w.source ? `<span class="small">${w.source === 'chief' ? 'Written by Chief.' : 'Standard wording (AI is not available right now). Edit it freely.'}</span>` : ''}</div>
+      <label>Subject<input data-out-in="w.subject" maxlength="200" value="${esc(w.subject)}"></label>
+      <label>Message<textarea data-out-in="w.body" rows="9" maxlength="5000">${esc(w.body)}</textarea></label>
+      <p class="small" style="margin:0">{{business_name}} becomes each row’s business name and {{sender_name}} becomes ${esc(st.sender || 'your business name')}. Nothing else changes between emails. An opt-out line is added automatically.</p>
+      <div class="row-actions"><button class="btn" type="button" data-out="create" ${w.busy === 'create' ? 'disabled' : ''}>${w.busy === 'create' ? 'Saving…' : 'Continue to review'}</button><button class="btn-ghost" type="button" data-out="back">Cancel</button></div></section>` : `<div class="row-actions"><button class="btn-ghost" type="button" data-out="back">Cancel</button></div>`;
+  return `<h2>New campaign</h2>${step1}${step2}`;
+}
+async function outDo(a, b) {
+  const base = `/api/outreach/campaigns/${OUT.sel}`;
+  if (a === 'new') { OUT.w = outWiz(); OUT.view = 'new'; render(); return; }
+  if (a === 'back') { OUT.view = 'list'; OUT.w = null; render(); return; }
+  if (a === 'filter') { OUT.filter = b.dataset.f || ''; OUT.page = 1; await outLoad(); return; }
+  if (a === 'page') { OUT.page = Math.max(1, Number(b.dataset.p) || 1); await outLoad(); return; }
+  if (a === 'draft') {
+    const w = OUT.w; w.busy = 'draft'; render();
+    try { const r = await api('/api/outreach/draft', { goal: w.goal, note: w.note }); w.subject = r.subject; w.body = r.body; w.source = r.source; } finally { w.busy = ''; render(); }
+    return;
+  }
+  if (a === 'create') {
+    const w = OUT.w; w.busy = 'create'; render();
+    try {
+      const c = await api('/api/outreach/campaigns', { name: w.name || (w.file ? w.file.replace(/\.csv$/i, '') : 'Outreach'), goal: w.goal, subject: w.subject, body: w.body, csv: w.csv });
+      OUT.sel = c.id; OUT.filter = ''; OUT.q = ''; OUT.page = 1;
+      await api(`/api/outreach/campaigns/${c.id}/submit`, {});
+      OUT.view = 'list'; OUT.w = null; flash('Review the samples below, then approve to start sending.');
+    } finally { if (OUT.w) OUT.w.busy = ''; }
+    await outLoad(); return;
+  }
+  if (a === 'submit') { await api(base + '/submit', {}); flash('Review the samples, then approve.'); await outLoad(); return; }
+  if (a === 'approve') {
+    if (!OUT.ap) return; OUT.busy = 'approve';
+    try { const r = await api('/api/agents/approval', { id: OUT.ap.id, decision: 'approve' }); flash(r.approval.status === 'done' ? r.approval.result : 'Not started: ' + (r.approval.result || 'it could not be approved.')); } finally { OUT.busy = ''; }
+    await outLoad(); return;
+  }
+  if (a === 'decline') { if (OUT.ap) await api('/api/agents/approval', { id: OUT.ap.id, decision: 'reject' }); flash('Declined. Nothing was sent.'); await outLoad(); return; }
+  if (a === 'pause' || a === 'resume') { await api(`${base}/${a}`, {}); await outLoad(); return; }
+  if (a === 'cancel') { if (!window.confirm('Cancel this campaign? Emails already sent stay sent; the rest will not be sent.')) return; await api(base + '/cancel', {}); await outLoad(); return; }
+  if (a === 'delete') { if (!window.confirm('Delete this campaign and its results?')) return; await api(base + '/delete', {}); OUT.sel = ''; await outLoad(); return; }
+  if (a === 'retry') { const r = await api(base + '/retry', {}); flash(r.moved ? `${r.moved} row${r.moved === 1 ? '' : 's'} reset. Press Resume if the campaign is paused.` : 'Nothing to retry: only rows that failed delivery can be retried.'); await outLoad(); return; }
+  if (a === 'again') { if (!window.confirm('Send this row again? Do this only if it is not in your Gmail Sent folder, otherwise the business receives two emails.')) return; await api(base + '/retry', { n: Number(b.dataset.n) }); await outLoad(); return; }
+  if (a === 'edit') { OUT.edit = { subject: OUT.d.subject, body: OUT.d.body }; render(); return; }
+  if (a === 'edit-cancel') { OUT.edit = null; render(); return; }
+  if (a === 'save-tpl') { await api(base + '/template', { subject: OUT.edit.subject, body: OUT.edit.body }); OUT.edit = null; flash('Message saved.'); await outLoad(); return; }
+  if (a === 'optout') { const e = (OUT.misc.optemail || '').trim(); if (!e) throw new Error('Type the email address first.'); await api('/api/outreach/optout', { email: e }); OUT.misc.optemail = ''; flash(e + ' will not be emailed again.'); await outLoad(); return; }
+  if (a === 'export') {
+    const r = await fetch(base + '/export', { headers: { authorization: 'Bearer ' + token } }); if (!r.ok) throw new Error('Could not download the results.');
+    const url = URL.createObjectURL(await r.blob()), link = document.createElement('a'); link.href = url; link.download = 'outreach-results.csv'; document.body.appendChild(link); link.click(); link.remove(); setTimeout(() => URL.revokeObjectURL(url), 2000);
+  }
+}
+root.addEventListener('click', async (e) => {
+  const b = e.target.closest && e.target.closest('[data-out]'); if (!b || b.disabled) return;
+  try { await outDo(b.dataset.out, b); } catch (x) { flash(x.message); render(); }
+});
+root.addEventListener('input', (e) => {
+  const t = e.target; if (!t || !t.matches) return;
+  if (t.matches('[data-out-in]')) { const [o, f] = t.dataset.outIn.split('.'); const obj = o === 'w' ? OUT.w : o === 'edit' ? OUT.edit : OUT.misc; if (obj) obj[f] = t.value; return; }
+  if (t.matches('[data-out-q]')) { OUT.q = t.value; clearTimeout(OUT.qt); OUT.qt = setTimeout(async () => { OUT.page = 1; await outLoad(); const n = root.querySelector('[data-out-q]'); if (n) { n.focus(); n.setSelectionRange(n.value.length, n.value.length); } }, 350); }
+});
+root.addEventListener('change', async (e) => {
+  const t = e.target; if (!t || !t.matches) return;
+  if (t.matches('[data-out-sel]')) { OUT.sel = t.value; OUT.filter = ''; OUT.q = ''; OUT.page = 1; OUT.edit = null; await outLoad(); return; }
+  if (t.matches('[data-out-file]')) {
+    const f = t.files && t.files[0], w = OUT.w; if (!f || !w) return;
+    w.file = f.name; w.preview = null; w.busy = 'preview'; render();
+    try { w.csv = await f.text(); w.preview = await api('/api/outreach/preview', { csv: w.csv }); if (!w.name) w.name = f.name.replace(/\.csv$/i, '').replace(/[_-]+/g, ' ').slice(0, 80); }
+    catch (x) { w.csv = ''; flash(x.message); } finally { w.busy = ''; render(); }
+  }
+});
 // Skills: standing instructions the owner teaches the team once. Every draft follows them.
 const SKILL_IDEAS = { marketing: ['Reports', 'Always attach last month’s numbers when you write to a client about renewal.'], dental: ['Recall wording', 'Never use the word “overdue”. Say “it’s time for your regular check-up”.'], aesthetic: ['Consent', 'Always say results vary from person to person and never promise an outcome.'], coach: ['Sign-off', 'End every message with “Keep going, — your coach”.'], realestate: ['Site visits', 'Always offer a pickup for site visits and mention that weekends fill fast.'], studio: ['Trial offer', 'Mention that the first class is free in every reply to a new enquiry.'], home: ['Quotes', 'Always say a site visit is needed before a final quote.'], institute: ['Parents', 'Write to parents respectfully and always mention the next batch start date.'], other: ['Timings', 'Always mention that we are open 9 am to 8 pm, Monday to Saturday.'] };
 function skillsPage() {
@@ -1903,7 +2062,7 @@ function render() {
   else if (!state.role) body = screen === 'setup' && wiz === 'call' ? setupView() : profileView();
   else {
     screen = route(screen);
-    const page = { dash, front, crm, skills: skillsPage, guide: guidePage, social, billing, approvals, settings, setup: setupView, chat: chiefPage }[screen] || dash;
+    const page = { dash, front, crm, outreach: outreachPage, skills: skillsPage, guide: guidePage, social, billing, approvals, settings, setup: setupView, chat: chiefPage }[screen] || dash;
     body = `<div class="app">${side()}<main class="main" data-screen="${esc(screen)}">${creditsBar()}${page()}</main></div>${botSwitch()}${drawerHtml()}${modalHtml()}${tourHtml()}${tourAt < 0 ? chiefTip() : ''}<button class="chat-fab bot${miniOpen ? ' open' : ''}${chiefTipShown() ? ' pulse' : ''}" type="button" data-act="chief-mini" aria-expanded="${miniOpen ? 'true' : 'false'}" aria-controls="chiefMini">${ROBOT}<span>Chief</span></button>`;
   }
   if (toast) body += `<div class="toast" role="status">${esc(toast)}</div>`;

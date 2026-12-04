@@ -295,3 +295,16 @@ test('deleting an account removes its campaigns and opt-out list', async () => {
   const after = fs.readFileSync(file, 'utf8');
   assert.ok(!after.includes('as_outc:gone@mybiz.test'), 'campaign rows are gone'); assert.ok(!after.includes('as_outopt:gone@mybiz.test'));
 });
+
+// ------------------------------------------------------------------ the owner-app page (rule 6: same layout for every industry)
+test('owner app: Outreach is a tab directly below CRM, CRM is untouched, and no industry branch was added', () => {
+  const html = fs.readFileSync(new URL('../clinic.html', import.meta.url), 'utf8');
+  const nav = html.match(/const NAV = \[(.*?)\];/)[1];
+  assert.match(nav, /\['crm', 'CRM'\], \['outreach', 'Outreach'\], \['social'/);
+  assert.match(html, /const SCREENS = \['crm','outreach',/);
+  assert.match(html, /crm, outreach: outreachPage/);
+  const block = html.slice(html.indexOf('// ---- OUT-1: Outreach'), html.indexOf('// Skills: standing instructions'));
+  assert.ok(block.length > 3000);
+  assert.ok(!/state\.role\s*===|role\s*===/.test(block), 'layout code does not branch on industry');
+  assert.ok(/esc\(r\.email\)/.test(block) && /esc\(r\.name/.test(block), 'CSV-derived cells are escaped');
+});
