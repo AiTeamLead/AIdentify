@@ -5,6 +5,14 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+- **Agent catalog** (Chief workplace, `/app`). Every agent you create is saved as a template: name, purpose, type and its designed
+  records app. Never knowledge documents, requirements text, records, files, contacts or secrets. A new **Agent catalog** tab
+  lists them (On your team / Not on your team, Add to my team, Remove from catalog) next to the built-in agent types.
+  Deleting an agent keeps its template. Chief checks the catalog before designing: an exact saved name is added at once with no
+  AI design step, and the new `Chief.use_catalog` action adds a saved or built-in agent. Limits: 40 templates, 16 KB each, 200 KB
+  total, enforced by the same file in the page and on the server (`lib/agent-catalog.js`).
+
 ## [2.15.12] - 2026-11-27 — sign-in no longer breaks when the database password is wrong
 
 ### Fixed
