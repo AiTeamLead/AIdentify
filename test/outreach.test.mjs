@@ -95,7 +95,7 @@ test('claim: a row is claimed once; a row stuck in "sending" is never picked aga
 
 // ------------------------------------------------------------------ the server
 let llm, smtp, srv, capSrv, capSmtp, tok, tok2;
-const draftReply = (r) => (r.user.includes('Write one short business email') ? (r.user.includes('bad-field') ? { text: '{"subject":"Hi {{evil}}","body":"Hello {{evil}} this is a long enough body text."}' } : { text: 'Sure: {"subject":"Quick hello {{business_name}}","body":"Hello {{business_name}} team, we are {{sender_name}} and would love to help your business grow. Reply to talk."}' }) : null);
+const draftReply = (r) => r.user.includes('[[outreach]]') ? (r.lastIsTool ? { text: 'Reported.' } : { tool: { name: 'outreach_status', args: {} } }) : (r.user.includes('Write one short business email') ? (r.user.includes('bad-field') ? { text: '{"subject":"Hi {{evil}}","body":"Hello {{evil}} this is a long enough body text."}' } : { text: 'Sure: {"subject":"Quick hello {{business_name}}","body":"Hello {{business_name}} team, we are {{sender_name}} and would love to help your business grow. Reply to talk."}' }) : null);
 const mailEnv = (s) => ({ SMTP_HOST: '127.0.0.1', SMTP_PORT: String(s.port), SMTP_SECURE: 'false', SMTP_IGNORE_TLS: 'true', CRON_SECRET: CRON, OUTREACH_GAP_MS: '0', RATE_LIMIT: 'off' });
 test.before(async () => {
   [llm, smtp, capSmtp] = await Promise.all([mockLLM(draftReply), fakeSMTP(), fakeSMTP()]);
@@ -307,4 +307,14 @@ test('owner app: Outreach is a tab directly below CRM, CRM is untouched, and no 
   assert.ok(block.length > 3000);
   assert.ok(!/state\.role\s*===|role\s*===/.test(block), 'layout code does not branch on industry');
   assert.ok(/esc\(r\.email\)/.test(block) && /esc\(r\.name/.test(block), 'CSV-derived cells are escaped');
+});
+
+test('Chief can report on outreach (read-only) and has no tool that sends it', async () => {
+  const r = await srv.api('/api/workplace/chat', { message: '[[outreach]] how is my outreach going?' }, tok);
+  assert.equal(r.status, 200, JSON.stringify(r.d));
+  const call = llm.calls.filter((c) => c.user.includes('[[outreach]]')).pop();
+  assert.ok(call.tools.includes('outreach_status'));
+  assert.ok(!call.tools.some((n) => /outreach/.test(n) && n !== 'outreach_status'), 'only the read-only tool');
+  const toolMsg = [...call.messages].reverse().find((m) => m.role === 'tool');
+  assert.match(JSON.stringify(toolMsg.content), /Spring push”: done. 3 sent, 0 pending, 0 invalid of 3 rows/);
 });
