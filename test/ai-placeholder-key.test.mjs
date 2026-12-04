@@ -71,7 +71,7 @@ test('a server started with OPENROUTER_API_KEY=keyyy answers Chief from records 
 
 test('.env.example exists, holds only the keyyy placeholder as a key, and CI can copy it', () => {
   const txt = fs.readFileSync(path.join(ROOT, '.env.example'), 'utf8');
-  assert.match(txt, /^OPENROUTER_API_KEY=keyyy$/m);
+  assert.match(txt, /^OPENROUTER_API_KEY=keyyy+$/m); // keyyyy (ENV-1): any run of y counts as the placeholder
   assert.doesNotMatch(txt, /sk-or-|sk-ant-|xox[bpa]-|ghp_|github_pat_/);
   for (const line of txt.split(/\r?\n/)) { const m = /^([A-Z][A-Z0-9_]*(?:KEY|TOKEN|SECRET|PASSWORD))=(.+)$/.exec(line); if (m) assert.ok(realKey(m[2]) === false, `${m[1]} must be empty or a placeholder`); }
   assert.match(fs.readFileSync(path.join(ROOT, '.github', 'workflows', 'ci.yml'), 'utf8'), /cp \.env\.example \.env/);
