@@ -34,10 +34,13 @@ test('template: only the allowed keys; no knowledge, requirements, records, file
   assert.equal(t.bp.convert[0].from, 'lead');
 });
 
-test('template: an agent with no designed app is not saved', () => {
-  assert.equal(C.templateFrom({ name: 'Plain', kind: 'research' }, 'you'), null);
-  assert.equal(C.templateFrom(null, 'you'), null);
-  assert.equal(C.templateFrom({ name: 'X', bp: { entities: [] } }, 'you'), null);
+test('template: an agent without a records app is saved with bp null; an unnamed or missing one is not', () => {
+  const p = C.templateFrom({ name: 'Plain', kind: 'research', d: 'Reads the web', kb: [{ text: 'secret' }], recs: [1] }, 'you');
+  assert.equal(p.bp, null); assert.equal(p.kind, 'research'); assert.deepEqual(Object.keys(p).sort(), [...C.KEYS].sort());
+  assert.equal(C.templateFrom({ name: 'X', bp: { entities: [] } }, 'you').bp, null, 'an empty app design is dropped');
+  assert.equal(C.templateFrom(null, 'you'), null); assert.equal(C.templateFrom({ name: '  ' }, 'you'), null);
+  const a = C.instantiate(p, { id: 5 });
+  assert.ok(!('bp' in a) && !('db' in a)); assert.equal(a.kind, 'research'); assert.equal(C.summary(p), 'No records app');
 });
 
 test('upsert keeps one template per name and keeps its id and use count; find follows the Chief name rules', () => {
@@ -65,10 +68,11 @@ test('instantiate: a fresh agent with a deep copy of the design, empty knowledge
 });
 
 test('backfill: existing designed agents get one template each and a catId; running it twice adds nothing', () => {
-  const agents = [live('One'), live('Two'), { id: 9, name: 'Plain', kind: 'research' }];
+  const agents = [live('One'), live('Two'), { id: 9, name: 'Plain', kind: 'research', custom: true }, { id: 10, name: 'CRM Agent', kind: 'crm', bp: BP() }, { id: 11, name: 'Draft', custom: true, _new: true, bp: BP() }];
   const r = C.backfill(agents, []);
-  assert.equal(r.added, 2); assert.equal(r.catalog.length, 2);
-  assert.ok(agents[0].catId && agents[1].catId && !agents[2].catId);
+  assert.equal(r.added, 3); assert.equal(r.catalog.length, 3);
+  assert.ok(agents[0].catId && agents[1].catId && agents[2].catId);
+  assert.ok(!agents[3].catId, 'built-in agents are not saved'); assert.ok(!agents[4].catId, 'an unfinished draft is not saved');
   assert.equal(C.backfill(agents, r.catalog).added, 0);
 });
 
@@ -86,8 +90,9 @@ test('trim: caps entries, size and total; never rejects; drops unused off-team f
   const rf = C.trim([fat], {}); assert.deepEqual(rf.dropped, ['Fat']); assert.equal(rf.catalog.length, 0);
   // a hand-written entry carrying extra keys comes out as a clean template
   const dirty = { ...C.templateFrom(live('Dirty'), 'you'), kb: [{ text: 'secret' }], db: { a: 1 }, token: 't' };
-  const clean = C.trim([dirty, 'junk', null, { name: 'no app' }], {}).catalog;
+  const clean = C.trim([dirty, 'junk', null, { nope: 1 }], {}).catalog;
   assert.equal(clean.length, 1); assert.deepEqual(Object.keys(clean[0]).sort(), [...C.KEYS].sort());
+  assert.ok(!JSON.stringify(clean).includes('secret'));
 });
 
 test('the page script is served as JavaScript, and a saved blob keeps agents while the catalog is trimmed on the server', async () => {
