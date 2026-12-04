@@ -1,5 +1,33 @@
 # Fix report — v2.15.12 (30 Nov 2026), earlier versions below
 
+## OUT-1 — Outreach agent: CSV in, one approval, rows sent under a cap, every row sent / pending / invalid
+
+New feature (not a bug fix). Branch `feat/outreach-agent`; commits OUT-1.1/1.2 (engine), 1.3 (dashboard), 1.4 (Chief), 1.6 (bounces).
+
+| Need | What was built |
+|---|---|
+| Upload a CSV of business names + emails and send each a business email (promotional, demo request, enquiry, marketing) | `lib/outreach.js`. Owner app: new **Outreach** tab directly below CRM (CRM is unchanged). Upload → preview (valid / invalid, with reasons) → goal + "Draft with Chief" (one template with `{{business_name}}` and `{{sender_name}}`; built-in wording when no AI is available) → review 3 rendered samples → **one approval** → the agent sends row by row from the owner's own Gmail |
+| Track which row was sent, which is pending, which is invalid | Per-row status on the dashboard with tiles, a progress bar, an ETA, filters (All / Sent / Pending / Invalid), search, paging, "Download results (CSV)" and the reason for every invalid row |
+| Invalid emails | At upload: empty, bad syntax (`OBRules.email`, rule 5), several addresses in one cell, typo domains (`gmial.com` → "did you mean gmail.com?"), duplicates, earlier opt-outs, and a DNS check that the domain can receive mail. At send: a server refusal (SMTP 550 on the recipient) marks the row invalid. After send: Gmail failure notices are read back and mark the sent row invalid (app-password Gmail only) |
+| Rule 7: nothing leaves without approval | One approval record (`kind:'outreach'`) in the existing queue, with the samples, counts and a hash of the message. It is never approved in a batch, never "Always allow", never auto-approved, and sending starts only from `decideOne`. Editing the message withdraws the approval; the hash is checked again on approval. The campaign carries its own audit list (created, submitted, approved, paused, finished, bounced) |
+| Do not hurt the owner's mailbox | Caps `OUTREACH_PER_HOUR` 20, `OUTREACH_PER_DAY` 100 (env-overridable), counted from each row's `sentAt`; auth / quota / network errors **pause** the campaign with the reason and leave the rows pending; every email ends with an opt-out line; an opt-out list is applied to later uploads |
+| Never send a row twice | Per-account lock, a row is **claimed** (`sending`) with a compare-and-swap before it is sent, results are written per row (a Pause click during a send is not overwritten), a row left in `sending` after a crash is never resent automatically and is shown as "check manually" with a "Send again" button |
+
+Also changed: `lib/approvals.js` (list view carries the campaign; batch skips outreach), `lib/orchestrator.js` (`decideOne` branch; read-only `outreach_status` tool so Chief can report, but not send), `lib/backend.js` (route, tick hook, `SERVER_ONLY`, account deletion removes the campaigns), `lib/leads.js` (exports `csvCell`), `test/mocks.mjs` (fake SMTP can refuse a recipient, fail sign-in and delay).
+
+Verified:
+- `test/outreach.test.mjs`: 23 tests, all pass (before the change there was no `/api/outreach` route and no `lib/outreach.js`, so every one of them fails). Covers parsing and validation, template safety (unknown fields, `[placeholders]`, header injection), nothing sent before approval, batch approval refused, approve → send, a refused address → invalid, the three statuses adding up, Pause during a send not being overwritten, two ticks at once sending each recipient once, a stuck row not resent, Gmail sign-in failure pausing with rows kept, message edit withdrawing the approval, opt-out, account isolation, the hourly cap and its release, account deletion, the page wiring (tab below CRM, no industry branch), Chief's read-only tool, and bounce parsing/applying.
+- Real browser (Playwright with Edge, 1280 px): signed in, Outreach below CRM, "Gmail is not connected" notice, upload of an 8-row file, preview 4 valid / 4 invalid, Chief draft, review with 3 samples, approve, one tick: 3 sent, 5 invalid (bad syntax, typo domain, no-MX domain, duplicate, refused address), each with its reason; invalid filter; no page errors (only the missing `/favicon.ico`, which the app never had). Screenshots were taken but are not committed.
+- Full suite, `npm test`: 436 tests, 425 passed, 0 failed, 11 skipped (the skips existed before). Run on the final code of commits 1.1 to 1.6.
+
+Not done (said plainly):
+- Bounce read-back works only for Gmail connected with an **app password** (it reads the mailbox over IMAP). Google sign-in and Composio connections do not get it; the screen says so.
+- A STOP reply is not detected automatically. The owner types the address into "Mark as opted out", and it is then skipped in this and later campaigns.
+- A background tick lists all campaign rows each minute; at large scale a small index of running campaigns would be cheaper.
+- A campaign of 2,000 rows at 100 a day takes about 20 days; the ETA is shown. The limits are conservative on purpose; raise `OUTREACH_PER_DAY` only for a mailbox that can take it (Google Workspace allows more than a free Gmail).
+
+**UNVERIFIED** (a human must run): a real send from a real Gmail (app password) and from Google sign-in / Composio; the real daily limit of the sending mailbox; DNS checks on the production host (tests stub DNS); the real format of Gmail's failure notices and the live IMAP read-back; deliverability and spam placement; the screen on a phone.
+
 ## ONB-8 — One fixed question script, a neutral first question, cities that understand "hyd"
 
 | Problem | Cause | Fix |
