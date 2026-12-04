@@ -240,3 +240,17 @@ test('the answer Chief gets: the leads, what was not done, and what is left; a r
   assert.ok((await chiefSearch({ st, email: 'o@x.com', input: { what: 'dental clinics', where: 'Goa' } }, fakeWeb(WEB, RESULTS))).startsWith('Lead search not started: Monthly lead limit reached (3)'));
   assert.ok((await chiefSearch({ st, email: 'o@x.com', input: { what: 'x' } }, fakeWeb(WEB, RESULTS))).startsWith('Lead search not started: Say what kind of business'));
 });
+
+test('on a serverless host the search budget is shorter, and a chat search is shorter still', async () => {
+  const keep = process.env.VERCEL; process.env.VERCEL = '1';
+  try {
+    assert.equal(limits().budgetMs, 35000, 'the tab search ends well inside the 60 s function limit');
+    process.env.LEADSRC_MONTHLY = '100'; process.env.LEADSRC_PER_DAY = '99';
+    let t = 0; const w = fakeWeb(WEB, RESULTS), slow = { search: w.search, now: () => t, concurrency: 1, readRaw: async (u, o) => { t += 2500; return w.readRaw(u, o); } };
+    const text = await chiefSearch({ st: memStore(), email: 'o@x.com', input: { what: 'dental clinics', where: 'Pune', limit: 25 } }, slow);
+    assert.ok(text.includes('time limit for one search was reached'), 'a chat search stops at 20 s there: ' + text.slice(0, 160));
+    delete process.env.VERCEL; t = 0;
+    const local = await chiefSearch({ st: memStore(), email: 'o@x.com', input: { what: 'dental clinics', where: 'Pune', limit: 25 } }, { ...slow, now: () => t });
+    assert.ok(!local.includes('time limit for one search was reached'), 'but a local server keeps the full 45 s');
+  } finally { if (keep === undefined) delete process.env.VERCEL; else process.env.VERCEL = keep; }
+});

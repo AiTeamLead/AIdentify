@@ -132,3 +132,18 @@ test('daily search limit, and the stub is ignored unless the mock AI is on', asy
   try { process.env.LEADSRC_STUB = STUB; delete process.env.AI_PROVIDER; delete process.env.AI_MOCK; assert.equal(stubDeps(), null, 'a production server ignores LEADSRC_STUB'); process.env.AI_PROVIDER = 'mock'; process.env.AI_MOCK = 'on'; assert.ok(stubDeps()); }
   finally { for (const k of ['LEADSRC_STUB', 'AI_PROVIDER', 'AI_MOCK']) { if (keep[k] === undefined) delete process.env[k]; else process.env[k] = keep[k]; } }
 });
+
+test('serverless host: the search request stays open until the search ends (the function is frozen once it answers)', async () => {
+  // the server does not listen on a serverless host, so the route handler is called directly, with the mock AI and the stubbed web
+  const { leadsrcRoutes } = await import('../lib/leadsource.js');
+  const keep = { ...process.env };
+  const mem = new Map(), st = { get: async (k) => (mem.has(k) ? { v: mem.get(k) } : undefined), put: async (k, v) => { mem.set(k, v); }, update: async (k, fn) => { const n = await fn(mem.has(k) ? mem.get(k) : null); if (n !== undefined) mem.set(k, n); return n; } };
+  class HttpError extends Error { constructor(status, code, message) { super(message); this.status = status; this.code = code; } }
+  try {
+    Object.assign(process.env, { VERCEL: '1', AI_PROVIDER: 'mock', AI_MOCK: 'on', LEADSRC_STUB: STUB, LEADSRC_MONTHLY: '200', LEADSRC_PER_DAY: '20' });
+    const r = await leadsrcRoutes({ method: 'POST', pathname: '/api/leadsrc/search', query: new URLSearchParams(), b: { what: 'dental clinics', where: 'Pune', limit: 25 }, st, email: 'sl@mybiz.test', HttpError });
+    assert.equal(r.running, false, 'already finished when it answers');
+    const g = await leadsrcRoutes({ method: 'GET', pathname: '/api/leadsrc', query: new URLSearchParams(), b: {}, st, email: 'sl@mybiz.test', HttpError });
+    assert.equal(g.leads.length, 3); assert.equal(g.running, false); assert.equal(g.quota.monthly.used, 3);
+  } finally { for (const k of ['VERCEL', 'AI_PROVIDER', 'AI_MOCK', 'LEADSRC_STUB', 'LEADSRC_MONTHLY', 'LEADSRC_PER_DAY']) { if (keep[k] === undefined) delete process.env[k]; else process.env[k] = keep[k]; } }
+});

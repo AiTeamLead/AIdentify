@@ -4399,7 +4399,7 @@ async function lsrcLoad(){
   if(lsrcBusy)return;lsrcBusy=true;
   try{lsrc=await SYNC.api('/api/leadsrc');lsrcErr=''}catch(e){lsrcErr=(e&&e.message)||'Could not load lead sourcing.'}
   lsrcAt=Date.now();lsrcBusy=false;
-  if(lsrc&&lsrc.running)lsrcWatch();
+  if(lsrc&&lsrc.running){lsrcTries=0;lsrcWatch()}
   if(tab==='Lead sourcing')refresh();
 }
 function lsrcWatch(){ // while a search runs, ask the server every 2 seconds; repaint once, when it ends
