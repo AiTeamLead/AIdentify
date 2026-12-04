@@ -1001,6 +1001,7 @@ html[data-brand="1"] .btn.dk,html[data-brand="1"] .go,html[data-brand="1"] .ms-a
 </div>
 <div id="modal"></div><div id="toast"></div>
 
+<script src="/agent-catalog.js"></script>
 <script>
 // Linear text helpers (no backtracking regular expressions; SonarQube S5852)
 const TXT={
@@ -1290,7 +1291,7 @@ document.addEventListener('click',e=>{
   else if(act==='schedule')askTask(true,null,$('#promptIn').value);
   else if(act==='runFor')(a&&liveUrl(a)?openLive(a):a&&a.kind==='changeslip'?slipRun(a):a&&TOOLS[a.kind]?toolRun(a):askTask(false,a));
   else if(act==='toggle'){a.status=a.status==='active'?'paused':'active';log(a.kind,a.name+(a.status==='active'?' resumed':' paused'),a.status==='active'?'Now accepting tasks.':'Will not accept tasks until resumed.');say(a.status==='active'?'Agent resumed':'Agent paused');refresh()}
-  else if(act==='del'&&a)okd('Delete '+a.name+'?',()=>{agents=agents.filter(x=>x!==a);if(runningId===a.id)runningId=null;log(a.kind,a.name+' deleted','Agent was removed from your workspace.');say('Agent deleted');refresh()},'Delete')
+  else if(act==='del'&&a)okd('Delete '+a.name+'?'+(a.catId?' Its design stays in your Agent catalog.':''),()=>{agents=agents.filter(x=>x!==a);if(runningId===a.id)runningId=null;log(a.kind,a.name+' deleted','Agent was removed from your workspace.');say('Agent deleted');refresh()},'Delete')
   else refresh();
 });
 document.addEventListener('keydown',e=>{if(e.key==='Escape')$('#modal').innerHTML=''});
@@ -1991,7 +1992,7 @@ function hasNew(){return !!user&&(dueCount()>0||notifs().some(n=>n.t>seenAt))}
 function updBadge(){const b=$('#bell');if(b&&user)b.innerHTML=ic('bell',22)+(hasNew()?'<span class="badge"></span>':'')}
 function markSeen(){seenAt=Date.now();ST.set('as_seen',String(seenAt));updBadge()}
 function norm(a){a.slips=a.slips||[];a.recs=a.recs||[];if(a.kind==='crm'&&!a.bp&&typeof CRM_BP!=='undefined'&&CRM_BP)a.bp=JSON.parse(JSON.stringify(CRM_BP));if(a.bp)a.db=a.db||{};a.version=a.version||'1.0.0';a.deploys=a.deploys||[];a.deploy=a.deploy||null;a.sched=a.sched||'On demand';return a}
-let seeded=[],dataRev=0,pubIds=[];
+let seeded=[],dataRev=0,pubIds=[],catalog=[]; // catalog: saved agent templates (lib/agent-catalog.js), kept in the same account row as the agents
 function loadData(){
   if(!user||isStaff())return;
   let d=null;try{d=JSON.parse(ST.get('as_data:'+user.email)||'null')}catch(e){}
@@ -2003,9 +2004,16 @@ function loadData(){
   void fresh; // starter agents are no longer added automatically; they are in Plugins → Agents
   seeded=[...new Set([...seeded,...STARTERS.map(s=>s.kind),'changeslip'])];
   dataRev=(d&&Number(d.rev))||0;pubIds=(d&&Array.isArray(d.pubIds))?d.pubIds:[];
+  catalog=d&&Array.isArray(d.catalog)?AgentCatalog.trim(d.catalog).catalog:[];if(catSync()&&!user.imp)setTimeout(saveData,0); // agents made before the catalog existed are saved once
   setTimeout(()=>{if(user&&!isStaff()&&kbSeedAll()){saveData();if(tab==='My Workplace')renderTab()}},0);
 }
-function saveData(){if(!user||isStaff()||user.imp)return;ST.set('as_data:'+user.email,JSON.stringify({agents,feed,tasks,nid,wp,seeded,rev:dataRev,pubIds}))}
+// Agent catalog: every custom agent keeps a template (name, purpose, type, designed app; never knowledge, records or contacts) that stays after the agent is deleted.
+function catSync(){
+  const r=AgentCatalog.sync(agents.filter(a=>!a._new),catalog);if(!r.changed)return false;
+  const t=AgentCatalog.trim(r.catalog,{onTeam:new Set(agents.map(a=>a.catId).filter(Boolean))});catalog=t.catalog;
+  if(t.dropped.length)say('Agent catalog is full ('+AgentCatalog.LIMITS.entries+' max). Removed: '+t.dropped.slice(0,3).join(', ')+(t.dropped.length>3?' and '+(t.dropped.length-3)+' more':'')+'.');
+  return true}
+function saveData(){if(!user||isStaff()||user.imp)return;catSync();ST.set('as_data:'+user.email,JSON.stringify({agents,feed,tasks,nid,wp,seeded,rev:dataRev,pubIds,catalog}))}
 const KINFO={
  research:{tools:['Web search','Source summarizer','Report writer'],inputs:'A topic, question or list of sources',out:'A cited summary or report',desc:'Scans the web and trusted sources, compares what it finds, and writes a short, sourced summary you can act on.'},
  finance:{tools:['Spreadsheet reader','Chart builder','Report exporter'],inputs:'A spreadsheet, CSV or a plain-language question about your numbers',out:'Charts, insights and a ready-to-share report',desc:'Reads financial data, spots trends and unusual items, and produces clear monthly or quarterly reports.'},
@@ -4907,7 +4915,7 @@ function wpRmOpen(id,btn){const a=agents.find(x=>x.id===id),side=btn.closest('.w
 document.addEventListener('click',e=>{const m=$('#wpRmMenu');if(m&&!e.target.closest('#wpRmMenu,.wp-rmore,.wp-new'))m.remove()},true);
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('#wpRmMenu')){e.stopImmediatePropagation();wpRmClose()}},true);
 function wpAgDelete(id){const a=agents.find(x=>x.id===id);if(!a)return;
-  okd('Delete '+a.name+'? Its chat and knowledge are removed too.',()=>{agents=agents.filter(x=>x!==a);if(runningId===a.id)runningId=null;
+  okd('Delete '+a.name+'? Its chat and knowledge are removed too.'+(a.catId?' Its design stays in your Agent catalog.':''),()=>{agents=agents.filter(x=>x!==a);if(runningId===a.id)runningId=null;
     if(wpView===id)wpView=null;if(wpSet===id)wpSet=null;if(wpSel===id)wpSel=null;
     log(a.kind,a.name+' deleted','Agent was removed from your workspace.');say(a.name+' deleted');refresh()},'Delete')}
 function wpStartNewChat(){wpView=null;wp.cur=null;wpDraft='';wpFocus=true;$('#wp')&&$('#wp').classList.remove('side-open');renderTab()}

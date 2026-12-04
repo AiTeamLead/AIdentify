@@ -2,6 +2,7 @@
 // requirements text, records, files, contacts or secrets. The page and the server run the same file (lib/agent-catalog.js).
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import { startServer } from './helpers.mjs';
 
 await import('../lib/agent-catalog.js');
@@ -67,13 +68,28 @@ test('instantiate: a fresh agent with a deep copy of the design, empty knowledge
   assert.equal(C.instantiate(t, { id: 1, name: 'Second' }).name, 'Second');
 });
 
-test('backfill: existing designed agents get one template each and a catId; running it twice adds nothing', () => {
+test('sync: every custom agent gets one template and a catId; edits refresh it; built-ins and drafts are skipped', () => {
   const agents = [live('One'), live('Two'), { id: 9, name: 'Plain', kind: 'research', custom: true }, { id: 10, name: 'CRM Agent', kind: 'crm', bp: BP() }, { id: 11, name: 'Draft', custom: true, _new: true, bp: BP() }];
-  const r = C.backfill(agents, []);
-  assert.equal(r.added, 3); assert.equal(r.catalog.length, 3);
+  const r = C.sync(agents, []);
+  assert.equal(r.changed, true); assert.equal(r.catalog.length, 3);
   assert.ok(agents[0].catId && agents[1].catId && agents[2].catId);
   assert.ok(!agents[3].catId, 'built-in agents are not saved'); assert.ok(!agents[4].catId, 'an unfinished draft is not saved');
-  assert.equal(C.backfill(agents, r.catalog).added, 0);
+  const again = C.sync(agents, r.catalog); assert.equal(again.changed, false, 'running it twice changes nothing');
+  assert.deepEqual(again.catalog, r.catalog);
+  // an edit to the design refreshes the same template (id, first-saved time and use count are kept); a rename keeps one entry
+  agents[0].d = 'Now does more'; agents[0].name = 'One Renamed'; agents[0].kb.push({ title: 'taught', text: 'private price list' });
+  const ed = C.sync(agents, r.catalog);
+  assert.equal(ed.changed, true); assert.equal(ed.catalog.length, 3);
+  const t1 = ed.catalog.find((x) => x.id === agents[0].catId); assert.equal(t1.d, 'Now does more'); assert.equal(t1.name, 'One Renamed');
+  assert.ok(!JSON.stringify(ed.catalog).includes('private price list'));
+  // deleting the agent leaves its template; a duplicate (same catId, new name) gets its own template
+  const copy = JSON.parse(JSON.stringify(agents[1])); copy.id = 99; copy.name = 'Two (copy)';
+  const dp = C.sync([...agents, copy], ed.catalog);
+  assert.equal(dp.catalog.length, 4); assert.notEqual(copy.catId, agents[1].catId);
+  const gone = C.sync(agents.filter((x) => x !== agents[1]), dp.catalog);
+  assert.equal(gone.catalog.length, 4, 'a deleted agent stays in the catalog');
+  // markUsed
+  const mu = C.markUsed(gone.catalog, agents[0].catId).find((x) => x.id === agents[0].catId); assert.equal(mu.uses, 1); assert.ok(mu.usedAt > 0);
 });
 
 test('trim: caps entries, size and total; never rejects; drops unused off-team first; cleans foreign keys', () => {
@@ -123,4 +139,29 @@ test('the page script is served as JavaScript, and a saved blob keeps agents whi
     const q = await put({ agents, rev: d.rev });
     assert.equal(q.status, 200); assert.ok(!('catalog' in (await get())));
   } finally { await s.stop(); }
+});
+
+test('a server-side writer of the account blob (agent settings) keeps the catalog', async () => {
+  const s = await startServer({ RATE_LIMIT: 'off' });
+  try {
+    const su = await s.api('/api/auth/signup', { email: 'keep@example.com', name: 'Keep', password: 'Keep-pass-2026x', business: { business: 'Keep Co', vertical: 'dental' } });
+    const tok = su.d.token;
+    const tpl = C.templateFrom(live('Kept Agent'), 'you');
+    const blob = { agents: [{ id: 1, name: 'Kept Agent', kind: 'app', custom: true, catId: tpl.id }], catalog: [tpl] };
+    const p = await fetch(s.base + '/api/kv', { method: 'PUT', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + tok }, body: JSON.stringify({ k: 'as_data:keep@example.com', v: JSON.stringify(blob) }) });
+    assert.equal(p.status, 200);
+    const w = await s.api('/api/groups/agent', { aid: 1, group: 'sales' }, tok);
+    assert.equal(w.status, 200, JSON.stringify(w.d));
+    const d = JSON.parse((await s.api('/api/kv', undefined, tok)).d.items.find((i) => i.k === 'as_data:keep@example.com').v);
+    assert.equal(d.agents[0].group, 'sales'); assert.equal(d.catalog.length, 1); assert.equal(d.catalog[0].id, tpl.id);
+  } finally { await s.stop(); }
+});
+
+test('index.html wiring: script loaded first, catalog read on load, saved with the agents, delete says the design stays', () => {
+  const h = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  assert.ok(h.includes('<script src="/agent-catalog.js"></script>') && h.indexOf('/agent-catalog.js') < h.indexOf('function loadData'), 'script tag before the app script');
+  assert.ok(h.includes('catalog=d&&Array.isArray(d.catalog)'), 'loadData reads the catalog');
+  const save = h.slice(h.indexOf('function saveData()'), h.indexOf('function saveData()') + 260);
+  assert.ok(save.includes('catSync();') && save.includes('rev:dataRev,pubIds,catalog}'), 'saveData syncs and saves the catalog');
+  assert.equal(h.split('Its design stays in your Agent catalog.').length - 1, 2, 'both delete dialogs say so');
 });
