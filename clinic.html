@@ -1488,7 +1488,7 @@ function outreachPage() {
   const st = OUT.status, L = (st && st.limits) || {};
   const head = `<h1>Outreach</h1><p class="sub">Upload a CSV of businesses and their emails. Chief writes one email, you approve it once, and the agent sends it from your own Gmail within safe daily limits. Every row shows whether it was sent, is still pending, or has an invalid email.</p>
     ${st && !st.gmail ? '<div class="notice" role="alert" style="margin-bottom:14px"><b>Gmail is not connected.</b> Emails go out from your own mailbox. <button class="btn-ghost" type="button" data-act="go" data-screen="settings" data-tab="integrations">Connect Gmail</button></div>' : ''}
-    ${st ? `<p class="small">Safe limits: up to ${esc(L.perDay)} emails a day and ${esc(L.perHour)} an hour, so your mailbox is not flagged as spam. Every email ends with an opt-out line.</p>` : ''}`;
+    ${st ? `<p class="small">Safe limits: up to ${esc(L.perDay)} emails a day and ${esc(L.perHour)} an hour, so your mailbox is not flagged as spam. Every email ends with an opt-out line.</p>${st.gmail && !st.bounces ? '<p class="small">Bounced emails are found and marked Invalid automatically only when Gmail is connected with an app password. With this connection, check your Gmail for “Delivery Status Notification” messages.</p>' : ''}` : ''}`;
   if (!OUT.loaded) return head + '<p class="small">Loading…</p>';
   return head + (OUT.view === 'new' ? outWizard() : outList());
 }

@@ -74,7 +74,7 @@ test('send errors: refused address is invalid, mailbox trouble pauses, anything 
 
 // a tiny in-memory store with the same update() contract as the real ones
 const memStore = (c) => { const m = new Map([['as_outc:o@x.test:abc', { k: 'as_outc:o@x.test:abc', v: JSON.stringify(c) }]]);
-  return { get: async (k) => m.get(k) || null, update: async (k, fn) => { const cur = m.get(k); const next = fn(cur ? cur.v : null); if (next === undefined) return cur && cur.v; m.set(k, { k, v: next }); return next; } }; };
+  return { listPrefix: async (p) => [...m.values()].filter((x) => x.k.startsWith(p)), get: async (k) => m.get(k) || null, update: async (k, fn) => { const cur = m.get(k); const next = fn(cur ? cur.v : null); if (next === undefined) return cur && cur.v; m.set(k, { k, v: next }); return next; } }; };
 test('claim: a row is claimed once; a row stuck in "sending" is never picked again and shows as check-manually', async () => {
   const old = Date.now() - 3600e3;
   const st = memStore({ id: 'abc', status: 'running', subject: 's', body: 'b', goal: 'demo', rows: [{ n: 2, email: 'a@x', status: 'sending', claimedAt: old }, { n: 3, email: 'b@x', status: 'pending' }] });
@@ -96,7 +96,7 @@ test('claim: a row is claimed once; a row stuck in "sending" is never picked aga
 // ------------------------------------------------------------------ the server
 let llm, smtp, srv, capSrv, capSmtp, tok, tok2;
 const draftReply = (r) => r.user.includes('[[outreach]]') ? (r.lastIsTool ? { text: 'Reported.' } : { tool: { name: 'outreach_status', args: {} } }) : (r.user.includes('Write one short business email') ? (r.user.includes('bad-field') ? { text: '{"subject":"Hi {{evil}}","body":"Hello {{evil}} this is a long enough body text."}' } : { text: 'Sure: {"subject":"Quick hello {{business_name}}","body":"Hello {{business_name}} team, we are {{sender_name}} and would love to help your business grow. Reply to talk."}' }) : null);
-const mailEnv = (s) => ({ SMTP_HOST: '127.0.0.1', SMTP_PORT: String(s.port), SMTP_SECURE: 'false', SMTP_IGNORE_TLS: 'true', CRON_SECRET: CRON, OUTREACH_GAP_MS: '0', RATE_LIMIT: 'off' });
+const mailEnv = (s) => ({ SMTP_HOST: '127.0.0.1', SMTP_PORT: String(s.port), SMTP_SECURE: 'false', SMTP_IGNORE_TLS: 'true', CRON_SECRET: CRON, OUTREACH_BOUNCE_SCAN: 'off', OUTREACH_GAP_MS: '0', RATE_LIMIT: 'off' });
 test.before(async () => {
   [llm, smtp, capSmtp] = await Promise.all([mockLLM(draftReply), fakeSMTP(), fakeSMTP()]);
   srv = await startServer({ ...mailEnv(smtp), AI_PROVIDER: 'ollama', OLLAMA_BASE_URL: llm.url, OLLAMA_MODEL: 'mock', OUTREACH_DNS_STUB: process.env.OUTREACH_DNS_STUB, OUTREACH_PER_HOUR: '1000', OUTREACH_PER_DAY: '1000' });
@@ -317,4 +317,19 @@ test('Chief can report on outreach (read-only) and has no tool that sends it', a
   assert.ok(!call.tools.some((n) => /outreach/.test(n) && n !== 'outreach_status'), 'only the read-only tool');
   const toolMsg = [...call.messages].reverse().find((m) => m.role === 'tool');
   assert.match(JSON.stringify(toolMsg.content), /Spring push”: done. 3 sent, 0 pending, 0 invalid of 3 rows/);
+});
+
+test('bounces: a failure notice marks the SENT row invalid; delay notices and ordinary mail are ignored', async () => {
+  const dsn = { title: 'Delivery Status Notification (Failure)', text: 'Email from Mail Delivery Subsystem <mailer-daemon@googlemail.com> on Fri, 04 Dec 2026 10:00:00 GMT. Subject: Delivery Status Notification (Failure). Preview: Address not found Your message wasn’t delivered to Bad@Nowhere.example because the address couldn’t be found, or is unable to receive mail.' };
+  assert.deepEqual(O._t.parseBounce(dsn), { email: 'bad@nowhere.example', reason: 'Bounced: Address not found' });
+  assert.equal(O._t.parseBounce({ title: 'Delivery Status Notification (Delay)', text: 'Email from Mail Delivery Subsystem <mailer-daemon@googlemail.com>. Preview: Delivery incomplete to a@b.example' }), null);
+  assert.equal(O._t.parseBounce({ title: 'Lunch?', text: 'Email from Sam <sam@x.example>. Preview: see you at noon' }), null);
+  const now = Date.now();
+  const st = memStore({ id: 'abc', status: 'done', subject: 's', body: 'b', goal: 'demo', rows: [{ n: 2, email: 'bad@nowhere.example', status: 'sent', sentAt: now - 1000 }, { n: 3, email: 'ok@fine.example', status: 'sent', sentAt: now - 1000 }, { n: 4, email: 'bad@nowhere.example', status: 'invalid', reason: 'Duplicate of row 2' }] });
+  assert.equal(await O.applyBounces(st, 'o@x.test', [O._t.parseBounce(dsn)], now), 1);
+  const c = JSON.parse((await st.get('as_outc:o@x.test:abc')).v);
+  assert.deepEqual(c.rows.map((r) => r.status), ['invalid', 'sent', 'invalid']);
+  assert.equal(c.rows[0].reason, 'Bounced: Address not found'); assert.equal(c.rows[0].bounced, true);
+  assert.equal(c.rows[2].reason, 'Duplicate of row 2', 'a row that was never sent keeps its own reason');
+  assert.equal(await O.applyBounces(st, 'o@x.test', [O._t.parseBounce(dsn)], now), 0, 'applying twice changes nothing');
 });
