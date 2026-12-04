@@ -632,3 +632,13 @@ and run `npm install` there. Never copy `node_modules` between computers. UNVERI
 Decisions: only the JSON template is saved (no knowledge documents of any kind), so a reused agent starts with an empty knowledge base and writes its own, like an agent made by hand. A rename updates the same template. A new agent with the name of a saved template replaces that template. Only custom agents are saved, never the built-in ones or an unfinished draft.
 
 **UNVERIFIED (a human must run):** whether the model picks the right template from a vague request (the name lookup is tested; the choice behind `Chief.use_catalog` is the model's); two browser tabs saving at once (the existing revision check applies, not specially tested); the Chief on Telegram/Slack (server-side prompt in `lib/orchestrator.js`) does not know about the catalog, only the workplace Chief does.
+
+## CMP-1: Composio without a user login, plus a Google one-click card (branch feat/composio-google-connect)
+
+| ID | What | Status | Proof |
+|---|---|---|---|
+| CMP-1.1 | With `COMPOSIO_API_KEY` on the server a user never signs in to Composio: each is a hashed Composio user id, and only the per-app consent remains | ALREADY (config) | `test/composio-google.test.mjs`: with a fake Composio and a key, a fresh user starts gmail, gcal and gdrive, every link carries `composioUser(email)`, the email is never sent, `/api/connectors/account` is 409. Without a key it still answers `composio_signin`. |
+| CMP-1.2 | Google apps card in My Workplace (Google user, key mode, nothing connected, not dismissed) | DONE | Wiring test fails without the change. Edge run (`test/e2e/composio-google.browser.mjs`, 9 checks): card appears, the click opens the Composio link with a hashed user id, progress and disappearance, hidden without a key, "Not now" survives a reload, no page errors. |
+| CMP-1.3 | `wpCnOpen` no longer throws when called without the connector drawer open | FIXED | Found by the Edge run; wiring test. |
+
+**UNVERIFIED (a human must run):** a real Composio project key and a real Google consent screen (the Edge run fakes Composio and sets `user.google` in the page instead of a real Google sign-in); billing (in key mode every user's tool calls are billed to our Composio project and all tokens live in it, isolated by `user_id`); switching a live server from account mode to key mode (existing per-user Composio connections do not carry over, users reconnect once).

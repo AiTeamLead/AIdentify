@@ -6,6 +6,14 @@ and the project uses [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- **Google apps card** in My Workplace. A user who signed in with Google, on a server that has COMPOSIO_API_KEY, sees one dismissible card with
+  Connect Gmail / Calendar / Drive buttons (one click each; Google's own consent screen still appears). "Not now" is remembered.
+- `.env.example` explains that setting COMPOSIO_API_KEY means users never sign in to Composio.
+
+### Fixed
+- Starting a connection from a card (no connector drawer open) no longer throws in `wpCnOpen`; a failure now shows as a message.
+
+### Added
 - **Agent catalog** (Chief workplace, `/app`). Every agent you create is saved as a template: name, purpose, type and its designed
   records app. Never knowledge documents, requirements text, records, files, contacts or secrets. A new **Agent catalog** tab
   lists them (On your team / Not on your team, Add to my team, Remove from catalog) next to the built-in agent types.

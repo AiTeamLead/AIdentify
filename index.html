@@ -3206,10 +3206,20 @@ async function wpWaOff(){if(!confirm('Disconnect WhatsApp? Chief stops reading a
 function wpAppsStrip(){if(!SYNC.token||!wpCnSrv)return '';const L=wpCnLive().filter(x=>!x.custom),cx=wpCnSrv.composio||wpCnSrv.account;if(!L.length&&!cx)return '';
   const logo=x=>x.img||WP_LOGOS[x.id]||('https://logos.composio.dev/api/'+encodeURIComponent(x.id.replace(/^cx:/,'')));
   return `<button type="button" class="wp-apps-strip" data-act="wpApps">${L.length?`<span class="lg">${L.slice(0,4).map(x=>`<img src="${esc(logo(x))}" alt="" onerror="this.remove()">`).join('')}</span>&nbsp;Your agents can use ${L.length} app${L.length>1?'s':''} <small>· via Composio</small>`:`${ic('grid',16)} Connect Gmail, Calendar, Slack and 1,500+ apps <small>· via Composio</small>`}<b>${L.length?'Manage':'Connect'}</b></button>`}
+// ---------- Google apps card: after a Google sign-in, one click each for Gmail, Calendar and Drive (needs the server's Composio key) ----------
+// Each button is a real click, so the pop-up is allowed, and Google still shows its own consent screen. Nothing is connected without it.
+const WP_GOOGLE=[['gmail','Gmail'],['gcal','Calendar'],['gdrive','Drive']];
+const wpGKey=()=>'as_gprompt:'+((user&&user.email)||''); // '1' = not now, 'o' = started
+function wpGoogleCard(){
+  if(!SYNC.token||!wpCnSrv||!wpCnSrv.composio||!user||!user.google||LS.get(wpGKey())==='1')return '';
+  const left=WP_GOOGLE.filter(([k])=>!wpHasConn(k));
+  if(!left.length||(left.length<WP_GOOGLE.length&&LS.get(wpGKey())!=='o'))return '';
+  return `<div class="wp-card"><div class="wp-card-h"><b>Connect your Google apps</b><span class="wp-badge">Optional</span></div><p>You signed in with Google. Let your agents use Gmail, Calendar and Drive. You approve each one on Google’s own screen, and anything your agents send still waits for your approval.</p><div class="acts l">${WP_GOOGLE.map(([k,n])=>wpHasConn(k)?`<span class="wp-added">${ic('check',14)} ${n} connected</span>`:`<button type="button" class="btn gh sm" data-act="wpGoogleGo" data-k="${k}">Connect ${n}</button>`).join('')}<button type="button" class="btn gh sm" data-act="wpGoogleNo">Not now</button></div></div>`}
+const wpGoogleRepaint=()=>{const e=$('#wpGoogleStrip');if(e)e.innerHTML=wpGoogleCard()};
 function wpWelcome(){
   const none=agents.filter(a=>a.status==='active'&&!(a.kb||[]).length);
   const sug=['Summarize what my agents have recorded recently','Which leads, jobs or slips need a follow-up?','What can each of my agents do for me?'];
-  return `<div class="wp-hello"><span class="wp-orb" aria-hidden="true">${ic('orbit',22)}</span><h3>Ask once, across all your agents</h3><p>The assistant searches every agent’s knowledge, results and records, then gives you one answer with sources.</p><div id="wpWaStrip" style="display:contents">${wpWaStrip()}</div><div id="wpAppsStrip" style="display:contents">${wpAppsStrip()}</div>
+  return `<div class="wp-hello"><span class="wp-orb" aria-hidden="true">${ic('orbit',22)}</span><h3>Ask once, across all your agents</h3><p>The assistant searches every agent’s knowledge, results and records, then gives you one answer with sources.</p><div id="wpWaStrip" style="display:contents">${wpWaStrip()}</div><div id="wpGoogleStrip" style="display:contents">${wpGoogleCard()}</div><div id="wpAppsStrip" style="display:contents">${wpAppsStrip()}</div>
     <div class="wp-sugs">${sug.map(s=>`<button type="button" class="chip" data-act="wpAsk" data-p="${esc(s)}">${esc(s)}</button>`).join('')}</div>
     ${none.length?`<div class="wp-card"><div class="wp-card-h"><b>Knowledge</b><span class="wp-badge">${ic('spark',12)} Action needed</span></div><p>${none.length} agent${none.length>1?'s have':' has'} no knowledge yet: ${esc(none.slice(0,3).map(a=>a.name).join(', '))}${none.length>3?' and '+(none.length-3)+' more':''}. Add notes, policies or files so answers can draw on them.</p><div class="acts l"><button type="button" class="btn dk sm" data-act="wpKb" data-id="${none[0].id}">Add knowledge</button><button type="button" class="btn gh sm" data-act="wpAgent" data-id="${none[0].id}">View agent</button></div></div>`:''}
   </div>`;
@@ -3755,7 +3765,7 @@ async function wpCnLoad(){if(!SYNC.token)return;
   try{const r=await SYNC.api('/api/connectors');wpCnSrv={on:new Map((r.items||[]).map(x=>[x.id,x])),setup:r.setup||{},composio:!!r.composio,account:!!r.account}}catch(e){wpCnSrv=wpCnSrv||{on:new Map(),setup:{}}}
   if($('#wpMkBody')&&wpMk.tab==='conn')wpMkPaint();const L=$('#wpCnOv');if(L&&L.dataset.k)wpCnOpen(L.dataset.k);wpConnSidePaint();
   if(typeof wpCxWait!=='undefined'&&wpCxWait&&wpCnSrv&&wpCnSrv.on.has(wpCxWait.id))wpCnDone({type:'as-conn',ok:true,c:wpCxWait.id});
-  const sp=$('#wpAppsStrip');if(sp)sp.innerHTML=wpAppsStrip();const ws=$('#wpWaStrip');if(ws)ws.innerHTML=wpWaStrip();const lt=$('#wpLiveTxt');if(lt)lt.innerHTML=wpLiveTxt();
+  const sp=$('#wpAppsStrip');if(sp)sp.innerHTML=wpAppsStrip();wpGoogleRepaint();const ws=$('#wpWaStrip');if(ws)ws.innerHTML=wpWaStrip();const lt=$('#wpLiveTxt');if(lt)lt.innerHTML=wpLiveTxt();
   if(typeof wpApRefresh==='function')wpApRefresh()}
 let wpCnLast='';
 // ---------- Composio account (no key on the server): sign in once, then connect apps in that account ----------
@@ -3904,7 +3914,8 @@ function wpMkPaint(){$('#wpMkBody').innerHTML=wpMk.tab==='conn'?wpConnBody():wpM
 function wpCnLayer(html,label){const ov=$('#ov');if(!ov)return;let L=$('#wpCnOv');if(!L){L=document.createElement('div');L.id='wpCnOv';L.className='wp-cnov';ov.appendChild(L)}
   delete L.dataset.k;L.innerHTML=`<div class="wp-cnd" role="dialog" aria-modal="true" aria-label="${esc(label)}">${html}</div>`;L.onclick=e=>{if(e.target===L)wpCnClose()}}
 function wpCnClose(){const L=$('#wpCnOv');L&&L.remove()}
-function wpCnOpen(id){const x=wpCnAll().find(c=>c.id===id);if(!x)return;const st=wpCnState(id),on=!!st,su=(wpCnSrv&&wpCnSrv.setup[id])||{},acct=wpCnSrv&&wpCnSrv.on.get(id),m=wpCnMsg[id];
+function wpCnOpen(id){const x=wpCnAll().find(c=>c.id===id);if(!x)return;if(!$('#wpCnOv')){const e0=wpCnMsg[id];if(e0&&e0.err)say(e0.t);return} // started from a card, not from the open connector drawer: nothing to repaint, but show a failure
+  const st=wpCnState(id),on=!!st,su=(wpCnSrv&&wpCnSrv.setup[id])||{},acct=wpCnSrv&&wpCnSrv.on.get(id),m=wpCnMsg[id];
   const keyForm=!on&&wpCnKey===id&&su.key?`<form id="wpCnKf" class="wp-ed wp-cnkf" novalidate>${su.help?`<p class="wp-cnfine" style="margin:0 0 8px">${esc(su.help)}</p>`:''}${su.key.map(f=>`<label class="wp-f"><span>${esc(f.l)}</span><input name="${esc(f.n)}" type="${f.n==='user'?'email':'password'}" autocomplete="off" required></label>`).join('')}
      <div class="acts"><a class="btn gh sm" href="${esc(su.help&&id==='gmail'?'https://myaccount.google.com/apppasswords':(WP_CN_SITE[id]||'#'))}" target="_blank" rel="noopener">Where do I find this?</a><button class="btn dk sm">Save and connect</button></div><small class="wp-cnfine" style="margin:0">Stored encrypted on the AaaS server. It is never shown again, not even to admins.</small></form>`:'';
   wpCnLayer(`<header class="wp-cnh">${wpLogo(x,30,st)}<div class="wp-cnt"><b>${esc(x.name)}</b><small>${st==='on'?`<span class="wp-conntag on"><i class="wp-cdot on"></i>${acct&&acct.acct?'Connected as '+esc(acct.acct):'Connected'}</span>`:st==='pv'?`<span class="wp-conntag pv"><i class="wp-cdot pv"></i>Signed in · preview</span>`:esc(x.cat)+(x.by&&x.by!==x.name?' · by '+esc(x.by):'')}</small></div>
@@ -5015,6 +5026,8 @@ function wpAct(act,t,ev){
   else if(act==='wpMkCat'){if(wpMk.tab==='conn')wpMk.ccat=t.dataset.c;else wpMk.cat=t.dataset.c;wpMkPaint()}
   else if(act==='wpMkTab'){wpMk.tab=t.dataset.mt==='conn'?'conn':'agents';wpMkPaint();if(wpMk.tab==='conn')wpCnLoad();const i=$('#wpMkQ');i&&i.focus({preventScroll:true})}
   else if(act==='wpCnAdd')wpCnAdd(t.dataset.k);
+  else if(act==='wpGoogleGo'){LS.set(wpGKey(),'o');wpCnAdd(t.dataset.k)}
+  else if(act==='wpGoogleNo'){LS.set(wpGKey(),'1');wpGoogleRepaint()}
   else if(act==='wpApps')wpAppsOpen();else if(act==='wpWa')wpWaOpen();else if(act==='wpWaStart')wpWaStart();else if(act==='wpWaOff')wpWaOff();
   else if(act==='wpApTab'){wpAp.tab=t.dataset.t;wpApLoad()}
   else if(act==='wpApCat'){wpAp.cat=t.dataset.c;wpAp.tab='all';wpApLoad();const mm=$('#apMain');mm&&mm.scrollTo({top:0})}
