@@ -4226,7 +4226,7 @@ function chiefCreate(args){
   const cid='c'+Date.now()+secureRandomInt(1e3);
   (async()=>{let D;try{D=await bpDesign((nm?'Agent name: '+nm+'\n':'')+req)}catch(e){chiefDone(cid,{err:'Couldn’t design the agent: '+(e.message||e)});return}
     const a=norm({id:nid++,name:nm||D.name,label:D.label,kind:D.kind,status:'active',d:D.d||req.slice(0,300),n:0,r:null,group:'work',avatar:{seed:'chief:'+Date.now().toString(36)}});
-    a.custom=true;a.bp=D.bp;a.db={};a.kb=kbDocs(D.docs,'generated');a.kbSeeded=true;agents.push(a);
+    a.custom=true;a.by='chief';a.bp=D.bp;a.db={};a.kb=kbDocs(D.docs,'generated');a.kbSeeded=true;agents.push(a);
     log(a.kind,a.name+' created by Chief of Staff','Built from: '+req.slice(0,120));
     chiefDone(cid,{aid:a.id,pending:false,t:'Agent created: '+a.name,sub:a.bp.app+' · '+a.bp.entities.map(e=>e.plural).join(', ')+' · '+a.kb.length+' knowledge docs ('+a.kb.map(k=>k.title).slice(0,4).join(', ')+')'});
     say(a.name+' is ready');refresh()})();

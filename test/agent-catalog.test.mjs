@@ -188,3 +188,29 @@ test('index.html: Chief checks the catalog first, can add from it, and an exact 
   const mk = h.slice(h.indexOf('function catMake(t)'), h.indexOf('function catMakeBuiltin('));
   assert.ok(mk.includes('AgentCatalog.instantiate(') && !mk.includes('bpDesign'), 'making an agent from a template calls no AI design');
 });
+
+test('sync: an agent Chief built is labelled "chief"; two templates with one name are reported, not dropped silently', () => {
+  const ch = { ...live('Chief Made'), by: 'chief' }, me = live('Hand Made');
+  const r = C.sync([ch, me], []);
+  assert.equal(r.catalog.find((x) => x.id === ch.catId).source, 'chief');
+  assert.equal(r.catalog.find((x) => x.id === me.catId).source, 'you');
+  const a = C.templateFrom(live('Same Name'), 'you'), b = C.templateFrom(live('same name agent'), 'you');
+  const t = C.trim([a, b], {});
+  assert.equal(t.catalog.length, 1); assert.deepEqual(t.dropped, ['same name agent']);
+});
+
+test('playbook export (what leaves the account as a shareable setup) does not contain the catalog', async () => {
+  const s = await startServer({ RATE_LIMIT: 'off' });
+  try {
+    const su = await s.api('/api/auth/signup', { email: 'pb@example.com', name: 'Pb', password: 'Pb-pass-2026xx', business: { business: 'Pb Co', vertical: 'dental' } });
+    const tok = su.d.token;
+    const tpl = C.templateFrom(live('ZzOnlyInCatalog Agent'), 'you');
+    const blob = { agents: [{ id: 1, name: 'Front Desk', kind: 'custom', custom: true, d: 'Answers the phone politely' }], catalog: [tpl] };
+    const p = await fetch(s.base + '/api/kv', { method: 'PUT', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + tok }, body: JSON.stringify({ k: 'as_data:pb@example.com', v: JSON.stringify(blob) }) });
+    assert.equal(p.status, 200);
+    const ex = await s.api('/api/playbooks/export', { name: 'Mine' }, tok);
+    assert.equal(ex.status, 200, JSON.stringify(ex.d));
+    assert.ok(JSON.stringify(ex.d).includes('Front Desk'), 'the export does carry the agents');
+    assert.ok(!JSON.stringify(ex.d).includes('ZzOnlyInCatalog'), 'the export carries no catalog entry');
+  } finally { await s.stop(); }
+});
