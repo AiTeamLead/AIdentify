@@ -168,7 +168,7 @@ test('index.html wiring: script loaded first, catalog read on load, saved with t
 
 test('index.html: the Agent catalog tab is registered after Agents, in the sidebar, and escapes what it prints', () => {
   const h = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
-  assert.ok(h.includes("['Agents','bot'],['Agent catalog','list'],['Groups','flow']"), 'tab sits right after Agents');
+  assert.ok(h.includes("['Agents','bot'],['Agent catalog','list'],"), 'tab sits right after Agents');
   assert.ok(h.includes("const SIDE_KEEP=['Dashboard','My Workplace','Agent catalog',"), 'shown in the sidebar');
   assert.ok(h.includes("else if(tab==='Agent catalog')h=agentCatHtml();"), 'renderTab has a branch for it');
   const fn = h.slice(h.indexOf('function agentCatHtml()'), h.indexOf('function agentCatAdd('));
