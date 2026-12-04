@@ -3,6 +3,7 @@
 import './lib/logbuf.js'; // keep recent log lines for Settings → Logs
 import { obsScope, obs, obsDone } from './lib/obs.js';
 import { mockOn } from './lib/llm.js';
+import { clearPlaceholders } from './lib/placeholders.js';
 import { applyPriceTokens } from './lib/pricing.js';
 import { packForPath } from './lib/clinic-packs.js';
 import http from 'node:http';
@@ -29,6 +30,9 @@ try {
     process.env[key] = value; // drop inline # comments
   }
 } catch { /* no .env file: fine */ }
+
+// ENV-1: a key still set to the placeholder from .env.example (keyyyy) is the same as no key. Unset it before anything reads it.
+{ const left = clearPlaceholders(); if (left.length) console.log('Not set yet (still the keyyyy placeholder, so treated as off): ' + left.join(', ') + '. Fill these in .env to switch them on.'); }
 
 // APP_URL is the public address (Composio sign-in returns there; social networks download post images from it).
 // A typo such as "http:https://example.com" or "https://example.com/" made Composio refuse the sign-in. Fix the
