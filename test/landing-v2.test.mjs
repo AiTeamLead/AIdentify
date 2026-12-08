@@ -34,7 +34,7 @@ test('landing v2 reuses the waitlist business types, with no default on the main
   assert.match(productHome, /href="\/Aesthetic" class="hide-sm">Sign in/);
   assert.match(productHome, /href="\/Aesthetic#signup" data-start class="btn-dark">Get started/);
   assert.match(productHome, /href="\/api\/auth\/google\/start\?next=clinic"/);
-  assert.match(productHome, /<meta name="theme-color" content="#12110F">/); // UI-8: warm dark
+  assert.match(productHome, /<meta name="theme-color" content="#140E0C">/); // UI-9: Molten
   const homeJs = read('home.js');
   for (const plan of ['Free', 'Standard', 'Premium', 'Agency']) assert.match(homeJs, new RegExp(`name: '${plan}'`));
   for (const agent of ['Front desk agent', 'Follow-up agent', 'Social media agent', 'Invoice agent']) assert.ok(homeJs.includes(agent), agent);
@@ -42,7 +42,7 @@ test('landing v2 reuses the waitlist business types, with no default on the main
   assert.match(homeJs, /sessionStorage\.setItem\('aidentify_intent'/);
   assert.doesNotMatch(homeJs, /https?:\/\//, 'sign-up stays on this site');
   const homeCss = read('home.css');
-  assert.match(homeCss, /--bg: #12110F/); // UI-8: warm dark
+  assert.match(homeCss, /--bg: #140E0C/); // UI-9: Molten
   assert.doesNotMatch(homeCss, /backdrop-filter\s*:|filter:\s*blur/, 'no blur on phones');
   assert.match(main, /name="businessType" required/);
   assert.match(main, /<option value="" selected>Choose one<\/option>/);

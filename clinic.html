@@ -400,6 +400,10 @@ html { -webkit-text-size-adjust:100%; }
 body { font:var(--fs-base)/1.5 var(--font); color:var(--ink); background:var(--bg); -webkit-font-smoothing:antialiased; }
 body::before { content:none; }
 .landing { background:radial-gradient(ellipse 60% 45% at 50% -8%, var(--glow), transparent 72%); }
+/* UI-9: the login is "Ember sand", halfway between the Molten home page and the cream app. Scoped to the signed-out
+   page in light mode only, so the app's tokens (clinic-theme.css) are untouched and a saved dark choice still wins. */
+:root[data-theme="light"] .landing { --bg: #F6E7D3; --card: #FDF6EC; --field: #FDF6EC; --line: #EAD9C3; --line-strong: #DCC5A9; --faint: #66625B; --primary: #A83018; --blue: #A83018; --glow: rgba(240, 120, 24, .22); background:radial-gradient(ellipse 70% 50% at 50% -10%, var(--glow), transparent 72%), var(--bg); }
+:root[data-theme="light"] .landing .brand .brand-ai { color:#5B4BE8; }
 select option, select optgroup { background:var(--card); color:var(--ink); }
 input::placeholder, textarea::placeholder { color:var(--faint); }
 a { color:var(--primary); }

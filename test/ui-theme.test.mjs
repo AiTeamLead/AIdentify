@@ -81,13 +81,27 @@ test('UI-6 / UI-6.1: Chief / Bot Mode (/app) and Groups board use the same cream
   checkTokens('board.html', board, { '--bg': CREAM.page, '--card': CREAM.card, '--ink': CREAM.ink, '--mute': CREAM.muted, '--line': CREAM.line });
 });
 
-test('UI-8: the public home page stays dark but warm (colour only)', () => {
+test('UI-9: the home page is Molten (ember dark), colour only', () => {
   const css = read('home.css');
   const root = css.match(/:root \{([\s\S]*?)\}/)[1];
   assert.match(root, /color-scheme: dark;/);
-  for (const [k, v] of Object.entries({ '--bg': '#12110F', '--bg-2': '#1C1A17', '--fg': '#F6F1E7', '--muted': '#B8B0A3', '--faint': '#948C80', '--line': 'rgba(246,241,231,.09)', '--grid': 'rgba(246,241,231,.055)' })) {
+  for (const [k, v] of Object.entries({ '--bg': '#140E0C', '--bg-2': '#22140F', '--fg': '#F7EBDD', '--muted': '#C9B3A0', '--faint': '#9C8574', '--line': 'rgba(247,235,221,.09)', '--grid': 'rgba(247,235,221,.055)', '--ember': '#F07818', '--amber': '#F59A3C', '--rust': '#A83018' })) {
     assert.ok(root.includes(k + ': ' + v + ';'), 'home.css ' + k + ' should be ' + v);
   }
-  assert.doesNotMatch(css, /#07070A|#121218|#101016|#111117|rgba\(255, ?255, ?255|rgba\(20, ?18, ?30|#fff\b/i, 'no cool neutral or pure white left');
-  assert.match(read('home.html'), /<meta name="theme-color" content="#12110F">/);
+  // no cool, violet, indigo or fuchsia left; no pure white
+  assert.doesNotMatch(css, /#07070A|#12110F|#1C1A17|#9B87FF|#7C5CFF|#4F46E5|#C026D3|#0F0C1B|#161127|rgba\((155|124), ?(135|92|105), ?255|rgba\(79, ?70, ?229|rgba\(192, ?38, ?211|rgba\(255, ?255, ?255|#fff\b|--violet|--indigo|--fuchsia/i);
+  assert.match(css, /\.btn-dark \{[^}]*background: var\(--ember\); color: #140E0C !important;/, 'the main call to action is ember');
+  assert.match(read('home.html'), /<meta name="theme-color" content="#140E0C">/);
+});
+
+test('UI-9: the login is Ember sand, scoped to the signed-out page; the app tokens are untouched', () => {
+  const html = read('clinic.html');
+  const m = html.match(/:root\[data-theme="light"\] \.landing \{([^}]*)\}/);
+  assert.ok(m, 'a light-mode token block scoped to the login (.landing)');
+  for (const [k, v] of Object.entries({ '--bg': '#F6E7D3', '--card': '#FDF6EC', '--field': '#FDF6EC', '--line': '#EAD9C3', '--line-strong': '#DCC5A9', '--faint': '#66625B', '--primary': '#A83018', '--blue': '#A83018', '--glow': 'rgba(240, 120, 24, .22)' })) {
+    assert.ok(m[1].includes(k + ': ' + v + ';'), 'login ' + k + ' should be ' + v);
+  }
+  // the app's cream stays exactly as it is (checked token by token in the UI-6.1 test above)
+  const light = read('clinic-theme.css').match(/:root\[data-theme="light"\] \{([\s\S]*?)\}/)[1];
+  assert.ok(light.includes('--bg: #FBF8EF;') && light.includes('--card: #FFFCF6;'));
 });

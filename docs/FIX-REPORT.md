@@ -891,3 +891,15 @@ Before: a new visitor saw three unrelated looks: the home page in cool near-blac
 **Follow-up:** the product screenshots on the home page (`assets/landing/*.png`) still show the old cool UI and need fresh captures of the cream app.
 
 **UNVERIFIED (a human must check):** the look on a real phone and on the team's monitors.
+
+## UI-9: three palettes that fade from the home page into the app
+
+The owner supplied a molten ember/orange reference image (colours only were sampled; the image itself is watermarked stock and is not used on the site). The home page takes that look, the app keeps its cream, and the login sits in between, so the colour fades from dark ember to cream across the sign-up path.
+
+| ID | What changed | Status | Proof |
+|---|---|---|---|
+| UI-9 | **Home (`home.css`, `home.html`), "Molten", colour only:** page `#140E0C`, surfaces `#22140F`, text `#F7EBDD` / `#C9B3A0` / `#9C8574`. Violet/indigo/fuchsia accents become ember `#F07818`, amber `#F59A3C`, rust `#A83018` and burnt orange `#D86018` at the same strengths (the variables are renamed to match). "Get started", Send and the popular plan's button are ember with dark text (6.7:1). `theme-color` is `#140E0C`. Layout, copy and font are unchanged. **Login (`clinic.html`), "Ember sand":** a token block scoped to `:root[data-theme="light"] .landing`, with page `#F6E7D3`, cards and inputs `#FDF6EC`, borders `#EAD9C3`, rust links `#A83018` (5.6:1), a soft ember glow at the top, and the app's charcoal button. The brand "AI" stays purple. **App: unchanged** (`clinic-theme.css` not touched). **Tests fail on the old code** | FIXED | `test/ui-theme.test.mjs` (Molten home tokens and no violet left; login scope tokens; app cream unchanged) and `test/landing-v2.test.mjs` (home pins). Headless Chromium at 1360px and 390px: home, login and app screenshots; app pixels unchanged (`#fbf8ef` / `#f8f4e9` / `#fffcf6`) |
+
+**Follow-up:** the home page's product screenshots (`assets/landing/*.png`) still show the old UI.
+
+**UNVERIFIED (a human must check):** the look on a real phone and on the team's monitors.
