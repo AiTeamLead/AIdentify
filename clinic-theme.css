@@ -1,7 +1,8 @@
 /* Shared clinic theme. One set of tokens for chat, Home, sign-up, the wizard, pricing and settings.
    UI-1: Composio-style restyle. Quiet neutral surfaces, 1px borders, almost no shadow, one small type scale.
    Dark is the signed-out (login) look. After sign-in the app defaults to light; a saved choice (as_theme) always wins.
-   UI-6: light surfaces are warm off-white (ivory), never pure white. Only QR codes, logo tiles and site previews stay #fff. */
+   UI-6 / UI-6.1: light mode is a Tavily-style cream: yellow-tinted surfaces, warm charcoal text and buttons, warm borders.
+   Never pure white; only QR codes, logo tiles and site previews stay #fff. Brand purple and status colours are unchanged. */
 @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Inter:wght@400;500;600;700&display=swap');
 
 :root {
@@ -55,18 +56,18 @@
 
 :root[data-theme="light"] {
   color-scheme: light;
-  --bg: #F3F2EE;
-  --card: #FAF9F6;
-  --side: #F7F6F2;
-  --field: #FCFBF8;
-  --hover: rgba(9, 9, 11, .045);
-  --ink: #09090B;
-  --muted: #52525B;
-  --faint: #71717A;
-  --line: #E6E4DE;
-  --line-strong: #D6D3CB;
+  --bg: #FBF8EF;
+  --card: #FFFCF6;
+  --side: #F8F4E9;
+  --field: #FFFDF8;
+  --hover: rgba(11, 9, 7, .045);
+  --ink: #2E2C2A;
+  --muted: #5C5955;
+  --faint: #6E6A63;
+  --line: #E8E4DA;
+  --line-strong: #D9D4C7;
   --glow: rgba(109, 94, 252, .07);
-  --grid: rgba(9, 9, 11, .03);
+  --grid: rgba(11, 9, 7, .03);
   --primary: #5B4BE8;
   --primary-d: #4636C9;
   --accent: #15803D;
@@ -77,11 +78,11 @@
   --amber-bg: rgba(180, 83, 9, .09);
   --red: #B91C1C;
   --red-bg: rgba(185, 28, 28, .08);
-  --shadow: 0 1px 2px rgba(9, 9, 11, .04);
-  --shadow-pop: 0 12px 32px -8px rgba(9, 9, 11, .18);
-  --solid: #09090B;
-  --solid-h: #27272A;
-  --solid-contrast: #FAF9F6;
+  --shadow: 0 1px 2px rgba(11, 9, 7, .05);
+  --shadow-pop: 0 12px 32px -8px rgba(11, 9, 7, .18);
+  --solid: #33312F;
+  --solid-h: #4A4846;
+  --solid-contrast: #FFFCF6;
 }
 
 html, body { font-family: var(--font); }
