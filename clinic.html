@@ -540,6 +540,27 @@ input:focus, select:focus, textarea:focus { outline:none; border-color:var(--pri
 .chief-tip { box-shadow:var(--shadow-pop); border-color:var(--line-strong); }
 .chief-tip::after { border-color:var(--line-strong); }
 .chief-tip p, .tour p { font-size:var(--fs-base); }
+/* UI-7: nothing floats over the content. Bot Mode + theme share the page title row; Chief is a sidebar button on desktop
+   (phones keep the floating button, the sidebar is a top strip there). The "Meet Chief" tip points at the sidebar button. */
+.page-head { display:flex; align-items:center; justify-content:space-between; gap:8px 12px; flex-wrap:wrap; margin-bottom:4px; }
+.page-head > h1 { margin:0; min-width:0; }
+.bot-controls.inline { position:static; flex:none; margin-block:-4px; margin-left:auto; }
+.chief header .bot-controls.inline { float:right; margin:-6px 0 6px 12px; }
+.side-chief { display:flex; align-items:center; gap:8px; width:100%; min-height:36px; margin:0 0 10px; padding:0 12px; border:0; border-radius:var(--r-ctl); background:var(--solid); color:var(--solid-contrast); font-size:var(--fs-base); font-weight:600; text-align:left; }
+.side-chief:hover { background:var(--solid-h); }
+.side-chief .robot { width:18px; height:18px; flex:none; }
+.side-chief.pulse { animation:sideChiefPulse 1.8s ease-in-out infinite; }
+@keyframes sideChiefPulse { 0%, 100% { box-shadow:0 0 0 0 rgba(109,93,252,.4); } 50% { box-shadow:0 0 0 8px rgba(109,93,252,0); } }
+@media (min-width:801px) { .chat-fab.bot { display:none; } .chief-tip { left:244px; right:auto; top:52px; bottom:auto; } .chief-tip::after { left:-8px; right:auto; top:19px; bottom:auto; border-right:0; border-left:1px solid var(--line-strong); } }
+@media (min-width:801px) and (max-width:1100px) { .chief-tip { left:232px; } }
+@media (max-width:800px) { .side-chief { display:none; } }
+@media (prefers-reduced-motion:reduce) { .side-chief.pulse { animation:none; } }
+/* Bot Mode overlay: centred on the 64px workplace header; on phones the Dashboard pill is a round icon (aria-label keeps the word) */
+.bot-controls.bot-mode { top:15px; }
+@media (max-width:600px) {
+  .bot-controls.bot-mode .bot-sw { font-size:0; gap:0; padding:0; width:34px; min-height:34px; justify-content:center; }
+  .bot-controls.bot-mode .bot-sw i { width:16px; height:16px; border-radius:0; background:var(--solid-contrast); -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linejoin='round'%3E%3Crect x='3' y='3' width='7' height='9' rx='1'/%3E%3Crect x='14' y='3' width='7' height='5' rx='1'/%3E%3Crect x='14' y='12' width='7' height='9' rx='1'/%3E%3Crect x='3' y='16' width='7' height='5' rx='1'/%3E%3C/svg%3E") center/contain no-repeat; mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linejoin='round'%3E%3Crect x='3' y='3' width='7' height='9' rx='1'/%3E%3Crect x='14' y='3' width='7' height='5' rx='1'/%3E%3Crect x='14' y='12' width='7' height='9' rx='1'/%3E%3Crect x='3' y='16' width='7' height='5' rx='1'/%3E%3C/svg%3E") center/contain no-repeat; }
+}
 .chief header span { font-size:var(--fs-sm); }
 .toast, .tour { border:1px solid var(--line); box-shadow:var(--shadow-pop); font-size:var(--fs-base); }
 .drawer, .modal { box-shadow:var(--shadow-pop); }
@@ -886,6 +907,7 @@ function side() {
   const pending = (state.pending || []).length;
   return `<aside class="side">
     <div class="brand"><img class="brand-logo" src="/brand/aidentify-logo.svg" alt="" width="36" height="36"><div><b class="brand-name"><span class="brand-ai">AI</span><span class="brand-rest">dentify</span></b><span>${esc(state.biz || '')}</span></div></div>
+    <button class="side-chief${chiefTipShown() ? ' pulse' : ''}" type="button" data-act="chief-mini" aria-expanded="${miniOpen ? 'true' : 'false'}" aria-controls="chiefMini">${ROBOT}<span>Ask Chief</span></button>
     <nav class="nav" aria-label="Main">
       ${NAV.map(([id, label]) => `${NAV_GROUP[id] ? `<div class="nav-cap" aria-hidden="true">${NAV_GROUP[id]}</div>` : ''}<button type="button" data-act="go" data-screen="${id}" data-tour="${id}" ${screen === id ? 'aria-current="page"' : ''}><svg class="ni" viewBox="0 0 24 24" aria-hidden="true">${NAV_ICON[id] || ''}</svg><span class="nl">${esc(label)}</span>${id === 'approvals' && pending ? `<span class="badge">${pending}</span>` : ''}${id === 'crm' && ixWaiting() ? `<span class="badge" title="Customer conversations waiting on you">${ixWaiting()}</span>` : ''}</button>`).join('')}
     </nav>
@@ -2349,14 +2371,24 @@ function syncBot() {
   if (!token || !state) { dropBot(); return; }
   if (on) botEl().hidden = false; else { const f = document.getElementById('botFrame'); if (f) f.hidden = true; }
 }
-function botSwitch() {
+// UI-7: inline = in the page's title row (normal flow). Without it the controls float (Bot Mode and the full-page Chief only).
+function botSwitch(inline) {
   if (!state || !state.role) return '';
   const light = document.documentElement.dataset.theme === 'light';
   const label = botMode ? 'Dashboard' : 'Bot Mode';
   const icon = light
     ? '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 15.5A8.5 8.5 0 0 1 8.5 3.5a8.5 8.5 0 1 0 12 12Z"/></svg>'
     : '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42"/></svg>';
-  return `<div class="bot-controls${botMode ? ' bot-mode' : ''}"><button class="bot-sw${botMode ? ' on' : ''}" type="button" data-act="bot-mode" aria-label="${label}" title="${label}" aria-pressed="${botMode ? 'true' : 'false'}"><i aria-hidden="true"></i>${label}</button><button class="theme-sw" type="button" data-act="theme-toggle" aria-label="Switch to ${light ? 'dark' : 'light'} theme" title="Switch to ${light ? 'dark' : 'light'} theme">${icon}</button></div>`;
+  return `<div class="bot-controls${botMode ? ' bot-mode' : ''}${inline ? ' inline' : ''}"><button class="bot-sw${botMode ? ' on' : ''}" type="button" data-act="bot-mode" aria-label="${label}" title="${label}" aria-pressed="${botMode ? 'true' : 'false'}"><i aria-hidden="true"></i>${label}</button><button class="theme-sw" type="button" data-act="theme-toggle" aria-label="Switch to ${light ? 'dark' : 'light'} theme" title="Switch to ${light ? 'dark' : 'light'} theme">${icon}</button></div>`;
+}
+// UI-7: Bot Mode + theme share the page's title row instead of floating over the content. Every app page starts with
+// its <h1>; a page without one gets a right-aligned row of its own.
+function withTools(html) {
+  const tools = botSwitch(true);
+  if (!tools) return html;
+  const i = html.indexOf('<h1>'), j = i < 0 ? -1 : html.indexOf('</h1>', i);
+  if (j < 0) return `<div class="page-head">${tools}</div>${html}`;
+  return `${html.slice(0, i)}<div class="page-head">${html.slice(i, j + 5)}${tools}</div>${html.slice(j + 5)}`;
 }
 // Theme: a saved choice (as_theme) always wins. Otherwise the login page is dark and the signed-in app is light.
 function applyTheme() {
@@ -2369,12 +2401,12 @@ function render() {
   if (!token) body = loginView();
   else if (!state) body = '<div class="auth"><div class="panel"><p class="sub">Loading…</p></div></div>';
   else if (state.role && botMode) body = `<div class="bot-on">${botSwitch()}</div>`;
-  else if (state.role && !advanced) body = `<div class="bot-on">${botSwitch()}${chiefPage()}</div>`;
+  else if (state.role && !advanced) body = `<div class="bot-on">${chiefPage().replace('<header>', '<header>' + botSwitch(true))}</div>`;
   else if (!state.role) body = screen === 'setup' && wiz === 'call' ? setupView() : profileView();
   else {
     screen = route(screen);
     const page = { dash, front, crm, outreach: outreachPage, skills: skillsPage, guide: guidePage, social, billing, approvals, settings, setup: setupView, chat: chiefPage }[screen] || dash;
-    body = `<div class="app">${side()}<main class="main" data-screen="${esc(screen)}">${creditsBar()}${page()}</main></div>${botSwitch()}${drawerHtml()}${modalHtml()}${tourHtml()}${tourAt < 0 ? chiefTip() : ''}${channelsDue() ? channelsStep() : ''}<button class="chat-fab bot${miniOpen ? ' open' : ''}${chiefTipShown() ? ' pulse' : ''}" type="button" data-act="chief-mini" aria-expanded="${miniOpen ? 'true' : 'false'}" aria-controls="chiefMini">${ROBOT}<span>Chief</span></button>`;
+    body = `<div class="app">${side()}<main class="main" data-screen="${esc(screen)}">${creditsBar()}${withTools(page())}</main></div>${drawerHtml()}${modalHtml()}${tourHtml()}${tourAt < 0 ? chiefTip() : ''}${channelsDue() ? channelsStep() : ''}<button class="chat-fab bot${miniOpen ? ' open' : ''}${chiefTipShown() ? ' pulse' : ''}" type="button" data-act="chief-mini" aria-expanded="${miniOpen ? 'true' : 'false'}" aria-controls="chiefMini">${ROBOT}<span>Chief</span></button>`;
   }
   if (toast) body += `<div class="toast" role="status">${esc(toast)}</div>`;
   const navTop = (root.querySelector('.side') || {}).scrollTop || 0;

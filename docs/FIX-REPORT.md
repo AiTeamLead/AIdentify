@@ -861,3 +861,19 @@ Before: in light mode the owner app's sidebar, cards and inputs, and the Chief /
 **Not changed on purpose:** QR codes (WhatsApp, payment), app-logo tiles, website previews, the PC screen and toggle knobs stay pure white (scanning and logos need it). `settings.html`, `setup.html` and the marketing pages are not part of this change.
 
 **UNVERIFIED (a human must check):** that the cream tone looks right on a real phone and on the team's monitors (open `/clinic` signed in, light mode).
+
+## UI-7: controls no longer float over the content
+
+Before: in the owner app, "Bot Mode" and the theme button were fixed at the top right and the Chief button was fixed at the bottom right, so cards and tables scrolled underneath them. In Bot Mode, the workplace header reserved 140px for the "Dashboard" pill and theme button, which need about 176px, so they covered the chat/desktop toggle (measured: 25px overlap at 1360px wide).
+
+| ID | What changed | Status | Proof |
+|---|---|---|---|
+| UI-7 | **Owner app:** "Bot Mode" and the theme button sit in each page's title row, in normal flow, lined up with the cards (`withTools()` wraps the page's first `<h1>`; no page function changed). The full-page Chief puts them inside its own header. **Chief:** an "Ask Chief" button under the logo in the sidebar on desktop; the floating button only on phones (800px and narrower), where the sidebar is a top strip. The "Meet Chief" tip points at the sidebar button (desktop). **Bot Mode:** the header reserves 192px (100px on phones, where the Dashboard pill becomes a round dashboard icon that keeps its label for screen readers and its tooltip), and the overlay is centred on the 64px header. **Tests fail on the old code** | FIXED | `test/ui-controls.test.mjs`: static checks plus a real-Chrome check at 1360px and 390px (controls do not intersect the title, subtitle or any card; the sidebar Chief opens the panel; the Bot Mode overlay does not intersect the header buttons; no sideways scroll on a phone). Measured after: a 27px gap at 1360px and 12px at 390px between the toggle and the overlay, both centred at y=32 |
+
+**Tests changed on purpose:**
+- `test/clinic-bot.test.mjs` now accepts the new `inline` class on the controls.
+- `test/inbox-ui.test.mjs` marks the "Meet Chief" tip done, as it already did for the tour. On a first visit the tip sits beside the sidebar, over the page title and tabs (the same spot the product tour uses), until the owner closes it.
+
+**Not changed:** the login page (open for discussion), the Chief panel itself (still opens at the bottom right), the Bot Mode frame.
+
+**UNVERIFIED (a human must check):** the feel on a real phone and on the team's monitors: the title row, the sidebar "Ask Chief" button, and Bot Mode on a narrow screen.

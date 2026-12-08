@@ -41,8 +41,9 @@ test('the Inbox tab in a real browser: list, an escaped customer message, approv
     await inbound('919876511111', 'How much is the SEO audit?', 'u1', 'Asha Rao');
     await inbound('919876522222', '<img src=x onerror="window.__xss=1"> what is the price?', 'u2', 'Kiran');
     const ctx = await browser.newContext();
-    // the first-run product tour (marked done per account) would cover the page
-    await ctx.addInitScript(([tok, mail]) => { try { localStorage.setItem('aaas_clinic_token', tok); localStorage.setItem('aaas_tour:' + mail, 'done'); sessionStorage.setItem('aaas_view', 'crm'); } catch (e) { /* ignore */ } }, [A, 'inbox-ui@example.com']);
+    // the first-run product tour and the "Meet Chief" tip (both marked done per account) would cover the page;
+    // since UI-7 the tip sits beside the sidebar Chief button, over the page title and its tabs
+    await ctx.addInitScript(([tok, mail]) => { try { localStorage.setItem('aaas_clinic_token', tok); localStorage.setItem('aaas_tour:' + mail, 'done'); localStorage.setItem('aaas_chief_tip:' + mail, 'done'); sessionStorage.setItem('aaas_view', 'crm'); } catch (e) { /* ignore */ } }, [A, 'inbox-ui@example.com']);
     const page = await ctx.newPage(), errors = [];
     page.on('pageerror', (e) => errors.push(e.message));
     await page.goto(s.base + '/clinic');
