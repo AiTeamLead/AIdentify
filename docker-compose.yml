@@ -4,6 +4,7 @@
 services:
   db:
     image: postgres:16
+    init: true
     restart: unless-stopped
     environment:
       POSTGRES_USER: aaas
@@ -19,8 +20,11 @@ services:
       timeout: 3s
       retries: 20
   aidentify:
-    build: .
+    build:
+      context: .
+      dockerfile: Dockerfile
     image: aidentify:latest
+    init: true
     restart: unless-stopped
     env_file: .env
     environment:
