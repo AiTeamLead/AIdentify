@@ -848,3 +848,15 @@ Before: approving a draft in CRM / Front Desk could end with "Approved." and not
 - Run `GET /api/channels/whatsapp-qr` on the live server (`linked: true`, `available: true`). On Vercel or any serverless host the QR link cannot run at all.
 - A real Instagram or Facebook comment appears on the matching contact (the comment reader goes through the model, so only its output was tested).
 - Email replies reach the record only when email sync runs (`POST /api/channels/email/sync`); there is no scheduled poller.
+
+## UI-6: light theme uses warm off-white instead of pure white
+
+Before: in light mode the owner app's sidebar, cards and inputs, and the Chief / Bot Mode page behind them, were pure white (`#FFFFFF`).
+
+| ID | What changed | Status | Proof |
+|---|---|---|---|
+| UI-6 | Light tokens only. `clinic-theme.css`: page `#F3F2EE`, cards `#FAF9F6`, sidebar `#F7F6F2`, inputs `#FCFBF8`, warm borders `#E6E4DE` / `#D6D3CB`, text on black buttons `#FAF9F6`. `index.html` (`/app`): surface `#FAF9F6`, page `#F3F2EE`, chips `#EFEDE8`, warm borders. `board.html` (Groups) and its frame match. Dark mode is unchanged. **Test fails on the old code** | FIXED | `test/ui-theme.test.mjs` (`UI-6`), headless Chromium renders of `/clinic` (Dashboard, CRM, Settings) and `/app` before and after: page, sidebar, cards and the Bot Mode pill measured `#ffffff` before, `#f3f2ee` / `#f7f6f2` / `#faf9f6` after |
+
+**Not changed on purpose:** QR codes (WhatsApp, payment), app-logo tiles, website previews, the PC screen and toggle knobs stay pure white (scanning and logos need it). `settings.html`, `setup.html` and the marketing pages are not part of this change.
+
+**UNVERIFIED (a human must check):** that the ivory tone looks right on a real phone and on the team's monitors (open `/clinic` signed in, light mode).

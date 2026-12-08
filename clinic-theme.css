@@ -1,6 +1,7 @@
 /* Shared clinic theme. One set of tokens for chat, Home, sign-up, the wizard, pricing and settings.
    UI-1: Composio-style restyle. Quiet neutral surfaces, 1px borders, almost no shadow, one small type scale.
-   Dark is the signed-out (login) look. After sign-in the app defaults to light; a saved choice (as_theme) always wins. */
+   Dark is the signed-out (login) look. After sign-in the app defaults to light; a saved choice (as_theme) always wins.
+   UI-6: light surfaces are warm off-white (ivory), never pure white. Only QR codes, logo tiles and site previews stay #fff. */
 @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Inter:wght@400;500;600;700&display=swap');
 
 :root {
@@ -54,16 +55,16 @@
 
 :root[data-theme="light"] {
   color-scheme: light;
-  --bg: #FAFAFA;
-  --card: #FFFFFF;
-  --side: #FFFFFF;
-  --field: #FFFFFF;
+  --bg: #F3F2EE;
+  --card: #FAF9F6;
+  --side: #F7F6F2;
+  --field: #FCFBF8;
   --hover: rgba(9, 9, 11, .045);
   --ink: #09090B;
   --muted: #52525B;
   --faint: #71717A;
-  --line: #E5E5E8;
-  --line-strong: #D4D4D8;
+  --line: #E6E4DE;
+  --line-strong: #D6D3CB;
   --glow: rgba(109, 94, 252, .07);
   --grid: rgba(9, 9, 11, .03);
   --primary: #5B4BE8;
@@ -80,7 +81,7 @@
   --shadow-pop: 0 12px 32px -8px rgba(9, 9, 11, .18);
   --solid: #09090B;
   --solid-h: #27272A;
-  --solid-contrast: #FFFFFF;
+  --solid-contrast: #FAF9F6;
 }
 
 html, body { font-family: var(--font); }

@@ -55,3 +55,23 @@ test('/app (Workplace, Chief, Bot Mode): same font and theme rule as the owner a
   assert.match(html, /const theme=\(\)=>ST\.get\('as_theme'\)\|\|'light';/);
   assert.match(html, /UI-5: Composio-style restyle/);
 });
+
+test('UI-6: light theme surfaces are warm off-white, not pure white', () => {
+  const PURE = /^#(fff|ffffff)$/i;
+  const tok = (block, name) => (block.match(new RegExp(name + ':\\s*(#[0-9a-fA-F]{3,6})')) || [])[1];
+  // owner app
+  const light = read('clinic-theme.css').match(/:root\[data-theme="light"\] \{([\s\S]*?)\}/)[1];
+  const want = { '--bg': '#F3F2EE', '--card': '#FAF9F6', '--side': '#F7F6F2', '--field': '#FCFBF8', '--solid-contrast': '#FAF9F6' };
+  for (const [name, v] of Object.entries(want)) {
+    assert.doesNotMatch(tok(light, name), PURE, name + ' is pure white');
+    assert.equal(tok(light, name), v, name);
+  }
+  // Chief / Bot Mode / Workplace (framed by the owner app)
+  const app = read('index.html');
+  const appLight = app.match(/:root\[data-theme="light"\]\{([\s\S]*?)\}/)[1];
+  for (const name of ['--bg', '--page']) assert.doesNotMatch(tok(appLight, name), /^#(fff|ffffff|fafafa)$/i, name);
+  assert.doesNotMatch(app, /src="\/board\.html"[^>]*background:#fff/, 'Groups frame is not painted white');
+  // Groups board (framed inside /app)
+  const board = read('board.html').match(/:root \{([^}]*)\}/)[1];
+  for (const name of ['--bg', '--card']) assert.doesNotMatch(tok(board, name), PURE, 'board ' + name);
+});

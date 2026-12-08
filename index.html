@@ -20,8 +20,8 @@ html.bot-boot body>*{visibility:hidden!important}html.bot-boot body::before{cont
 --logo-blue:#9b87ff;
 --serif:'Plus Jakarta Sans','Inter',system-ui,sans-serif;--sans:'Plus Jakarta Sans','Inter',system-ui,sans-serif;
 color-scheme:dark;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
-:root[data-theme="light"]{--ink:#0a0a0a;--mute:#52525b;--mute2:#71717a;--line:#e7e7e7;--bg:#fff;--soft:#f4f4f5;--accent:#0a0a0a;--green:#16a34a;--gt:#15803d;--bd:#e4e4e7;--page:#fafafa;--navy:#18181b;--dis:#a1a1aa;--err:#dc2626;--amber:#d97706;--dark:#0a0a0a;--link:#18181b;--pv:#f4f4f5;
---v:#f4f4f5;--vc:#18181b;--b:#f4f4f5;--bc:#18181b;--i:#f4f4f5;--ic:#18181b;--t:#f4f4f5;--tc:#18181b;--g:#ecfdf3;--gr:#f4f4f5;--logo-blue:#5b4be8;color-scheme:light}
+:root[data-theme="light"]{--ink:#0a0a0a;--mute:#52525b;--mute2:#71717a;--line:#E6E4DE;--bg:#FAF9F6;--soft:#EFEDE8;--accent:#0a0a0a;--green:#16a34a;--gt:#15803d;--bd:#E2E0DA;--page:#F3F2EE;--navy:#18181b;--dis:#a1a1aa;--err:#dc2626;--amber:#d97706;--dark:#0a0a0a;--link:#18181b;--pv:#EFEDE8;
+--v:#EFEDE8;--vc:#18181b;--b:#EFEDE8;--bc:#18181b;--i:#EFEDE8;--ic:#18181b;--t:#EFEDE8;--tc:#18181b;--g:#ecfdf3;--gr:#EFEDE8;--logo-blue:#5b4be8;color-scheme:light}
 html{scroll-padding-top:env(safe-area-inset-top,0px)}
 *{box-sizing:border-box}
 body{margin:0;font-family:var(--sans);color:var(--ink);background:var(--page);-webkit-font-smoothing:antialiased}
@@ -1171,7 +1171,7 @@ function renderTab(){
   else if(tab==='Agents')h=`<div class="sec first"><h2>Agents</h2><button class="btn dk" data-act="newAgent">${ic('plus',18)} New agent</button></div>${cards()}`;
   else if(tab==='Agent catalog')h=agentCatHtml();
   else if(tab==='Lead sourcing')h=lsrcHtml();
-  else if(tab==='Groups')h=`<iframe src="/board.html" title="Groups and task boards" style="width:100%;height:calc(100vh - 140px);border:0;border-radius:12px;background:#fff"></iframe>`;
+  else if(tab==='Groups')h=`<iframe src="/board.html" title="Groups and task boards" style="width:100%;height:calc(100vh - 140px);border:0;border-radius:12px;background:var(--bg)"></iframe>`;
   else if(tab==='Workflows')h=`<div class="sec first"><h2>Workflows</h2><p class="muted">Describe what should happen, in one sentence. You read it back in plain words before it runs. Anything that sends, posts or pays waits in Approvals.</p></div><div id="wfPage"><p class="muted">Loading…</p></div>`+(tasks.length?`<h3 class="sh">Scheduled tasks</h3><ul class="rows">${tasks.map(t=>`<li><div><b>${esc(t.p)}</b><small>${esc(t.a)}${t.w?' · '+new Date(t.w).toLocaleString():''}</small></div><span class="pill ${tPill(t)}">${tLabel(t)}</span><time>${ago(t.at)}</time>${t.out||t.err?`<button class="btn dk sm" data-act="tview" data-rid="${t.id}">View result</button>`:''}<button class="btn gh sm" data-act="trerun" data-rid="${t.id}">Run again</button><button class="btn gh sm dnb" data-act="tdel" data-rid="${t.id}">Delete</button></li>`).join('')}</ul>`:'');
   else if(tab==='Suggestions')h=`<div class="sec first"><h2>Suggestions</h2><p class="muted">Once a week, this account’s own timeline is read and turned into a few plain suggestions. Apply saves a draft or a change you still confirm. Nothing is sent.</p></div><div id="cosPage"><p class="muted">Loading…</p></div>`;
   else if(tab==='Playbooks')h=`<div class="sec first"><h2>Playbooks</h2><p class="muted">A playbook packages workflows, agent notes, pipeline stages, fields and email templates. Preview first. Install only after you confirm. Nothing is turned on or sent.</p></div><div id="pbPage"><p class="muted">Loading…</p></div>`;
