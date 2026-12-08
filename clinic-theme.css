@@ -1,6 +1,6 @@
 /* Shared clinic theme. One set of tokens for chat, Home, sign-up, the wizard, pricing and settings.
    UI-1: Composio-style restyle. Quiet neutral surfaces, 1px borders, almost no shadow, one small type scale.
-   Dark is the signed-out (login) look. After sign-in the app defaults to light; a saved choice (as_theme) always wins.
+   UI-8: the login and the app both default to the cream light theme; a saved choice (as_theme) always wins.
    UI-6 / UI-6.1: light mode is a Tavily-style cream: yellow-tinted surfaces, warm charcoal text and buttons, warm borders.
    Never pure white; only QR codes, logo tiles and site previews stay #fff. Brand purple and status colours are unchanged. */
 @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Inter:wght@400;500;600;700&display=swap');

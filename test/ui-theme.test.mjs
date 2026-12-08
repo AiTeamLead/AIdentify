@@ -16,12 +16,12 @@ test('theme tokens: Plus Jakarta Sans with Inter fallback, one small type scale,
   assert.doesNotMatch(read('clinic.html'), /Geist/);
 });
 
-test('owner app: login is dark, signed-in app is light, a saved choice always wins', () => {
+test('owner app: login and app open in cream (light), a saved choice always wins (UI-8)', () => {
   const html = read('clinic.html');
   // before first paint
-  assert.match(html, /localStorage\.getItem\('as_theme'\);document\.documentElement\.dataset\.theme=\(t==='light'\|\|t==='dark'\)\?t:\(localStorage\.getItem\('aaas_clinic_token'\)\?'light':'dark'\)/);
+  assert.match(html, /localStorage\.getItem\('as_theme'\);document\.documentElement\.dataset\.theme=\(t==='light'\|\|t==='dark'\)\?t:'light'\}/);
   // on every render (covers sign-in, sign-out and the cross-tab storage event)
-  assert.match(html, /function applyTheme\(\) \{[\s\S]{0,300}\(t === 'light' \|\| t === 'dark'\) \? t : \(token \? 'light' : 'dark'\)/);
+  assert.match(html, /function applyTheme\(\) \{[\s\S]{0,300}\(t === 'light' \|\| t === 'dark'\) \? t : 'light';/);
   assert.match(html, /function render\(\) \{\s*applyTheme\(\);/);
   // the toggle still stores the explicit choice
   assert.match(html, /localStorage\.setItem\('as_theme', next\)/);
@@ -79,4 +79,15 @@ test('UI-6 / UI-6.1: Chief / Bot Mode (/app) and Groups board use the same cream
   assert.doesNotMatch(app, /src="\/board\.html"[^>]*background:#fff/, 'Groups frame is not painted white');
   const board = read('board.html').match(/:root \{([^}]*)\}/)[1];
   checkTokens('board.html', board, { '--bg': CREAM.page, '--card': CREAM.card, '--ink': CREAM.ink, '--mute': CREAM.muted, '--line': CREAM.line });
+});
+
+test('UI-8: the public home page stays dark but warm (colour only)', () => {
+  const css = read('home.css');
+  const root = css.match(/:root \{([\s\S]*?)\}/)[1];
+  assert.match(root, /color-scheme: dark;/);
+  for (const [k, v] of Object.entries({ '--bg': '#12110F', '--bg-2': '#1C1A17', '--fg': '#F6F1E7', '--muted': '#B8B0A3', '--faint': '#948C80', '--line': 'rgba(246,241,231,.09)', '--grid': 'rgba(246,241,231,.055)' })) {
+    assert.ok(root.includes(k + ': ' + v + ';'), 'home.css ' + k + ' should be ' + v);
+  }
+  assert.doesNotMatch(css, /#07070A|#121218|#101016|#111117|rgba\(255, ?255, ?255|rgba\(20, ?18, ?30|#fff\b/i, 'no cool neutral or pure white left');
+  assert.match(read('home.html'), /<meta name="theme-color" content="#12110F">/);
 });

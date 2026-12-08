@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>AIdentify · Clinic team</title>
-<script>try{const t=localStorage.getItem('as_theme');document.documentElement.dataset.theme=(t==='light'||t==='dark')?t:(localStorage.getItem('aaas_clinic_token')?'light':'dark')}catch(e){}</script>
+<script>try{const t=localStorage.getItem('as_theme');document.documentElement.dataset.theme=(t==='light'||t==='dark')?t:'light'}catch(e){}</script>
 <link rel="stylesheet" href="/clinic-theme.css">
 <style>
 input[type=password]::-ms-reveal, input[type=password]::-ms-clear { display:none; width:0; height:0; }
@@ -2390,10 +2390,10 @@ function withTools(html) {
   if (j < 0) return `<div class="page-head">${tools}</div>${html}`;
   return `${html.slice(0, i)}<div class="page-head">${html.slice(i, j + 5)}${tools}</div>${html.slice(j + 5)}`;
 }
-// Theme: a saved choice (as_theme) always wins. Otherwise the login page is dark and the signed-in app is light.
+// Theme: a saved choice (as_theme) always wins. Otherwise the login and the app both open in the cream light theme (UI-8).
 function applyTheme() {
   let t = ''; try { t = localStorage.getItem('as_theme') || ''; } catch (e) {}
-  document.documentElement.dataset.theme = (t === 'light' || t === 'dark') ? t : (token ? 'light' : 'dark');
+  document.documentElement.dataset.theme = (t === 'light' || t === 'dark') ? t : 'light';
 }
 function render() {
   applyTheme();

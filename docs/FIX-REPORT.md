@@ -877,3 +877,17 @@ Before: in the owner app, "Bot Mode" and the theme button were fixed at the top 
 **Not changed:** the login page (open for discussion), the Chief panel itself (still opens at the bottom right), the Bot Mode frame.
 
 **UNVERIFIED (a human must check):** the feel on a real phone and on the team's monitors: the title row, the sidebar "Ask Chief" button, and Bot Mode on a narrow screen.
+
+## UI-8: the login matches the cream app; the home page is warm dark
+
+Before: a new visitor saw three unrelated looks: the home page in cool near-black (`#07070A`), the login in cool zinc dark (`#09090B`, the signed-out default), then the cream app.
+
+| ID | What changed | Status | Proof |
+|---|---|---|---|
+| UI-8 | **Login:** the signed-out default is now the cream light theme, the same as the app and `/app` (pre-paint script and `applyTheme()` default to `'light'`; a saved dark choice still wins). No CSS or layout change. **Home page (`home.css`, `home.html`): colour only.** Cool neutrals become warm charcoal: page `#12110F`, surfaces `#1C1A17`, text `#F6F1E7` / `#B8B0A3` / `#948C80`, and white or white-alpha becomes cream `rgba(246,241,231,…)` at the same strength. `theme-color` is `#12110F`. Layout, copy, Geist font, violet/indigo/fuchsia glows and the popular-plan card are unchanged. Contrast on `#12110F`: text 16.8:1, muted 8.8:1, faint 5.7:1. **Tests fail on the old code** | FIXED | `test/ui-theme.test.mjs` (login default; new home-page warm-dark check) and `test/landing-v2.test.mjs` (home `--bg` / `theme-color` pins). Headless Chromium before/after at 1360px and 390px: the login body goes from `rgb(9,9,11)` (dark) to `rgb(251,248,239)` (light); the home page keeps an identical layout; choosing dark on the login still shows dark |
+
+**Not changed:** the app (cream and dark), the login layout and copy, `landing-v2`.
+
+**Follow-up:** the product screenshots on the home page (`assets/landing/*.png`) still show the old cool UI and need fresh captures of the cream app.
+
+**UNVERIFIED (a human must check):** the look on a real phone and on the team's monitors.
