@@ -211,6 +211,32 @@ test('the page asks nothing itself: a chat box that talks to /api/clinic/onboard
   assert.match(html, /Prefer a setup call\?/);
 });
 
+test('the onboarding chat is polished and paced: one soft bubble per Chief turn, a brand-tinted owner pill, a rounded composer, lines revealed one at a time, a smooth finish (UI-ONB-CHAT)', () => {
+  const html = fs.readFileSync(path.join(ROOT, 'clinic.html'), 'utf8');
+  const css = html.slice(html.indexOf('/* ---------- onboarding: Chief asks'), html.indexOf('@media (prefers-reduced-motion:reduce) { .cb-enter'));
+  assert.ok(css.length > 500, 'the onboarding style block is there');
+  // composer: one rounded field holding the input and an icon-only Send that still carries its name, dimmed until there is text
+  assert.match(html, /class="cb-comp"/);
+  assert.match(html, /class="cb-send" type="submit" aria-label="Send"/);
+  assert.match(html, /send\.disabled = !!\(cb\.busy \|\| cb\.done \|\| !cb\.draft\.trim\(\)\)/, 'Send wakes up as the owner types, without a repaint');
+  assert.match(css, /\.cb-comp:focus-within \{[^}]*box-shadow/, 'one focus ring, drawn on the composer');
+  assert.match(css, /\.cb-in:focus[^{]*\{[^}]*box-shadow:none/, 'the global input:focus ring must not draw a second one inside the composer');
+  // Chief: one bubble per turn (not one slab per line); the owner: a tinted pill, never the solid primary
+  assert.match(html, /class="cb-turn\$\{fresh/); assert.match(html, /class="cb-bub\$\{/);
+  assert.match(css, /\.cb-me \{[^}]*color-mix\(in srgb, var\(--primary\) 14%/);
+  assert.doesNotMatch(css, /\.cb-me \{[^}]*background:var\(--primary\)/);
+  // paced reveal, skip, smooth finish, and everything that moves is switched off for people who ask for less motion
+  assert.match(html, /function cbLeave\(/); assert.match(html, /cb-leave/); assert.match(html, /me\.skip = \(\) =>/);
+  assert.match(html, /cbCalm\(\)/); assert.match(html, /@media \(prefers-reduced-motion:reduce\) \{ \.cb-enter \.cb-card/);
+  // the shortcut row eases open and shut, and is not focusable while shut
+  assert.match(css, /\.cb-chips\.open \{ grid-template-rows:1fr/); assert.match(html, /chips\.inert = !has/);
+  // the old overrides further down the sheet are gone, so the block above is the single source for .cb-*
+  assert.doesNotMatch(html, /\/\* onboarding chat \*\/\r?\n\.cb-bar/);
+  assert.doesNotMatch(html, /\.chief input, \.chat input, \.cb-in \{ font-size:var\(--fs-lg\)/);
+  // the hooks the script and the other tests rely on are untouched
+  assert.match(html, /id="cbIn"/); assert.match(html, /data-act="onboard"/); assert.match(html, /cb\.replies = Array\.isArray\(r\.replies\)/);
+});
+
 test('an answer typed as the very first message (the opening request never arrived) is read as an answer, not answered with the greeting', async () => {
   const { s, account, say } = await boot();
   try {

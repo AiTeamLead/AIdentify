@@ -279,39 +279,78 @@ table { min-width:520px; }
   th, td { padding:8px; }
 }
 
-/* ---------- onboarding: Chief asks, the owner types ---------- */
-.cb { position:fixed; inset:0; height:100dvh; display:grid; grid-template-rows:auto 1fr; background:var(--bg); overflow:hidden; }
-.cb-bar { position:absolute; top:0; left:0; right:0; height:4px; background:rgba(124,92,255,0.16); z-index:3; }
-.cb-bar i { display:block; height:100%; width:0; background:linear-gradient(90deg, #10b981, #7C5CFF); border-radius:0 4px 4px 0; transition:width .45s cubic-bezier(.2,.7,.2,1); }
-.cb-head { display:flex; justify-content:space-between; align-items:center; gap:12px; padding:clamp(12px, 2.2vh, 20px) clamp(16px, 4vw, 48px); border-bottom:1px solid var(--line); }
+/* ---------- onboarding: Chief asks, the owner types ----------
+   One soft bubble per Chief turn beside a small avatar, a brand-tinted pill for the owner, one rounded composer, a stage with a faint
+   brand glow. Lines are revealed one at a time by cbApply(); everything that moves is switched off under prefers-reduced-motion.
+   Theme tokens only, so light and dark both follow the theme. */
+.cb { position:fixed; inset:0; height:100dvh; display:grid; grid-template-rows:auto 1fr; overflow:hidden;
+  background:radial-gradient(ellipse 70% 46% at 50% -8%, color-mix(in srgb, var(--primary) 15%, transparent), transparent 72%), var(--bg); }
+.cb-head { display:flex; justify-content:space-between; align-items:center; gap:12px; padding:clamp(12px, 2.2vh, 20px) clamp(16px, 4vw, 48px); }
 .cb-foot { margin:0; font-size:13px; color:var(--muted); }
 .cb-link { background:none; border:0; padding:0; color:var(--primary); text-decoration:underline; text-underline-offset:3px; cursor:pointer; font-size:13px; }
-.cb-main { min-height:0; display:grid; padding:clamp(10px, 2vh, 24px) clamp(12px, 4vw, 48px); }
-.cb-card { width:min(760px, 100%); margin:0 auto; min-height:0; display:grid; grid-template-rows:auto 1fr auto; background:var(--card); border:1px solid var(--line); border-radius:18px; overflow:hidden; }
-.cb-top { display:flex; align-items:center; gap:8px; padding:12px 16px; border-bottom:1px solid var(--line); }
-.cb-who { display:flex; align-items:center; gap:10px; flex:1; min-width:0; } .cb-who b { font-size:15px; } .cb-who small { color:var(--muted); font-size:12.5px; }
-.cb-av { width:34px; height:34px; border-radius:50%; display:grid; place-items:center; font-weight:700; color:#fff; background:linear-gradient(135deg, #7C5CFF, #C026D3); flex:none; }
-.cb-mini { background:none; border:1px solid var(--line); color:var(--muted); border-radius:999px; padding:5px 12px; font-size:12.5px; cursor:pointer; }
-.cb-mini:hover:not(:disabled) { color:var(--ink); border-color:var(--primary); } .cb-mini:disabled { opacity:.45; cursor:default; }
-.cb-chips { display:flex; flex-wrap:wrap; gap:8px; padding:0 16px 12px; }
-.cb-chip { background:var(--accent-soft,#f0edff); border:1px solid var(--primary); color:var(--primary); border-radius:999px; padding:8px 14px; font-size:14px; font-weight:600; cursor:pointer; }
-.cb-chip:hover:not(:disabled) { background:var(--primary); color:#fff; } .cb-chip:disabled { opacity:.45; cursor:default; }
-.cb-log { overflow:auto; padding:16px; display:flex; flex-direction:column; gap:10px; }
-.cb-m { max-width:86%; padding:10px 14px; border-radius:16px; line-height:1.5; font-size:15px; white-space:pre-wrap; overflow-wrap:anywhere; }
-.cb-m.cb-new { animation:cbIn .28s ease both; }
-.cb-ai { align-self:flex-start; background:var(--soft); color:var(--ink); border-bottom-left-radius:5px; }
-.cb-me { align-self:flex-end; background:var(--primary); color:#07070A; border-bottom-right-radius:5px; }
-.cb-m.bad { border:1px solid rgba(248,113,113,.45); }
-.cb-typing { align-self:flex-start; display:inline-flex; gap:4px; padding:12px 14px; background:var(--soft); border-radius:16px; }
-.cb-typing i { width:7px; height:7px; border-radius:50%; background:var(--muted); animation:cbDot 1s infinite ease-in-out; }
-.cb-typing i:nth-child(2) { animation-delay:.15s; } .cb-typing i:nth-child(3) { animation-delay:.3s; }
-.cb-form { display:flex; gap:10px; padding:12px 16px; border-top:1px solid var(--line); }
-.cb-in { flex:1; min-width:0; font-size:16px; padding:12px 14px; border-radius:12px; border:1px solid var(--line); background:var(--bg); color:var(--ink); }
-.cb-in:focus { outline:2px solid var(--primary); outline-offset:1px; }
+.cb-main { min-height:0; display:grid; padding:clamp(6px, 1.4vh, 16px) clamp(12px, 4vw, 48px) clamp(12px, 3vh, 32px); }
+.cb-card { width:min(760px, 100%); margin:0 auto; min-height:0; display:grid; grid-template-rows:auto minmax(0, 1fr) auto auto; background:var(--card); border:1px solid var(--line); border-radius:22px; overflow:hidden;
+  box-shadow:0 1px 2px color-mix(in srgb, var(--ink) 5%, transparent), 0 18px 48px -12px color-mix(in srgb, var(--ink) 16%, transparent); }
+.cb-enter .cb-card { animation:cbCard .55s cubic-bezier(.2,.7,.2,1) both; }
+.cb-enter .cb-head { animation:cbFade .5s ease both; }
+.cb-leave .cb-card { opacity:0; transform:translateY(-8px) scale(.985); transition:opacity .32s ease, transform .32s ease; }
+.cb-leave .cb-head { opacity:0; transition:opacity .25s ease; }
+/* header: who, where we are, and a slim bar that eases forward */
+.cb-top { position:relative; display:flex; align-items:center; gap:4px; padding:12px 16px 14px; border-bottom:1px solid var(--line); }
+.cb-who { display:flex; align-items:center; gap:10px; flex:1; min-width:0; } .cb-who b { font-size:var(--fs-lg); } .cb-who small { color:var(--muted); font-size:12.5px; transition:color .3s; }
+.cb-who small.ok { color:var(--accent); font-weight:600; }
+.cb-bar { position:absolute; left:0; right:0; bottom:-1px; height:3px; background:var(--soft); }
+.cb-bar i { display:block; height:100%; width:0; background:linear-gradient(90deg, var(--primary), color-mix(in srgb, var(--primary) 55%, var(--accent))); border-radius:0 3px 3px 0; transition:width .7s cubic-bezier(.2,.7,.2,1); }
+.cb-av { width:34px; height:34px; border-radius:50%; display:grid; place-items:center; font-weight:650; color:var(--solid-contrast); background:var(--solid); flex:none; box-shadow:0 0 0 3px color-mix(in srgb, var(--primary) 18%, transparent); }
+.cb-av.sm { width:28px; height:28px; font-size:12.5px; box-shadow:0 0 0 2px color-mix(in srgb, var(--primary) 16%, transparent); }
+.cb-mini { background:none; border:0; color:var(--muted); border-radius:999px; padding:6px 12px; font-size:12.5px; cursor:pointer; transition:background .15s, color .15s; }
+.cb-mini:hover:not(:disabled) { background:var(--hover); color:var(--ink); } .cb-mini:disabled { opacity:.45; cursor:default; }
+/* conversation */
+.cb-log { overflow:auto; padding:22px 20px 10px; display:flex; flex-direction:column; gap:14px; overscroll-behavior:contain; }
+.cb-turn { display:flex; gap:10px; align-items:flex-start; align-self:flex-start; max-width:min(680px, 94%); }
+.cb-turn.cb-new { animation:cbIn .36s cubic-bezier(.2,.7,.2,1) both; }
+.cb-turn > .cb-av { margin-top:1px; }
+.cb-bub { min-width:0; padding:10px 15px; border:1px solid var(--line); border-radius:6px 18px 18px 18px; background:color-mix(in srgb, var(--ink) 4%, var(--card)); font-size:var(--fs-lg); line-height:1.55; color:var(--ink); }
+.cb-bub.bad { border-color:rgba(248,113,113,.5); }
+.cb-t { display:block; white-space:pre-wrap; overflow-wrap:anywhere; }
+.cb-t + .cb-t, .cb-t + .cb-dots { margin-top:7px; }
+.cb-t.cb-new { animation:cbIn .36s cubic-bezier(.2,.7,.2,1) both; }
+.cb-turn.cb-new .cb-t.cb-new { animation:none; }
+.cb-dots { display:flex; gap:4px; align-items:center; height:22px; }
+.cb-dots i { width:6px; height:6px; border-radius:50%; background:var(--muted); animation:cbDot 1.2s infinite ease-in-out; }
+.cb-dots i:nth-child(2) { animation-delay:.15s; } .cb-dots i:nth-child(3) { animation-delay:.3s; }
+/* the owner: a brand-tinted pill */
+.cb-me { align-self:flex-end; max-width:80%; padding:10px 16px; border-radius:18px 18px 6px 18px; font-size:var(--fs-lg); line-height:1.55; white-space:pre-wrap; overflow-wrap:anywhere; color:var(--ink);
+  background:color-mix(in srgb, var(--primary) 14%, var(--card)); border:1px solid color-mix(in srgb, var(--primary) 32%, transparent); }
+.cb-me.cb-new { animation:cbIn .3s cubic-bezier(.2,.7,.2,1) both; }
+.cb-me.bad { border-color:rgba(248,113,113,.5); }
+/* quick answers: a row that eases open, chips that pop in one after another */
+.cb-chips { display:grid; grid-template-rows:0fr; padding:0 20px 0 58px; transition:grid-template-rows .38s cubic-bezier(.2,.7,.2,1); }
+.cb-chips.open { grid-template-rows:1fr; }
+.cb-chips-in { min-height:0; overflow:hidden; display:flex; flex-wrap:wrap; gap:8px; }
+.cb-chips.open .cb-chips-in { padding:2px 0 10px; }
+.cb-chip { background:transparent; border:1px solid var(--line-strong); color:var(--ink); border-radius:999px; padding:7px 14px; font-size:14px; font-weight:500; cursor:pointer; animation:cbPop .38s cubic-bezier(.2,.7,.2,1) both; animation-delay:calc(var(--i, 0) * 55ms); transition:border-color .15s, color .15s, background .15s, transform .15s; }
+.cb-chip:hover:not(:disabled) { border-color:var(--primary); color:var(--primary); background:var(--soft); transform:translateY(-1px); } .cb-chip:disabled { opacity:.45; cursor:default; }
+/* composer: one rounded field, a round send button that wakes up when there is something to send */
+.cb-form { padding:8px 16px 16px; }
+.cb-comp { display:flex; align-items:center; gap:8px; padding:6px 6px 6px 18px; background:var(--field); border:1px solid var(--line-strong); border-radius:24px; transition:border-color .2s, box-shadow .2s; }
+.cb-comp:focus-within { border-color:var(--primary); box-shadow:0 0 0 4px color-mix(in srgb, var(--primary) 14%, transparent); }
+.cb-in { flex:1; min-width:0; border:0; outline:0; background:none; color:var(--ink); font:inherit; font-size:var(--fs-lg); padding:8px 0; }
+.cb-in:focus, .cb-in:focus-visible { outline:0; box-shadow:none; border-color:transparent; } /* the ring is drawn by .cb-comp:focus-within, not twice */
+.cb-send { flex:none; width:38px; height:38px; padding:0; border:0; border-radius:50%; display:grid; place-items:center; background:var(--solid); color:var(--solid-contrast); cursor:pointer; transition:transform .2s, opacity .2s, background .2s; }
+.cb-send:hover:not(:disabled) { background:var(--solid-h); transform:translateY(-1px); } .cb-send:active:not(:disabled) { transform:scale(.92); }
+.cb-send:disabled { opacity:.3; transform:scale(.94); cursor:default; }
+/* thin scrollbar that only shows on hover */
+.cb-log::-webkit-scrollbar { width:8px; } .cb-log::-webkit-scrollbar-thumb { background:transparent; border-radius:6px; transition:background .2s; }
+.cb-log:hover::-webkit-scrollbar-thumb, .cb-log:focus-within::-webkit-scrollbar-thumb { background:color-mix(in srgb, var(--ink) 22%, transparent); }
+@supports not selector(::-webkit-scrollbar) { .cb-log { scrollbar-width:thin; scrollbar-color:color-mix(in srgb, var(--ink) 22%, transparent) transparent; } }
+@keyframes cbCard { from { opacity:0; transform:translateY(14px) scale(.99); } to { opacity:1; transform:none; } }
+@keyframes cbFade { from { opacity:0; } to { opacity:1; } }
 @keyframes cbIn { from { opacity:0; transform:translateY(8px); } to { opacity:1; transform:none; } }
-@keyframes cbDot { 0%, 80%, 100% { opacity:.3; transform:translateY(0); } 40% { opacity:1; transform:translateY(-3px); } }
-@media (max-width:860px) { .cb-foot { display:none; } .cb-main { padding:8px; } .cb-card { border-radius:14px; } .cb-m { max-width:92%; } .cb-top { padding:10px 12px; } .cb-form { padding:10px 12px; } }
-@media (prefers-reduced-motion:reduce) { .cb-m, .cb-typing i { animation:none; } }
+@keyframes cbPop { from { opacity:0; transform:translateY(6px) scale(.96); } to { opacity:1; transform:none; } }
+@keyframes cbDot { 0%, 80%, 100% { opacity:.25; transform:translateY(0); } 40% { opacity:1; transform:translateY(-3px); } }
+@media (max-width:860px) { .cb-foot { display:none; } .cb-main { padding:0; } .cb-card { border:0; border-radius:0; box-shadow:none; } .cb-top { padding:10px 12px 12px; } .cb-log { padding:16px 14px 8px; } .cb-turn { max-width:100%; } .cb-me { max-width:88%; } .cb-chips { padding:0 14px 0 52px; } .cb-form { padding:6px 12px 12px; } }
+@media (prefers-reduced-motion:reduce) { .cb-enter .cb-card, .cb-enter .cb-head, .cb-turn.cb-new, .cb-t.cb-new, .cb-me.cb-new, .cb-chip, .cb-dots i { animation:none; } .cb-chips, .cb-bar i, .cb-leave .cb-card, .cb-leave .cb-head, .cb-send, .cb-chip { transition:none; } }
 
 /* ---- "Meet Chief" callout beside the Chief button ---- */
 .chief-tip { position:fixed; right:20px; bottom:84px; z-index:31; width:min(360px, calc(100vw - 32px)); background:var(--card); border:1px solid rgba(255,255,255,.12); border-radius:16px; padding:16px 16px 14px; box-shadow:0 24px 60px rgba(0,0,0,0.54); animation:ctIn .45s cubic-bezier(.2,.8,.2,1) both; }
@@ -514,8 +553,7 @@ tbody tr:hover td { background:var(--hover); }
 }
 .form textarea, .stack textarea, textarea { padding:8px 10px; min-height:72px; }
 input:focus, select:focus, textarea:focus { outline:none; border-color:var(--primary); box-shadow:0 0 0 3px var(--soft); }
-.chief input, .chat input, .cb-in { font-size:var(--fs-lg); }
-.cb-in { background:var(--field); border-radius:var(--r-ctl); border-color:var(--line-strong); }
+.chief input, .chat input { font-size:var(--fs-lg); }
 .business-locations { font-size:var(--fs-sm); }
 .business-locations-toggle { min-height:var(--field-h); padding:0 10px; border-radius:var(--r-ctl); background:var(--field); border-color:var(--line-strong); font-size:var(--fs-base); }
 .business-location-options { border-radius:var(--r-ctl); box-shadow:var(--shadow-pop); }
@@ -573,12 +611,6 @@ input:focus, select:focus, textarea:focus { outline:none; border-color:var(--pri
 .modal { border-radius:12px; padding:20px 22px; }
 .drawer-back, .channels-step { background:rgba(9,9,11,.5); }
 .pay-qr { background:#fff; }
-
-/* onboarding chat */
-.cb-bar { background:var(--soft); }
-.cb-card { border-radius:14px; }
-.cb-m { font-size:var(--fs-base); }
-.cb-me { color:var(--solid-contrast); }
 
 /* responsive: restore what the rules above override */
 @media (max-width:1100px) {
@@ -759,60 +791,119 @@ function cbPackHint() { const ep = entryPack(); return ep && ep.id !== 'other' &
 // "3 of 8": the count comes from Chief (the question script), not from this page
 function cbNo() { const p = cb.progress || { n: 1, of: 7 }; return Math.min(p.n, p.of) + ' of ' + p.of; }
 function cbPct() { if (cb.done) return 100; const p = cb.progress || { n: 1, of: 7 }; return Math.round(((p.n - 1) / p.of) * 100); }
+// Chief's lines come in runs: one bubble per turn with one avatar, the owner's answers sit between the runs.
 function cbMsgsHtml() {
-  const html = cb.msgs.map((m) => `<div class="cb-m ${m.who === 'you' ? 'cb-me' : 'cb-ai'}${m.bad ? ' bad' : ''}${m.seen ? '' : ' cb-new'}">${esc(m.text)}</div>`).join('')
-    + (cb.busy ? '<div class="cb-typing" role="status" aria-label="Chief is typing"><i></i><i></i><i></i></div>' : '');
+  const av = '<span class="cb-av sm" aria-hidden="true">C</span>';
+  const dots = '<span class="cb-dots" role="status" aria-label="Chief is typing"><i></i><i></i><i></i></span>';
+  const turns = [];
+  for (const m of cb.msgs) {
+    const last = turns[turns.length - 1];
+    if (m.who !== 'you' && last && last.chief) last.lines.push(m); else turns.push({ chief: m.who !== 'you', lines: [m] });
+  }
+  if (cb.busy) { const last = turns[turns.length - 1]; if (last && last.chief) last.typing = true; else turns.push({ chief: true, lines: [], typing: true }); }
+  const wasTyping = !!cb.typingOnly; // the last paint ended on a bubble that held only the typing dots
+  const html = turns.map((t) => {
+    if (!t.chief) { const m = t.lines[0]; return `<div class="cb-me${m.bad ? ' bad' : ''}${m.seen ? '' : ' cb-new'}">${esc(m.text)}</div>`; }
+    // a whole new turn rises in; a line added to a turn (or the first line replacing the typing dots) only fades in by itself
+    const fresh = t.lines.length ? t.lines.every((m) => !m.seen) && !wasTyping : !wasTyping;
+    const lines = t.lines.map((m) => `<span class="cb-t${m.seen ? '' : ' cb-new'}">${esc(m.text)}</span>`).join('');
+    return `<div class="cb-turn${fresh ? ' cb-new' : ''}">${av}<div class="cb-bub${t.lines.some((m) => m.bad) ? ' bad' : ''}">${lines}${t.typing ? dots : ''}</div></div>`;
+  }).join('');
   cb.msgs.forEach((m) => { m.seen = true; }); // only a message that has just arrived animates in, a repaint never replays the old ones
+  const tail = turns[turns.length - 1]; cb.typingOnly = !!(tail && tail.typing && !tail.lines.length);
   return html;
 }
 // Tap-to-answer shortcuts. They come from Chief (the script), and each one sends the text a person could have typed.
 function cbChipsHtml() {
   const off = cb.busy || cb.done;
-  return (cb.replies || []).map((q) => `<button type="button" class="cb-chip" data-cb-say="${esc(q.send)}" data-cb-label="${esc(q.label)}" ${off ? 'disabled' : ''}>${esc(q.label)}</button>`).join('');
+  return (cb.replies || []).map((q, i) => `<button type="button" class="cb-chip" style="--i:${i}" data-cb-say="${esc(q.send)}" data-cb-label="${esc(q.label)}" ${off ? 'disabled' : ''}>${esc(q.label)}</button>`).join('');
 }
+const cbCalm = () => !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
 // Repaints the conversation without rebuilding the page, so the box keeps focus and what was typed.
 function cbPaint() {
   if (!cb) return;
   const log = root.querySelector('#cbLog'); if (!log) return;
-  log.innerHTML = cbMsgsHtml(); log.scrollTop = log.scrollHeight;
-  const chips = root.querySelector('#cbChips'); if (chips) { chips.innerHTML = cbChipsHtml(); chips.hidden = !(cb.replies || []).length; }
+  log.innerHTML = cbMsgsHtml();
+  // quick answers: the row eases open for new ones, and eases shut (then empties) when there are none
+  const chips = root.querySelector('#cbChips'), inner = chips && chips.firstElementChild, has = !!(cb.replies || []).length;
+  const rowMoves = !!chips && chips.classList.contains('open') !== has && !cbCalm();
+  if (inner) {
+    clearTimeout(cb.chipT);
+    if (has) inner.innerHTML = cbChipsHtml(); else cb.chipT = setTimeout(() => { if (cb && !(cb.replies || []).length) inner.innerHTML = ''; }, 420);
+    chips.classList.toggle('open', has); chips.inert = !has;
+  }
+  // stay on the newest line: ease to it, and keep hold of the bottom while the shortcut row (which shrinks the log) is moving
+  if (rowMoves) { const end = performance.now() + 460, hold = () => { if (!log.isConnected) return; log.scrollTop = log.scrollHeight; if (performance.now() < end) requestAnimationFrame(hold); }; requestAnimationFrame(hold); }
+  else { const calm = cbCalm(); requestAnimationFrame(() => { if (log.isConnected) log.scrollTo({ top: log.scrollHeight, behavior: calm ? 'auto' : 'smooth' }); }); }
   const bar = root.querySelector('.cb-bar'); if (bar) { bar.setAttribute('aria-valuenow', String(cbPct())); bar.firstElementChild.style.width = cbPct() + '%'; }
-  const no = root.querySelector('[data-cb-no]'); if (no) no.textContent = cb.done ? 'All set' : 'Question ' + cbNo();
+  const no = root.querySelector('[data-cb-no]'); if (no) { no.textContent = cb.done ? 'All set ✓' : 'Question ' + cbNo(); no.classList.toggle('ok', !!cb.done); }
   const off = !!(cb.busy || cb.done);
   const inp = root.querySelector('#cbIn'), btn = root.querySelector('.cb-form button[type="submit"]');
   if (inp) { inp.disabled = off; inp.placeholder = cb.placeholder || 'Type your answer…'; if (!off && document.activeElement !== inp) inp.focus({ preventScroll: true }); }
-  if (btn) btn.disabled = off;
+  if (btn) btn.disabled = off || !(inp && inp.value.trim()); // Send wakes up when there is something to send
   root.querySelectorAll('[data-cb]').forEach((b) => { b.disabled = off; });
 }
 function profileView() {
   if (!cb) { cb = { msgs: [], progress: { n: 1, of: 7 }, replies: [], busy: true, done: false, draft: '', started: false }; setTimeout(cbStart, 0); }
   const ep = cbPackHint() ? entryPack() : null; // no industry name in the header unless the person came in on an industry page
-  return `<div class="cb">
-    <div class="cb-bar" role="progressbar" aria-label="Setup progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${cbPct()}"><i style="width:${cbPct()}%"></i></div>
+  const enter = !cb.entered; cb.entered = true; // the card rises in once, a later re-render never replays it
+  return `<div class="cb${enter ? ' cb-enter' : ''}">
     <header class="cb-head">
       <div class="brand"><img class="brand-logo" src="/brand/aidentify-logo.svg" alt="" width="36" height="36"><div><b class="brand-name"><span class="brand-ai">AI</span><span class="brand-rest">dentify</span></b><span>${esc(ep ? ep.title : 'Your AI team')}</span></div></div>
       <p class="cb-foot">About 2 minutes · <button type="button" class="cb-link" data-act="go" data-screen="setup" data-wiz="call">Prefer a setup call?</button> · <button type="button" class="cb-link" data-act="logout">Sign out</button></p>
     </header>
     <main class="cb-main">
       <section class="cb-card" aria-label="Set up your team with Chief">
-        <div class="cb-top"><div class="cb-who"><span class="cb-av" aria-hidden="true">C</span><div><b>Chief</b><br><small data-cb-no>Question ${cbNo()}</small></div></div>
-          <button type="button" class="cb-mini" data-cb="back">← Back</button><button type="button" class="cb-mini" data-cb="restart">Start over</button></div>
+        <div class="cb-top"><div class="cb-who"><span class="cb-av" aria-hidden="true">C</span><div><b>Chief</b><br><small data-cb-no${cb.done ? ' class="ok"' : ''}>${cb.done ? 'All set ✓' : 'Question ' + cbNo()}</small></div></div>
+          <button type="button" class="cb-mini" data-cb="back">← Back</button><button type="button" class="cb-mini" data-cb="restart">Start over</button>
+          <div class="cb-bar" role="progressbar" aria-label="Setup progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${cbPct()}"><i style="width:${cbPct()}%"></i></div></div>
         <div class="cb-log" id="cbLog" role="log" aria-live="polite">${cbMsgsHtml()}</div>
-        <div class="cb-chips" id="cbChips" aria-label="Quick answers" ${(cb.replies || []).length ? '' : 'hidden'}>${cbChipsHtml()}</div>
+        <div class="cb-chips${(cb.replies || []).length ? ' open' : ''}" id="cbChips" aria-label="Quick answers"${(cb.replies || []).length ? '' : ' inert'}><div class="cb-chips-in">${cbChipsHtml()}</div></div>
         <form class="cb-form" data-act="onboard" autocomplete="off" novalidate>
-          <input class="cb-in" id="cbIn" name="message" type="text" maxlength="500" enterkeyhint="send" aria-label="Your answer" placeholder="${esc(cb.placeholder || 'Type your answer…')}" value="${esc(cb.draft)}" ${cb.busy || cb.done ? 'disabled' : ''}>
-          <button class="btn" type="submit" ${cb.busy || cb.done ? 'disabled' : ''}>Send</button>
+          <div class="cb-comp">
+            <input class="cb-in" id="cbIn" name="message" type="text" maxlength="500" enterkeyhint="send" aria-label="Your answer" placeholder="${esc(cb.placeholder || 'Type your answer…')}" value="${esc(cb.draft)}" ${cb.busy || cb.done ? 'disabled' : ''}>
+            <button class="cb-send" type="submit" aria-label="Send" title="Send" ${cb.busy || cb.done || !String(cb.draft || '').trim() ? 'disabled' : ''}><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg></button>
+          </div>
         </form>
       </section>
     </main>
   </div>`;
 }
+// Chief's reply is shown one line at a time, with the typing dots in between, so it reads like a person answering.
+// The composer, the shortcuts and the focus only come back once the last line is in. A click on the conversation (or
+// prefers-reduced-motion) shows everything at once.
 function cbApply(r) {
-  cb.progress = r.progress || cb.progress; cb.placeholder = r.placeholder || ''; cb.replies = Array.isArray(r.replies) ? r.replies : [];
-  for (const line of r.say || []) cb.msgs.push({ who: 'chief', text: line });
-  cb.busy = false;
-  if (r.done && r.clinic) { cb.done = true; cbPaint(); setTimeout(() => cbFinish(r.clinic), 1400); return; }
-  cbPaint();
+  if (!cb) return;
+  const me = cb, lines = (Array.isArray(r.say) ? r.say : []).map(String);
+  me.progress = r.progress || me.progress; cbPaint(); // the bar eases forward while Chief is typing
+  const land = () => {
+    if (cb !== me) return;
+    me.skip = null; cb.placeholder = r.placeholder || ''; cb.replies = Array.isArray(r.replies) ? r.replies : [];
+    cb.busy = false;
+    if (r.done && r.clinic) { cb.done = true; cbPaint(); cbLeave(r.clinic); return; }
+    cbPaint();
+  };
+  const gap = lines.map((t, i) => (i ? Math.min(700, 280 + t.length * 5) : 300));
+  const total = gap.reduce((a, b) => a + b, 0), k = total > 1700 ? 1700 / total : 1; // a long reply never keeps the owner waiting
+  let i = 0, timer = 0;
+  const step = () => {
+    if (cb !== me) return;
+    if (i < lines.length) cb.msgs.push({ who: 'chief', text: lines[i++] });
+    if (i >= lines.length) { land(); return; }
+    cbPaint(); timer = setTimeout(step, gap[i] * k);
+  };
+  if (!lines.length || cbCalm()) { for (const t of lines) me.msgs.push({ who: 'chief', text: t }); land(); return; }
+  me.skip = () => { clearTimeout(timer); while (i < lines.length) me.msgs.push({ who: 'chief', text: lines[i++] }); land(); };
+  timer = setTimeout(step, gap[0] * k);
+}
+// "All set ✓" shows for a moment, then the card eases out before the dashboard replaces it.
+function cbLeave(clinic) {
+  const me = cb;
+  setTimeout(() => {
+    if (cb !== me) return;
+    const stage = root.querySelector('.cb'); if (stage && !cbCalm()) stage.classList.add('cb-leave');
+    setTimeout(() => { if (cb === me) cbFinish(clinic); }, cbCalm() ? 0 : 340);
+  }, 1100);
 }
 function cbFinish(clinic) {
   state = clinic; syncPath(); cb = null;
@@ -830,11 +921,12 @@ async function cbStart() {
 }
 async function cbSend(text, shown) {
   if (!cb || cb.busy || cb.done) return;
-  cb.msgs.push({ who: 'you', text: shown || text }); cb.busy = true; cbPaint();
+  const prev = cb.replies; // the shortcuts ease away while Chief answers, and come back if the answer never arrives
+  cb.msgs.push({ who: 'you', text: shown || text }); cb.busy = true; cb.replies = []; cbPaint();
   try { cbApply(await api('/api/clinic/onboard', { message: text, pack: cbPackHint() })); }
   catch (e) {
     if (!token) { render(); return; }
-    cb.busy = false; cb.msgs.push({ who: 'chief', text: 'I could not save that (' + e.message + '). Please try again.', bad: true }); cbPaint();
+    cb.busy = false; cb.replies = prev; cb.msgs.push({ who: 'chief', text: 'I could not save that (' + e.message + '). Please try again.', bad: true }); cbPaint();
   }
 }
 async function cbSubmit(el) {
@@ -3035,7 +3127,12 @@ root.addEventListener('click', (e) => {
   if (!q || !cb || cb.busy || cb.done) return;
   cbSend(q.dataset.cbSay, q.dataset.cbLabel);
 });
-root.addEventListener('input', (e) => { if (e.target && e.target.id === 'cbIn' && cb) cb.draft = e.target.value; });
+root.addEventListener('input', (e) => {
+  if (!e.target || e.target.id !== 'cbIn' || !cb) return;
+  cb.draft = e.target.value;
+  const send = root.querySelector('.cb-send'); if (send) send.disabled = !!(cb.busy || cb.done || !cb.draft.trim()); // no repaint, so focus and caret stay put
+});
+root.addEventListener('click', (e) => { if (cb && cb.skip && e.target.closest && e.target.closest('#cbLog')) cb.skip(); }); // tap the conversation to skip the pacing
 // Browser Back / Forward: move between onboarding steps or dashboard screens. It never drops to the sign-in page
 // while the session is alive.
 window.addEventListener('popstate', (e) => {
