@@ -180,9 +180,6 @@ select[aria-busy="true"] { cursor:progress; }
 .bot-controls.bot-mode { gap:12px; }
 .bot-sw.on { min-height:36px; gap:6px; padding:5px 9px; background:var(--solid); color:var(--solid-contrast); border-color:var(--solid); font-size:12px; }
 .bot-sw.on i { width:14px; height:14px; background:var(--solid-contrast); }
-.theme-sw { width:36px; height:36px; padding:0; border:1px solid var(--line); border-radius:50%; display:grid; place-items:center; background:var(--card); color:var(--ink); box-shadow:var(--shadow); }
-.theme-sw:hover { background:var(--soft); }
-.theme-sw svg { width:19px; height:19px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
 .bot-on { min-height:100vh; }
 .channels-step { position:fixed; inset:0; z-index:35; background:rgba(0,0,0,.45); display:grid; place-items:center; padding:16px; }
 .channels-step .panel { width:min(520px,100%); max-height:90vh; overflow:auto; background:var(--card); color:var(--ink); border:1px solid var(--line); border-radius:var(--radius); padding:20px; box-shadow:var(--shadow); }
@@ -575,7 +572,6 @@ input:focus, select:focus, textarea:focus { outline:none; border-color:var(--pri
 .bot-sw { min-height:34px; padding:0 12px; font-size:var(--fs-sm); font-weight:600; box-shadow:none; }
 .bot-sw i { background:var(--line-strong); }
 .bot-sw.on { min-height:32px; font-size:var(--fs-sm); }
-.theme-sw { width:34px; height:34px; box-shadow:none; }
 .chat-fab { color:var(--solid-contrast); font-size:var(--fs-base); box-shadow:var(--shadow-pop); }
 .chat-fab.bot { padding:8px 14px 8px 10px; min-height:38px; }
 .chief-mini { border-radius:14px; box-shadow:var(--shadow-pop); }
@@ -1493,8 +1489,8 @@ function modalHtml() {
 // ---- Settings: one page, six tabs ----
 function settings() {
   if (tabs.settings === 'plan' || tabs.settings === 'reminders') tabs.settings = tabs.settings === 'plan' ? 'usage' : 'business';
-  const body = { business: setBusiness, integrations: setIntegrations, usage: setUsage, privacy: setPrivacy }[tabs.settings] || setBusiness;
-  return `<h1>Settings</h1>${tabBar('settings', [['business', 'Business profile'], ['integrations', 'Integrations'], ['usage', 'Usage'], ['privacy', 'Privacy & data']])}${body()}`;
+  const body = { profile: setProfile, business: setBusiness, integrations: setIntegrations, usage: setUsage, privacy: setPrivacy }[tabs.settings] || setBusiness;
+  return `<h1>Settings</h1>${tabBar('settings', [['profile', 'Profile'], ['business', 'Business profile'], ['integrations', 'Integrations'], ['usage', 'Usage'], ['privacy', 'Privacy & data']])}${body()}`;
 }
 function setCatalogue() {
   const rows = state.flow.catalogue || [], W = FW();
@@ -1735,6 +1731,35 @@ function connState(c) {
   if (c.status === 'placeholder') return '<span class="pill">Coming soon</span>';
   return '<span class="pill pending">' + esc(c.label || 'Needs credentials') + '</span>';
 }
+// Settings › Profile: who is signed in, when they signed in, theme, sign out, delete account. Data: GET /api/auth/me (cached per token).
+let profileLive = null, profileBusy = false;
+async function loadProfile() {
+  if (profileBusy || !token) return; profileBusy = true; const tok = token;
+  try { const d = await api('/api/auth/me'); profileLive = { tok, user: d.user || {} }; }
+  catch (e) { profileLive = { tok, error: e.message }; }
+  profileBusy = false; if (screen === 'settings' && tabs.settings === 'profile') render();
+}
+const whenFull = (ms) => { const n = Number(ms); return n ? new Date(n).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : 'Not recorded'; };
+const SIGNIN_VIA = { password: 'Email and password', google: 'Google', 'email-code': 'Email code' };
+function setProfile() {
+  if (!profileLive || profileLive.tok !== token) { profileLive = null; loadProfile(); return '<p class="small">Loading your profile…</p>'; }
+  if (profileLive.error) return `<p class="err">${esc(profileLive.error)}</p>`;
+  const u = profileLive.user, theme = document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light';
+  const via = SIGNIN_VIA[u.lastMethod] || (u.hasPassword ? 'Email and password' : 'Google or email code');
+  const row = (k, v) => `<div class="tile"><div class="k">${esc(k)}</div><div class="v" style="font-size:var(--fs-base)">${esc(v)}</div></div>`;
+  const staff = u.role === 'admin' || u.role === 'pricing';
+  return `<p class="sub">The account you are signed in with on this device.</p>
+    <h2>Signed in as</h2>
+    <div class="kpis" data-profile>${row('Name', u.name || '—')}${row('Email', u.email || '')}${row('Last sign-in', whenFull(u.last))}${row('Signed in with', via)}${row('Member since', whenFull(u.joined))}</div>
+    <h2>Appearance</h2>
+    <p class="small">Choose light or dark. This is saved on this device.</p>
+    <div class="row-actions" role="group" aria-label="Theme">${[['light', 'Light'], ['dark', 'Dark (night)']].map(([v, t]) => `<button class="${theme === v ? 'btn' : 'btn-ghost'}" type="button" data-act="theme-set" data-v="${v}" aria-pressed="${theme === v}">${t}</button>`).join('')}</div>
+    <h2>Sign out</h2>
+    <p class="small">Ends your session on this device. Your records stay in the account.</p>
+    <div><button class="btn-ghost" type="button" data-act="logout">Sign out</button></div>
+    ${staff ? '' : `<h2>Delete account</h2>
+    <form class="draft stack" data-act="wipe-account" novalidate><b>Delete my account</b><p class="small">Deletes your sign-in and everything in this account for good. ${u.hasPassword ? 'Enter your password' : 'Type your email address (' + esc(u.email) + ')'} to confirm. Disconnect your accounts in Integrations first so their access is revoked.</p>${u.hasPassword ? '<input name="password" type="password" autocomplete="current-password" placeholder="Password" aria-label="Password">' : '<input name="confirm_email" type="email" autocomplete="off" placeholder="' + esc(u.email) + '" aria-label="Type your email address to confirm">'}<div class="err" data-form-err></div><div><button class="btn-danger" type="submit">Delete this account</button></div></form>`}`;
+}
 function setPrivacy() {
   const who = Lb().who || 'people';
   const clinicSw = ['dental', 'aesthetic'].includes(state.role);
@@ -1746,8 +1771,7 @@ function setPrivacy() {
     <form class="form" data-act="csv"><label class="full">Import a CSV of ${esc(Lb().who || 'people')} <span class="small">(needs a Name column and a Phone or Email column; “Mobile number”, “Customer name”, “Email ID” also work. Optional: last_visit, value, and when, service, status, fee for bookings · up to 2000 rows)</span><input name="file" type="file" accept=".csv,text/csv"></label><div><button class="btn" type="submit">Import</button></div></form>
     <h2>Export and delete</h2>
     <article class="draft"><b>1 · Export</b><p>Download everything in this account as a JSON file.</p><button class="btn" type="button" data-act="export">Download my data</button> <span class="small" data-export-msg role="status"></span></article>
-    <form class="draft stack" data-act="wipe" novalidate><b>2 · Delete my data</b><p class="small">Removes this team’s ${esc(who)}, invoices, drafts and form from this account. Your sign-in stays. Type <b>delete my data</b> to confirm.</p><input name="confirm" placeholder="delete my data" autocomplete="off" aria-label="Type delete my data to confirm"><div class="err" data-form-err></div><div><button class="btn-danger" type="submit">Delete my data</button></div></form>
-    <form class="draft stack" data-act="wipe-account" novalidate><b>3 · Delete my account</b><p class="small">Deletes your sign-in and everything in this account for good. Enter your password to confirm. Disconnect your accounts in Integrations first so their access is revoked.</p><input name="password" type="password" autocomplete="current-password" placeholder="Password" aria-label="Password"><div class="err" data-form-err></div><div><button class="btn-danger" type="submit">Delete this account</button></div></form>`;
+    <form class="draft stack" data-act="wipe" novalidate><b>2 · Delete my data</b><p class="small">Removes this team’s ${esc(who)}, invoices, drafts and form from this account. Your sign-in stays. Type <b>delete my data</b> to confirm.</p><input name="confirm" placeholder="delete my data" autocomplete="off" aria-label="Type delete my data to confirm"><div class="err" data-form-err></div><div><button class="btn-danger" type="submit">Delete my data</button></div></form>`;
 }
 // ---- first-visit product tour (Next / Back / Skip), remembered per account ----
 const TOUR = [
@@ -2558,14 +2582,10 @@ function syncBot() {
 // UI-7: inline = in the page's title row (normal flow). Without it the controls float (Bot Mode and the full-page Chief only).
 function botSwitch(inline) {
   if (!state || !state.role) return '';
-  const light = document.documentElement.dataset.theme === 'light';
   const label = botMode ? 'Dashboard' : 'Bot Mode';
-  const icon = light
-    ? '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 15.5A8.5 8.5 0 0 1 8.5 3.5a8.5 8.5 0 1 0 12 12Z"/></svg>'
-    : '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42"/></svg>';
-  return `<div class="bot-controls${botMode ? ' bot-mode' : ''}${inline ? ' inline' : ''}"><button class="bot-sw${botMode ? ' on' : ''}" type="button" data-act="bot-mode" aria-label="${label}" title="${label}" aria-pressed="${botMode ? 'true' : 'false'}"><i aria-hidden="true"></i>${label}</button><button class="theme-sw" type="button" data-act="theme-toggle" aria-label="Switch to ${light ? 'dark' : 'light'} theme" title="Switch to ${light ? 'dark' : 'light'} theme">${icon}</button></div>`;
+  return `<div class="bot-controls${botMode ? ' bot-mode' : ''}${inline ? ' inline' : ''}"><button class="bot-sw${botMode ? ' on' : ''}" type="button" data-act="bot-mode" aria-label="${label}" title="${label}" aria-pressed="${botMode ? 'true' : 'false'}"><i aria-hidden="true"></i>${label}</button></div>`;
 }
-// UI-7: Bot Mode + theme share the page's title row instead of floating over the content. Every app page starts with
+// UI-7: Bot Mode sits in the page's title row instead of floating over the content. Every app page starts with
 // its <h1>; a page without one gets a right-aligned row of its own.
 function withTools(html) {
   const tools = botSwitch(true);
@@ -2632,8 +2652,8 @@ async function act(name, el) {
       else { advanced = true; writeAdvanced(true); screen = SCREENS.includes(botReturn) ? botReturn : 'dash'; setView(screen === 'dash' ? 'advanced' : screen); }
       render(); return;
     }
-    if (name === 'theme-toggle') {
-      const next = document.documentElement.dataset.theme === 'light' ? 'dark' : 'light';
+    if (name === 'theme-set') {
+      const next = el.dataset.v === 'dark' ? 'dark' : 'light';
       localStorage.setItem('as_theme', next);
       document.documentElement.dataset.theme = next;
       render(); return;
@@ -2849,7 +2869,7 @@ async function act(name, el) {
     }
     if (name === 'go') { if (el.dataset.screen === 'setup') wiz = el.dataset.wiz || 1; botMode = false; advanced = true; writeAdvanced(true); go(el.dataset.screen, el.dataset.tab); return; }
     if (name === 'chat-toggle') { chatOpen = !chatOpen; render(); return; }
-    if (name === 'logout') { cbReset(); dropBot(); integ = null; tourAt = -1; modal = null; notice = ''; err = ''; if (token) fetch('/api/auth/logout', { method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + token }, body: '{}' }).catch(() => {}); try { sessionStorage.removeItem('aaas_view'); sessionStorage.setItem('aaas_link', (state && state.rolePath) || '/clinic'); } catch (e) {} history.replaceState(null, '', (state && state.rolePath) || '/clinic'); document.title = 'AIdentify · ' + ((state && state.roleTitle) || 'Sign in'); botMode = false; miniOpen = false; dropMini(); token = ''; localStorage.removeItem('aaas_clinic_token'); state = null; screen = 'login'; skipProfile = false; render(); return; }
+    if (name === 'logout') { profileLive = null; cbReset(); dropBot(); integ = null; tourAt = -1; modal = null; notice = ''; err = ''; if (token) fetch('/api/auth/logout', { method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + token }, body: '{}' }).catch(() => {}); try { sessionStorage.removeItem('aaas_view'); sessionStorage.setItem('aaas_link', (state && state.rolePath) || '/clinic'); } catch (e) {} history.replaceState(null, '', (state && state.rolePath) || '/clinic'); document.title = 'AIdentify · ' + ((state && state.roleTitle) || 'Sign in'); botMode = false; miniOpen = false; dropMini(); token = ''; localStorage.removeItem('aaas_clinic_token'); state = null; screen = 'login'; skipProfile = false; render(); return; }
     if (name === 'auth') {
       const f = Object.fromEntries(new FormData(el).entries());
       if (mode === 'create') {
@@ -3085,9 +3105,12 @@ async function act(name, el) {
       skipProfile = false; await reload(); return;
     }
     else if (name === 'wipe-account') {
-      const password = new FormData(el).get('password');
-      if (!password) throw new Error('Enter your password to confirm.');
-      await api('/api/auth/delete', { password });
+      const fd = new FormData(el), password = fd.get('password'), confirmEmail = fd.get('confirm_email');
+      if (password === null && !confirmEmail) throw new Error('Type your email address to confirm.');
+      if (password !== null && !password) throw new Error('Enter your password to confirm.');
+      if (!window.confirm('Delete this account and everything in it? This cannot be undone.')) { flash('Nothing was deleted.'); return; }
+      await api('/api/auth/delete', password !== null ? { password } : { confirm_email: String(confirmEmail).trim() });
+      profileLive = null;
       token = ''; localStorage.removeItem('aaas_clinic_token'); state = null; screen = 'login'; cbReset(); dropBot(); integ = null; mode = 'signin'; notice = 'Your account and its data were deleted.';
       flash('Account deleted.'); render(); return;
     }

@@ -16,7 +16,7 @@ test('workplace top bar reserves room for the Bot Mode controls', () => {
   assert.match(index, /\.search\{[^}]*flex:0 1 300px;min-width:150px/, 'the search box shrinks rather than forcing 300px');
 });
 
-test('Bot Mode controls are the same height: Dashboard pill (on) and theme toggle', () => {
+test('Bot Mode Dashboard pill keeps its height; the theme toggle moved to Settings › Profile', () => {
   assert.match(clinic, /\.bot-sw\.on \{ min-height:36px;/);
-  assert.match(clinic, /\.theme-sw \{ width:36px; height:36px;/);
+  assert.doesNotMatch(clinic, /\.theme-sw/);
 });
