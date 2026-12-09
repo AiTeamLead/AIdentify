@@ -688,7 +688,7 @@ dashboard → enquiry → booking → invoice → paid → settings → Bot Mode
 | ONB-1.1 | Tile click auto-advances; OK inconsistent | DONE | Click selects; OK or Enter advances; message when nothing is selected. |
 | ONB-1.2 | Digital Marketing tile | DONE | First tile. |
 | ONB-2.1 / 3.1 / 4.1 / 5.1 | Field validation | DONE | One rules file, `lib/onboarding-rules.js`, loaded by the page and enforced again by the server (`/api/clinic/profile` returns 400 with per-field errors). |
-| ONB-2.2 | Google Business pre-fill | OPEN | Needs a Google Places key. Phase 2. |
+| ONB-2.2 | Google Business pre-fill | BUILT, UNVERIFIED | `lib/google-places.js` (Places API New, text search by name + first city). Key only from `GOOGLE_PLACES_KEY`, never sent to the page; the option hides itself without it. Tested with a stubbed `fetch`. **A human must run it with a real key on one real business.** See ONB-9. |
 | ONB-3.2 | Multiple locations / branches | PARTIAL | Multi-location done. Branches: stored (`profile.branches`) with bulk paste in Settings › Business profile; no per-branch UI inside onboarding yet. |
 | ONB-4.2 / 4.3 | Suggested services and offers | DONE | Per-industry lists; offers stored structured (`percent` / `flat` / `other`) and applied as invoice discounts. |
 | ONB-5.2 | Audience prediction | PARTIAL | Recommendations come from the industry config (instant, no AI cost). LLM prediction is Phase 2. **Decision:** the audience step stays; it is one tap with recommendations and feeds every draft. |
@@ -916,3 +916,27 @@ The owner's rule: every app screen uses the light warm theme, every sign-in scre
 **Not changed on purpose:** the marketing pages `waitlist.html` (`/waitlist`, `/v1`), `landing-v2.html` (`/v2`) and `white-label.html`; the in-app dark toggle (light stays the default).
 
 **UNVERIFIED (a human must check):** the look on a real phone and on the team's monitors.
+
+## ONB-9: onboarding that learns the business (branch `feat/onb-9-learn-business`)
+
+New order: role, business name, cities, **link**, a "here is what I found" card, services, customers, goal, summary. Chief reads the owner's website or Instagram link (and looks the business up on Google when a key exists), shows each fact with where it came from, and the owner says yes, no, or "change services". Offers and phone are no longer asked up front: `profileGaps()` lists what is still unknown (prices, hours, phone, offer), Chief is told to ask once when a draft needs it, and the dashboard shows a "Finish your profile" card.
+
+| ID | What | Status |
+|---|---|---|
+| ONB-9.1 | `lib/biz-enrich.js`: reads a public page (JSON-LD, meta, tel/mailto, service headings), re-checked with `OBRules`; optional AI pass, validated again | DONE, tested on fixtures (`test/biz-enrich.test.mjs`) |
+| ONB-9.2 | `lib/google-places.js` | BUILT, **UNVERIFIED** (no key here) |
+| ONB-9.3 | Step machine and script: link before services, `found` and `goal` steps, failed lookups fall back to the normal questions | DONE (`test/onboarding-chat.test.mjs`) |
+| ONB-9.4 | `/api/clinic/onboard` passes the lookups in; `goal`, `hours`, `about` are validated in `onboarding-rules.js` and stored | DONE |
+| ONB-9.5 | `profileGaps()`, dashboard card | DONE (`test/onboarding-knowledge.test.mjs`) |
+| ONB-9.6 | Chief sees website, goal, hours, about, prices (`syncWorkspace` used to hard-code an empty website) | DONE |
+| ONB-9.7 | Tap-to-answer shortcuts (sent by Chief, drawn by the page); hours, prices, about, goal in Settings | DONE |
+
+Switches: `ONB_ENRICH=off` turns the link and Google reading off (the test helper sets it); `WEB_SEARCH=off` does too; `ONB_ENRICH_AI=off` keeps the deterministic reading but skips the AI pass. Lookups are limited to 8 per account per hour.
+
+**UNVERIFIED, a human must run:**
+- Google lookup with a real `GOOGLE_PLACES_KEY` on one real business.
+- A real Instagram page. It usually shows a login wall to a server, so only the public bio is expected, and often nothing.
+- Two or three real business websites of different kinds, to see how much the deterministic reading finds.
+- The AI pass quality with the platform key. It runs only when AI is on, and spends the platform's credit, a few thousand characters per link.
+
+**Known limits:** the setup wizard (`clinic.html` Business details step) still re-asks name, city, services, audience and offer after onboarding; the industry still locks after onboarding (`clinic.js` `industry_locked`); phone and city handling still assume India. None of these were part of ONB-9.
