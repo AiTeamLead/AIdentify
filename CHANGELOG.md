@@ -3,6 +3,12 @@
 All notable changes to AaaS are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 and the project uses [Semantic Versioning](https://semver.org/).
 
+## CRM-UPLOAD / CRM-OUTREACH: upload in the CRM, message from the CRM
+- CRM › Upload contacts: pick a CSV, see what it would do (new, already there, with phone, with email, repeated, opted out, skipped), tick that the people agreed to be messaged, then add them. Each contact keeps a consent stamp and the source `Upload: <file>`; the account keeps an upload log. New: `POST /api/clinic/contacts/preview` and `/upload`.
+- CRM › Message ticked people / Message everyone shown: channels are chosen from what each person has (WhatsApp for a number, Email for an address, both when a list has both; untick one to use only the other), one prompt box in the owner's own words, Chief drafts per channel, the owner checks the wording and ticks the consent box, and one campaign per channel waits for one approval.
+- Outreach is now the **Campaigns** tab of the CRM (no sidebar item; `#outreach` still opens it). The Outreach screen no longer takes a file, and the leftover "WhatsApp is free but unofficial" warning is removed.
+- Not done yet: XLSX, a test message to the owner before launch, and the Chief tools for Bot Mode.
+
 ## WA-CONSENT / WA-STATUS: consent, receipts, STOP
 - A WhatsApp campaign cannot be submitted without the owner confirming the contacts agreed to be messaged; the confirmation is stored in the audit entry and on the approval.
 - The Cloud API webhook now records delivered / read / failed per row (campaign `receipts` counts) and a STOP reply puts the number on the opt-out list and drops it from pending campaigns.

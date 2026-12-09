@@ -878,9 +878,9 @@ function setupView() {
 let tabs = { front: 'enquiries', settings: 'business', crm: 'contacts' };
 let modal = null; // { kind: 'enquiry' | 'appointment' | 'invoice', ...prefill }
 let enqFilter = 'open';
-const NAV = [['dash', 'Dashboard'], ['front', 'Front Desk'], ['crm', 'CRM'], ['outreach', 'Outreach'], ['social', 'Social Media'], ['billing', 'Billing & Invoicing'], ['approvals', 'Approvals'], ['skills', 'Skills'], ['settings', 'Settings']];
+const NAV = [['dash', 'Dashboard'], ['front', 'Front Desk'], ['crm', 'CRM'], ['social', 'Social Media'], ['billing', 'Billing & Invoicing'], ['approvals', 'Approvals'], ['skills', 'Skills'], ['settings', 'Settings']];
 // sidebar look only: a small line icon per item and quiet group captions (same items, same order)
-const NAV_GROUP = { dash: 'Workspace', outreach: 'Grow', billing: 'Manage' };
+const NAV_GROUP = { dash: 'Workspace', social: 'Grow', billing: 'Manage' };
 const NAV_ICON = {
   dash: '<rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/>',
   front: '<path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/>',
@@ -893,7 +893,7 @@ const NAV_ICON = {
   settings: '<path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/>',
 };
 // older screens and links land on their new home
-const MOVED = { recall: ['front', 'followups'], reviews: ['front', 'reviews'], insights: ['dash'], connections: ['settings', 'integrations'], pricing: ['settings', 'usage'], usage: ['settings', 'usage'], privacy: ['settings', 'privacy'], visit: ['dash'] };
+const MOVED = { outreach: ['crm', 'campaigns'], recall: ['front', 'followups'], reviews: ['front', 'reviews'], insights: ['dash'], connections: ['settings', 'integrations'], pricing: ['settings', 'usage'], usage: ['settings', 'usage'], privacy: ['settings', 'privacy'], visit: ['dash'] };
 function route(s) { const m = MOVED[s]; if (m) { if (m[1]) tabs[m[0]] = m[1]; return m[0]; } return s; }
 const Lb = () => (state && state.labels) || {};
 const cap = (s) => String(s || '').replace(/^./, (c) => c.toUpperCase());
@@ -1291,6 +1291,20 @@ function modalHtml() {
   const svcList = `<datalist id="svcList">${svcs.map((s) => `<option value="${esc(s)}"></option>`).join('')}</datalist>`;
   let title = '', body = '';
   if (modal.kind === 'lead') { [title, body] = leadModal(); }
+  else if (modal.kind === 'upload') {
+    const u = modal.up || (modal.up = {}), p = u.preview, who = Lb().who || 'people';
+    title = 'Upload contacts';
+    const stat = p ? `<div class="callout"><b>${esc(u.file)}: ${p.rows} rows</b>
+      <p class="small" style="margin:6px 0 0">${p.toAdd} new ${esc(who)} to add${p.toUpdate ? ', ' + p.toUpdate + ' already in your CRM (their details are updated)' : ''}.
+      ${p.withPhone} with a WhatsApp number, ${p.withEmail} with an email${p.both ? ' (' + p.both + ' with both)' : ''}.
+      ${p.duplicatesInFile ? p.duplicatesInFile + ' repeated in the file (counted once). ' : ''}${p.optedOut ? p.optedOut + ' asked not to be messaged and stay blocked. ' : ''}${p.errorCount ? p.errorCount + ' row' + (p.errorCount === 1 ? '' : 's') + ' skipped: ' + esc(p.errors[0].message) : ''}</p>
+      <p class="small" style="margin:6px 0 0">${p.sample.map((r) => esc(r.name) + ' · ' + esc(r.phone || r.email)).join('<br>')}</p></div>` : '';
+    body = `<div class="stack"><p class="small">A CSV file with a name column and a phone or email column (“Mobile number”, “Customer name”, “Email ID” also work). Up to 2000 rows. Nothing is sent by uploading.</p>
+      <label>File<input type="file" accept=".csv,text/csv" data-up-file></label>
+      ${u.busy ? '<p class="small">Reading the file…</p>' : ''}${u.err ? `<p class="err" role="alert">${esc(u.err)}</p>` : ''}${stat}
+      ${p ? `<form class="stack" data-act="up-save" novalidate><label class="small" style="display:flex;gap:8px;align-items:flex-start"><input type="checkbox" data-up-consent ${u.consent ? 'checked' : ''}> <span>These people agreed to be messaged by my business. WhatsApp and email providers can block an account that messages people who did not.</span></label>
+        <div class="err" data-form-err></div><div class="row-actions"><button class="btn" type="submit">Add ${p.toAdd + p.toUpdate} to my CRM</button><button class="btn-ghost" type="button" data-act="modal-close">Cancel</button></div></form>` : ''}</div>`;
+  }
   else if (modal.kind === 'catfill') { title = 'Prices for your services'; body = `<form class="stack" data-act="cat-fill-save" novalidate><p class="small">Type the usual price for each. Leave one empty to skip it. You can change these later.</p>${modal.list.map((x, i) => `<label>${esc(x)}<input name="p_${i}" inputmode="numeric" maxlength="12" placeholder="Price in ₹"></label>`).join('')}<div class="err" data-modal-err></div><div class="row-actions"><button class="btn" type="submit">Add to catalogue</button><button class="btn-ghost" type="button" data-act="modal-close">Cancel</button></div></form>`; }
   else if (modal.kind === 'enquiry') {
     title = 'New enquiry'; const fv = modal.form || {}, dp = modal.dup;
@@ -1716,7 +1730,8 @@ function inboxPage() {
     <form class="ix-sla" data-act="inbox-sla"><label>Mark a conversation overdue when it has waited on you more than <select name="slaMinutes">${slaOpts.map((m) => `<option value="${m}" ${m === sla ? 'selected' : ''}>${m < 60 ? m + ' minutes' : m === 60 ? '1 hour' : m % 60 === 0 ? m / 60 + ' hours' : m + ' minutes'}</option>`).join('')}</select></label> <button class="btn-ghost" type="submit">Save</button></form>`;
 }
 function crm() {
-  const bar = tabBar('crm', [['contacts', 'Contacts'], ['inbox', 'Inbox', ixWaiting() || '']]);
+  const bar = tabBar('crm', [['contacts', 'Contacts'], ['campaigns', 'Campaigns', (OUT.list || []).filter((c) => c.status === 'awaiting_approval').length || ''], ['inbox', 'Inbox', ixWaiting() || '']]);
+  if (tabs.crm === 'campaigns') return `<h1>CRM</h1>${bar}${outreachPage()}`;
   if (tabs.crm === 'inbox') return `<h1>CRM</h1>${bar}${inboxPage()}`;
   return crmContacts(bar);
 }
@@ -1740,10 +1755,12 @@ const actPill = (a) => {
   return `<span class="pill ${cls}">${esc(s.label)}</span>${last ? `<div class="small">${esc(when(new Date(last).toISOString()))}</div>` : ''}`;
 };
 const actList = (a) => (a && a.recent && a.recent.length ? `<p class="small"><b>Activity</b></p>${a.recent.map((e) => `<p class="small">${esc(e.text)}</p>`).join('')}` : '<p class="small"><b>Activity:</b> nothing sent to, or received from, this person yet.</p>');
+const crmCanPick = (r) => (String(r.phone || '').replace(/\D/g, '').length >= 10 || /\S+@\S+/.test(r.email || '')) && !(ACT.rows[r.key] && ACT.rows[r.key].optOut);
+const crmShown = () => { const q = crmQ.trim().toLowerCase(); return crmRows().filter((r) => (!q || (r.name + ' ' + r.phone + ' ' + r.email + ' ' + r.type).toLowerCase().includes(q)) && (!ACT.filter || actHas(ACT.rows[r.key], ACT.filter))); };
 function crmContacts(bar) {
   actLoad();
   const q = crmQ.trim().toLowerCase();
-  const all = crmRows(), rows = all.filter((r) => (!q || (r.name + ' ' + r.phone + ' ' + r.email + ' ' + r.type).toLowerCase().includes(q)) && (!ACT.filter || actHas(ACT.rows[r.key], ACT.filter)));
+  const all = crmRows(), rows = crmShown();
   const hist = (r) => {
     if (!r.person) return `${actList(ACT.rows[r.key])}<p class="small">Enquiry: “${esc(r.message || '')}” · ${esc(r.status || '')}</p>`;
     const ap = (state.appointments || []).filter((a) => a.patientId === r.id), inv = (state.invoices || []).filter((i) => i.patientId === r.id);
@@ -1753,10 +1770,10 @@ function crmContacts(bar) {
       ${inv.slice(0, 5).map((i) => `<p class="small">${esc(i.number)} · ${inr(i.total)} · ${esc(i.state)}</p>`).join('')}
       <div class="row-actions"><button class="btn" type="button" data-act="modal" data-kind="appointment" data-patient="${r.id}">${esc(bookAct())}</button><button class="btn-ghost" type="button" data-act="recall" data-id="${r.id}">Draft follow-up</button><button class="btn-ghost" type="button" data-act="review" data-id="${r.id}">Ask for review</button></div>`;
   };
-  const canPick = (r) => String(r.phone || '').replace(/\D/g, '').length >= 10 && !(ACT.rows[r.key] && ACT.rows[r.key].optOut);
+  const canPick = crmCanPick;
   const extra = ACT.extra.filter((x) => (!q || (x.name + ' ' + x.handle + ' ' + x.phone + ' ' + x.email).toLowerCase().includes(q)) && (!ACT.filter || actHas(x, ACT.filter)));
   return `<h1>CRM</h1><p class="sub">Every ${esc(Lb().whoSingular || 'customer')} and lead of ${esc(state.biz || 'your business')} in one place: contact details, ${esc(visitWord())}s, invoices, and what happened with each person: who you messaged, who you did not, who replied, who commented. Front Desk, Billing, Outreach and WhatsApp all write here.</p>${bar}
-    <div class="primary-row"><button class="btn big" type="button" data-act="modal" data-kind="enquiry">+ New enquiry</button><button class="btn big" type="button" data-act="modal" data-kind="appointment" data-new="1">+ New ${esc(Lb().whoSingular || 'customer')}</button><button class="btn-ghost big" type="button" data-act="crm-bulk" title="Tick people in the list first">Message ticked people</button></div>
+    <div class="primary-row"><button class="btn big" type="button" data-act="modal" data-kind="enquiry">+ New enquiry</button><button class="btn big" type="button" data-act="modal" data-kind="appointment" data-new="1">+ New ${esc(Lb().whoSingular || 'customer')}</button><button class="btn big" type="button" data-act="up-open">Upload contacts</button><button class="btn-ghost big" type="button" data-act="crm-bulk" title="Tick people in the list first">Message ticked people</button><button class="btn-ghost big" type="button" data-act="crm-bulk-all">Message everyone shown</button></div>
     <label class="crm-search">Search<input data-crm-q value="${esc(crmQ)}" placeholder="Name, phone or email" autocomplete="off"></label>
     <label class="crm-search">Show<select data-crm-filter>${ACT_FILTERS.map(([v, l]) => `<option value="${v}" ${ACT.filter === v ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></label>
     <p class="small">${rows.length} of ${all.length} contacts</p>
@@ -1767,8 +1784,10 @@ function crmContacts(bar) {
 }
 // ---- OUT-1: Outreach. Upload a CSV of businesses, Chief writes one email, the owner approves once, the agent sends row by row ----
 // Every row ends up Sent, Pending or Invalid. All text typed here is kept in OUT.w / OUT.edit, so a re-render never wipes it.
+const outActive = () => screen === 'crm' && tabs.crm === 'campaigns';
 const OUT = { loaded: false, loading: false, status: null, list: [], sel: '', d: null, ap: null, view: 'list', filter: '', q: '', page: 1, w: null, edit: null, misc: { optemail: '' }, poll: null, busy: '' };
-const outWiz = () => ({ step: 1, channel: 'email', csv: '', file: '', preview: null, name: '', goal: 'marketing', note: '', subject: '', body: '', source: '', busy: '' });
+// people = [{ name, phone, email }] ticked in the CRM; chans = which channels to use; msgs = { whatsapp: { body }, email: { subject, body } }
+const outWiz = (people = []) => ({ people, chans: [people.some((p) => p.phone) ? 'whatsapp' : '', people.some((p) => p.email) ? 'email' : ''].filter(Boolean), name: '', goal: 'marketing', note: '', msgs: {}, consent: false, busy: '' });
 const OUT_STATE = { draft: 'Draft', awaiting_approval: 'Waiting for your approval', awaiting_template: 'Waiting for WhatsApp to approve the message', running: 'Sending', paused: 'Paused', done: 'Finished', cancelled: 'Cancelled' };
 const outPill = (s) => s === 'sent' ? '<span class="pill approved">Sent</span>' : s === 'invalid' ? '<span class="pill rejected">Invalid</span>' : '<span class="pill pending">Pending</span>';
 async function outLoad() {
@@ -1782,13 +1801,13 @@ async function outLoad() {
     if (OUT.d && OUT.d.status === 'awaiting_approval') { const p = await api('/api/agents/approvals?status=pending'); OUT.ap = (p.items || []).find((x) => x.id === OUT.d.approvalId) || null; }
   } catch (e) { flash(e.message); }
   OUT.loaded = true; OUT.loading = false;
-  if (screen === 'outreach' || screen === 'approvals') render();
+  if (outActive() || screen === 'approvals') render();
 }
 function outreachPage() {
   if (!OUT.loaded && !OUT.loading) outLoad();
-  if (!OUT.poll) OUT.poll = setInterval(() => { if (screen === 'outreach' && OUT.view === 'list' && !OUT.loading && !OUT.busy && OUT.d && ['running', 'awaiting_approval', 'awaiting_template'].includes(OUT.d.status) && document.visibilityState === 'visible' && !(document.activeElement && document.activeElement.matches && document.activeElement.matches('input,textarea,select'))) outLoad(); }, 8000);
+  if (!OUT.poll) OUT.poll = setInterval(() => { if (outActive() && OUT.view === 'list' && !OUT.loading && !OUT.busy && OUT.d && ['running', 'awaiting_approval', 'awaiting_template'].includes(OUT.d.status) && document.visibilityState === 'visible' && !(document.activeElement && document.activeElement.matches && document.activeElement.matches('input,textarea,select'))) outLoad(); }, 8000);
   const st = OUT.status, L = (st && st.limits) || {};
-  const head = `<h1>Outreach</h1><p class="sub">Upload a CSV of businesses with their emails, or with their phone numbers for WhatsApp. Chief writes one message, you approve it once, and the agent sends it within safe daily limits. Every row shows whether it was sent, is still pending, or is invalid.</p>
+  const head = `<p class="sub">Tick people in Contacts and press Message ticked people (upload a CSV or Excel list there first). Say what you want to tell them, Chief writes it for WhatsApp, email or both, you approve it once, and it is sent within safe daily limits. Every person shows whether it was sent, delivered, read, is still pending, or failed.</p>
     ${st && !st.mailbox && !(OUT.d && OUT.d.channel === 'whatsapp') ? '<div class="notice" role="alert" style="margin-bottom:14px"><b>No email account is connected.</b> Emails go out from your own mailbox: Gmail / Google Workspace, Outlook / Microsoft 365, or any business email. <button class="btn-ghost" type="button" data-act="go" data-screen="settings" data-tab="integrations">Connect your email</button></div>' : ''}
     ${outMailFrom(st)}
     ${st && st.senderMissing ? `<div class="notice" role="alert" style="margin-bottom:14px"><b>Which Gmail address did you connect?</b> Emails are sent from it, and Composio could not read it from your account. <div class="row-actions" style="margin-top:8px"><input class="out-in" data-out-in="misc.sender" value="${esc((OUT.misc && OUT.misc.sender) || '')}" placeholder="name@gmail.com" aria-label="Gmail address" style="max-width:320px"><button class="btn" type="button" data-out="save-sender">Save${OUT.d && OUT.d.status === 'paused' ? ' and resume' : ''}</button></div></div>` : ''}
@@ -1800,7 +1819,7 @@ function outList() {
   const d = OUT.d, k = d && d.counts;
   const picker = OUT.list.length ? `<label class="crm-search" style="max-width:420px">Campaign<select class="out-in" data-out-sel aria-label="Campaign">${OUT.list.map((c) => `<option value="${esc(c.id)}" ${c.id === OUT.sel ? 'selected' : ''}>${esc(c.name)} · ${esc(OUT_STATE[c.status] || c.status)} · ${c.counts.sent}/${c.counts.total} sent</option>`).join('')}</select></label>` : '';
   const top = `<div class="primary-row"><button class="btn big" type="button" data-out="new">+ New campaign</button></div>${picker}`;
-  if (!d) return top + '<div class="callout"><b>No campaigns yet.</b><p class="small" style="margin:6px 0 0">Press <b>+ New campaign</b>, upload a CSV with a business name column and an email or phone column, and Chief drafts the message for you.</p></div>';
+  if (!d) return top + '<div class="callout"><b>No campaigns yet.</b><p class="small" style="margin:6px 0 0">Go to <b>Contacts</b>, tick the people you want to reach and press <b>Message ticked people</b>. Chief drafts the message for you.</p></div>';
   const tile = (key, label, n, hint) => `<button class="tile" type="button" data-out="filter" data-f="${key}" ${OUT.filter === key ? 'aria-current="true" style="border-color:var(--blue)"' : ''}><div class="k">${esc(label)}</div><div class="v">${n}</div><div class="hint">${esc(hint)}</div></button>`;
   const valid = k.sent + k.pending, pct = valid ? Math.round((k.sent / valid) * 100) : 100;
   const stuck = k.check ? `<p class="small" role="alert"><b>${k.check} email${k.check === 1 ? '' : 's'} need a manual check:</b> the agent was interrupted while sending, so it may or may not have gone out. Look in your mailbox’s Sent folder. Then use “Send again” on the row if it did not go.</p>` : '';
@@ -1841,31 +1860,34 @@ function outList() {
 }
 const L0 = () => (OUT.status && OUT.status.limits) || {};
 function outWizard() {
-  const w = OUT.w || (OUT.w = outWiz()), p = w.preview, st = OUT.status || {};
+  const w = OUT.w || (OUT.w = outWiz()), st = OUT.status || {}, who = Lb().who || 'people';
+  const nWa = w.people.filter((p) => p.phone).length, nEm = w.people.filter((p) => p.email).length;
   const goals = Object.entries(st.goals || {}).map(([id, label]) => `<option value="${esc(id)}" ${w.goal === id ? 'selected' : ''}>${esc(label)}</option>`).join('');
-  const wa = w.channel === 'whatsapp';
-  const channelBlock = [['email', 'Email', 'from your own mailbox (' + outBoxName() + ')'], ['whatsapp', 'WhatsApp', 'from your linked WhatsApp number']].map(([v, l, h]) => `<label class="row-actions" style="align-items:center"><input type="radio" name="out-channel" value="${v}" data-out-chan="${v}" ${w.channel === v ? 'checked' : ''}> <span><b>${l}</b> <span class="small">${h}</span></span></label>`).join('');
-  const waNotice = wa ? `<div class="notice"><b>WhatsApp is free but unofficial.</b> It sends from your linked WhatsApp the way WhatsApp Web does, and WhatsApp can restrict a number that sends too much. AIdentify sends only what you approve, one number at a time, at most ${esc(((st.waLimits || {}).perHour) || 20)} an hour and ${esc(((st.waLimits || {}).perDay) || 100)} a day, and never to groups. Use it for people who expect to hear from you. ${st.whatsapp ? '' : '<button class="btn-ghost" type="button" data-act="go" data-screen="settings" data-tab="integrations">Connect WhatsApp</button>'}</div>` : '';
-  const step1 = `<section class="card stack" style="padding:14px;margin:12px 0"><b>1 · Channel and CSV</b>
-      <fieldset class="stack" style="border:0;padding:0;margin:0"><legend class="small">Send this campaign by</legend>${channelBlock}</fieldset>
-      ${waNotice}
-      <label>CSV file <span class="small">(${wa ? 'needs a phone column' : 'needs an email column'}; a business name column is best. Up to ${esc(st.maxRows || 2000)} rows)</span><input type="file" accept=".csv,text/csv" data-out-file></label>
-      ${w.file ? `<p class="small">File: <b>${esc(w.file)}</b></p>` : ''}
-      ${w.busy === 'preview' ? '<p class="small">Checking every address, including whether each domain can receive email…</p>' : ''}
-      ${p ? `<div class="kpis"><div class="tile"><div class="k">Rows</div><div class="v">${p.total}</div></div><div class="tile"><div class="k">Will be sent</div><div class="v">${p.valid}</div></div><div class="tile"><div class="k">Invalid</div><div class="v">${p.invalid}</div></div></div>
-      <p class="small">Business name column: <b>${esc(p.columns.name || 'none found (greeting will say “there”)')}</b> · ${wa ? 'Phone' : 'Email'} column: <b>${esc(wa ? p.columns.phone : p.columns.email)}</b>${p.unchecked ? ` · ${p.unchecked} domain${p.unchecked === 1 ? '' : 's'} could not be checked` : ''}</p>
-      ${p.invalidRows.length ? `<div class="scroll" style="max-height:220px"><table><thead><tr><th>Row</th><th>Business</th><th>${wa ? 'Phone' : 'Email'}</th><th>Problem</th></tr></thead><tbody>${p.invalidRows.map((r) => `<tr><td>${r.n}</td><td>${esc(r.name || '—')}</td><td>${esc(wa ? r.phone : r.email)}</td><td class="small">${esc(r.reason)}</td></tr>`).join('')}</tbody></table></div><p class="small">Invalid rows are kept in the dashboard, marked Invalid, and are never emailed.</p>` : '<p class="small">Every row looks valid.</p>'}` : ''}</section>`;
-  const step2 = p && p.valid ? `<section class="card stack" style="padding:14px;margin:12px 0"><b>2 · The message</b>
-      <label>Campaign name<input data-out-in="w.name" maxlength="80" value="${esc(w.name)}" placeholder="e.g. Diwali offer for local shops"></label>
-      <label>What is the email for?<select data-out-in="w.goal">${goals}</select></label>
-      <label>Anything Chief should know? <span class="small">(optional)</span><input data-out-in="w.note" maxlength="300" value="${esc(w.note)}" placeholder="e.g. mention the free first month"></label>
-      <div><button class="btn-ghost" type="button" data-out="draft" ${w.busy === 'draft' ? 'disabled' : ''}>${w.busy === 'draft' ? 'Chief is writing…' : (w.subject ? 'Write it again with Chief' : 'Draft with Chief')}</button> ${w.source ? `<span class="small">${w.source === 'chief' ? 'Written by Chief.' : 'Standard wording (AI is not available right now). Edit it freely.'}</span>` : ''}</div>
-      ${wa ? '' : `<label>Subject<input data-out-in="w.subject" maxlength="200" value="${esc(w.subject)}"></label>`}
-      <label>${wa ? 'WhatsApp message' : 'Message'}<textarea data-out-in="w.body" rows="${wa ? 6 : 9}" maxlength="${wa ? 1000 : 5000}">${esc(w.body)}</textarea></label>
-      <p class="small" style="margin:0">{{business_name}} becomes each row’s business name and {{sender_name}} becomes ${esc(st.sender || 'your business name')}. Nothing else changes between ${wa ? 'messages' : 'emails'}. ${wa ? 'A “Reply STOP to opt out” line is added automatically.' : 'An opt-out line is added automatically.'}</p>
-      ${wa ? `<label class="small" style="display:flex;gap:8px;align-items:flex-start"><input type="checkbox" data-out-consent ${w.consent ? 'checked' : ''}> <span>These people agreed to receive WhatsApp messages from my business. WhatsApp can block a number that messages people who did not.</span></label>` : ''}
-      <div class="row-actions"><button class="btn" type="button" data-out="create" ${w.busy === 'create' ? 'disabled' : ''}>${w.busy === 'create' ? 'Saving…' : 'Continue to review'}</button><button class="btn-ghost" type="button" data-out="back">Cancel</button></div></section>` : `<div class="row-actions"><button class="btn-ghost" type="button" data-out="back">Cancel</button></div>`;
-  return `<h2>New campaign</h2>${step1}${step2}`;
+  const waOn = w.chans.includes('whatsapp'), emOn = w.chans.includes('email');
+  const chan = (v, l, n, h) => `<label class="row-actions" style="align-items:center"><input type="checkbox" data-out-chan="${v}" ${w.chans.includes(v) ? 'checked' : ''} ${n ? '' : 'disabled'}> <span><b>${l}</b> <span class="small">${n} of ${w.people.length} ${v === 'whatsapp' ? 'have a WhatsApp number' : 'have an email address'} · ${h}</span></span></label>`;
+  const notice = (txt, tab) => `<div class="notice" role="alert"><b>${txt}</b> <button class="btn-ghost" type="button" data-act="go" data-screen="settings" data-tab="${tab}">Connect it</button></div>`;
+  const msgBox = (ch) => {
+    const m = w.msgs[ch]; if (!m) return '';
+    return ch === 'whatsapp'
+      ? `<label>WhatsApp message<textarea data-out-msg="whatsapp.body" rows="5" maxlength="1000">${esc(m.body)}</textarea></label><p class="small" style="margin:0">WhatsApp needs this wording approved as a template before it can start a conversation; that is requested for you when you continue. A “Reply STOP to opt out” line is added automatically.</p>`
+      : `<label>Email subject<input data-out-msg="email.subject" maxlength="200" value="${esc(m.subject)}"></label><label>Email message<textarea data-out-msg="email.body" rows="8" maxlength="5000">${esc(m.body)}</textarea></label><p class="small" style="margin:0">An opt-out line is added to every email automatically.</p>`;
+  };
+  const drafted = w.chans.some((c) => w.msgs[c]);
+  return `<h2>Message ${w.people.length} ${esc(w.people.length === 1 ? (Lb().whoSingular || 'person') : who)}</h2>
+    <section class="card stack" style="padding:14px;margin:12px 0"><b>1 · Where it goes</b>
+      <p class="small" style="margin:0">Chosen from what each person has on file. Untick one to use only the other.</p>
+      ${chan('whatsapp', 'WhatsApp', nWa, 'from your WhatsApp Business number')}${chan('email', 'Email', nEm, 'from ' + esc(outBoxName()))}
+      ${waOn && !st.whatsapp ? notice('WhatsApp is not connected.', 'integrations') : ''}${emOn && !st.mailbox ? notice('No email account is connected.', 'integrations') : ''}</section>
+    <section class="card stack" style="padding:14px;margin:12px 0"><b>2 · Say it in your own words</b>
+      <label>What do you want to tell them?<textarea data-out-in="w.note" rows="4" maxlength="600" placeholder="e.g. We have a free first month for new clients until Friday. Ask if they want a quick call.">${esc(w.note)}</textarea></label>
+      <label>What is it for?<select data-out-in="w.goal">${goals}</select></label>
+      <div><button class="btn" type="button" data-out="draft" ${w.busy === 'draft' || !w.chans.length ? 'disabled' : ''}>${w.busy === 'draft' ? 'Chief is writing…' : (drafted ? 'Write it again with Chief' : 'Draft with Chief')}</button> ${drafted ? '<span class="small">Edit the wording freely below.</span>' : ''}</div></section>
+    ${drafted ? `<section class="card stack" style="padding:14px;margin:12px 0"><b>3 · Check the messages</b>
+      ${w.chans.map(msgBox).join('<hr>')}
+      <label>Campaign name<input data-out-in="w.name" maxlength="80" value="${esc(w.name)}" placeholder="e.g. Diwali offer"></label>
+      <p class="small" style="margin:0">{{business_name}} becomes each person’s name and {{sender_name}} becomes ${esc(st.sender || 'your business name')}.</p>
+      ${waOn ? `<label class="small" style="display:flex;gap:8px;align-items:flex-start"><input type="checkbox" data-out-consent ${w.consent ? 'checked' : ''}> <span>These people agreed to receive WhatsApp messages from my business. WhatsApp can block a number that messages people who did not.</span></label>` : ''}
+      <div class="row-actions"><button class="btn" type="button" data-out="create" ${w.busy === 'create' ? 'disabled' : ''}>${w.busy === 'create' ? 'Saving…' : 'Continue to review'}</button><button class="btn-ghost" type="button" data-out="back">Cancel</button></div></section>` : `<div class="row-actions"><button class="btn-ghost" type="button" data-out="back">Cancel</button></div>`}`;
 }
 // MAIL-3: which connected mailbox outreach sends from; a picker when more than one is connected
 const outBoxName = () => { const m = (OUT.status || {}).mailbox; return m ? (m.acct || m.name) : 'your email'; };
@@ -1877,23 +1899,32 @@ function outMailFrom(st) {
 }
 async function outDo(a, b) {
   const base = `/api/outreach/campaigns/${OUT.sel}`;
-  if (a === 'new') { OUT.w = outWiz(); OUT.view = 'new'; render(); return; }
+  if (a === 'new') { flash('Tick the people you want to message in Contacts, then press Message ticked people.', true); go('crm', 'contacts'); return; }
   if (a === 'back') { OUT.view = 'list'; OUT.w = null; render(); return; }
   if (a === 'filter') { OUT.filter = b.dataset.f || ''; OUT.page = 1; await outLoad(); return; }
   if (a === 'page') { OUT.page = Math.max(1, Number(b.dataset.p) || 1); await outLoad(); return; }
   if (a === 'draft') {
-    const w = OUT.w; w.busy = 'draft'; render();
-    try { const r = await api('/api/outreach/draft', { goal: w.goal, note: w.note, channel: w.channel }); w.subject = r.subject || ''; w.body = r.body; w.source = r.source; } finally { w.busy = ''; render(); }
+    const w = OUT.w; if (!w.chans.length) throw new Error('Choose WhatsApp, Email or both first.');
+    w.busy = 'draft'; render();
+    try { for (const ch of w.chans) { const r = await api('/api/outreach/draft', { goal: w.goal, note: w.note, channel: ch }); w.msgs[ch] = { subject: r.subject || '', body: r.body, source: r.source }; } } finally { w.busy = ''; render(); }
     return;
   }
   if (a === 'create') {
-    const w = OUT.w;
-    if (w.channel === 'whatsapp' && !w.consent) { flash('Tick the box to confirm these people agreed to receive WhatsApp messages.'); return; }
+    const w = OUT.w, label = (ch) => (ch === 'whatsapp' ? 'WhatsApp' : 'Email');
+    for (const ch of w.chans) if (!w.msgs[ch] || !w.msgs[ch].body) throw new Error('Draft the ' + label(ch) + ' message first.');
+    if (w.chans.includes('whatsapp') && !w.consent) throw new Error('Tick the box to confirm these people agreed to receive WhatsApp messages.');
     w.busy = 'create'; render();
     try {
-      const c = await api('/api/outreach/campaigns', { name: w.name || (w.file ? w.file.replace(/\.csv$/i, '') : 'Outreach'), goal: w.goal, channel: w.channel, subject: w.subject, body: w.body, csv: w.csv });
-      OUT.sel = c.id; OUT.filter = ''; OUT.q = ''; OUT.page = 1;
-      await api(`/api/outreach/campaigns/${c.id}/submit`, { consent: w.channel === 'whatsapp' ? true : undefined });
+      const q = (v) => '"' + String(v || '').replace(/"/g, '""') + '"', base0 = w.name || 'CRM message ' + new Date().toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
+      let first = '';
+      for (const ch of w.chans) {
+        const wa = ch === 'whatsapp', m = w.msgs[ch], rows = w.people.filter((p) => (wa ? p.phone : p.email));
+        const csv = (wa ? 'Business,Phone' : 'Business,Email') + '\n' + rows.map((p) => q(p.name) + ',' + q(wa ? p.phone : p.email)).join('\n');
+        const c = await api('/api/outreach/campaigns', { name: base0 + (w.chans.length > 1 ? ' (' + label(ch) + ')' : ''), goal: w.goal, channel: ch, subject: wa ? '' : m.subject, body: m.body, csv });
+        first = first || c.id;
+        await api(`/api/outreach/campaigns/${c.id}/submit`, wa ? { consent: true } : {});
+      }
+      OUT.sel = first; OUT.filter = ''; OUT.q = ''; OUT.page = 1;
       OUT.view = 'list'; OUT.w = null; flash('Review the samples below, then approve to start sending.');
     } finally { if (OUT.w) OUT.w.busy = ''; }
     await outLoad(); return;
@@ -1937,9 +1968,22 @@ root.addEventListener('change', async (e) => {
   try { const r = await api('/api/outreach/mail-from', { id: t.value }); OUT.status = { ...(OUT.status || {}), mailbox: r.mailbox }; flash('New campaigns and approved emails now go out from ' + (r.mailbox.acct || r.mailbox.name) + '. Campaigns already approved keep their mailbox.'); } catch (x) { flash(x.message); }
   render();
 });
+root.addEventListener('change', async (e) => {
+  const t = e.target; if (!t || !t.matches || !t.matches('[data-up-file]') || !modal || modal.kind !== 'upload') return;
+  const f = t.files && t.files[0]; if (!f) return;
+  const u = modal.up = { file: f.name.replace(/\.csv$/i, ''), busy: true, consent: false };
+  render();
+  try { u.csv = await f.text(); u.preview = await api('/api/clinic/contacts/preview', { csv: u.csv }); }
+  catch (x) { u.err = x.message; u.csv = ''; u.preview = null; }
+  u.busy = false; render();
+});
+root.addEventListener('input', (e) => {
+  const t = e.target; if (t && t.matches && t.matches('[data-up-consent]') && modal && modal.up) modal.up.consent = t.checked;
+});
 root.addEventListener('input', (e) => {
   const t = e.target; if (!t || !t.matches) return;
   if (t.matches('[data-out-consent]')) { if (OUT.w) OUT.w.consent = t.checked; return; }
+  if (t.matches('[data-out-msg]')) { const [ch, f] = t.dataset.outMsg.split('.'); if (OUT.w && OUT.w.msgs[ch]) OUT.w.msgs[ch][f] = t.value; return; }
   if (t.matches('[data-out-in]')) { const [o, f] = t.dataset.outIn.split('.'); const obj = o === 'w' ? OUT.w : o === 'edit' ? OUT.edit : OUT.misc; if (obj) obj[f] = t.value; return; }
   if (t.matches('[data-out-q]')) { OUT.q = t.value; clearTimeout(OUT.qt); OUT.qt = setTimeout(async () => { OUT.page = 1; await outLoad(); const n = root.querySelector('[data-out-q]'); if (n) { n.focus(); n.setSelectionRange(n.value.length, n.value.length); } }, 350); }
 });
@@ -1947,15 +1991,8 @@ root.addEventListener('change', async (e) => {
   const t = e.target; if (!t || !t.matches) return;
   if (t.matches('[data-out-sel]')) { OUT.sel = t.value; OUT.filter = ''; OUT.q = ''; OUT.page = 1; OUT.edit = null; await outLoad(); return; }
   if (t.matches('[data-out-chan]')) {
-    // a different channel reads a different column, so the file and the preview are cleared
     const w = OUT.w; if (!w) return;
-    w.channel = t.value; w.file = ''; w.csv = ''; w.preview = null; w.subject = ''; w.body = ''; w.source = ''; render(); return;
-  }
-  if (t.matches('[data-out-file]')) {
-    const f = t.files && t.files[0], w = OUT.w; if (!f || !w) return;
-    w.file = f.name; w.preview = null; w.busy = 'preview'; render();
-    try { w.csv = await f.text(); w.preview = await api('/api/outreach/preview', { csv: w.csv, channel: w.channel }); if (!w.name) w.name = f.name.replace(/\.csv$/i, '').replace(/[_-]+/g, ' ').slice(0, 80); }
-    catch (x) { w.csv = ''; flash(x.message); } finally { w.busy = ''; render(); }
+    const v = t.dataset.outChan; w.chans = w.chans.filter((x) => x !== v); if (t.checked) w.chans.push(v); render(); return;
   }
 });
 // Skills: standing instructions the owner teaches the team once. Every draft follows them.
@@ -2795,14 +2832,20 @@ async function act(name, el) {
       await api('/api/clinic/message/draft', { text, leadId: f.leadId ? Number(f.leadId) : undefined, enquiryId: f.enquiryId ? Number(f.enquiryId) : undefined, patientId: f.patientId ? Number(f.patientId) : undefined });
       modal = null; flash('Message drafted. It is waiting in Approvals.');
     }
-    else if (name === 'crm-bulk') {
-      // ACT-16: tick people in the CRM, then send through Outreach: one approval, one number at a time, under the WhatsApp cap
-      const picked = [...root.querySelectorAll('[data-crm-pick]:checked')].map((i) => crmRows().find((r) => r.key === i.dataset.crmPick)).filter(Boolean);
-      if (!picked.length) throw new Error('Tick the people you want to message first.');
-      const q = (v) => '"' + String(v || '').replace(/"/g, '""') + '"';
-      const w = outWiz(); w.channel = 'whatsapp'; w.csv = 'Business,Phone\n' + picked.map((r) => q(r.name) + ',' + q(r.phone)).join('\n'); w.file = picked.length + ' people from your CRM';
-      w.preview = await api('/api/outreach/preview', { csv: w.csv, channel: 'whatsapp' }); w.name = 'CRM message ' + new Date().toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
-      OUT.w = w; OUT.view = 'new'; go('outreach'); flash(picked.length + ' people ready. Write the message, then approve it once.'); return;
+    else if (name === 'up-open') { modal = { kind: 'upload', up: {} }; render(); return; }
+    else if (name === 'up-save') {
+      const u = modal && modal.up; if (!u || !u.csv) throw new Error('Choose a file first.');
+      if (!u.consent) throw new Error('Tick the box to confirm these people agreed to be messaged.');
+      const r = await api('/api/clinic/contacts/upload', { csv: u.csv, file: u.file, consent: true });
+      state = r.clinic || state; modal = null; ACT.loaded = false;
+      flash(r.patients + ' added to your CRM' + (r.updated ? ', ' + r.updated + ' updated' : '') + '. Tick them and press Message ticked people.', true); render(); return;
+    }
+    else if (name === 'crm-bulk' || name === 'crm-bulk-all') {
+      // CRM -> Outreach: tick people (or take everyone shown), then one prompt box, Chief drafts per channel, one approval each
+      const pool = name === 'crm-bulk' ? [...root.querySelectorAll('[data-crm-pick]:checked')].map((i) => crmRows().find((r) => r.key === i.dataset.crmPick)).filter(Boolean) : crmShown().filter(crmCanPick);
+      const picked = pool.filter(crmCanPick).map((r) => ({ name: r.name, phone: String(r.phone || '').replace(/\D/g, '').length >= 10 ? r.phone : '', email: r.email || '' }));
+      if (!picked.length) throw new Error(name === 'crm-bulk' ? 'Tick the people you want to message first.' : 'Nobody in this list has a phone number or email to message.');
+      OUT.w = outWiz(picked); OUT.view = 'new'; go('crm', 'campaigns'); flash(picked.length + ' people ready. Say what you want to tell them.'); return;
     }
     else if (name === 'recall') { await api('/api/clinic/recall/draft', { patientId:Number(el.dataset.id) }); flash('Follow-up drafted. It is waiting in Approvals.'); }
     else if (name === 'review') { await api('/api/clinic/reviews/draft', { patientId:Number(el.dataset.id) }); flash('Review request drafted with a WhatsApp link.'); }

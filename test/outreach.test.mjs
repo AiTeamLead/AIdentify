@@ -297,10 +297,13 @@ test('deleting an account removes its campaigns and opt-out list', async () => {
 });
 
 // ------------------------------------------------------------------ the owner-app page (rule 6: same layout for every industry)
-test('owner app: Outreach is a tab directly below CRM, CRM is untouched, and no industry branch was added', () => {
+test('owner app: Outreach is the Campaigns tab of the CRM, the old address still opens it, and no industry branch was added', () => {
   const html = fs.readFileSync(new URL('../clinic.html', import.meta.url), 'utf8');
   const nav = html.match(/const NAV = \[(.*?)\];/)[1];
-  assert.match(nav, /\['crm', 'CRM'\], \['outreach', 'Outreach'\], \['social'/);
+  assert.match(nav, /\['crm', 'CRM'\], \['social'/);
+  assert.ok(!/'outreach'/.test(nav), 'Outreach is not a sidebar item any more');
+  assert.match(html, /const MOVED = \{ outreach: \['crm', 'campaigns'\]/, 'the old #outreach address opens CRM > Campaigns');
+  assert.match(html, /\['campaigns', 'Campaigns'/, 'the CRM has a Campaigns tab');
   assert.match(html, /const SCREENS = \['crm','outreach',/);
   assert.match(html, /crm, outreach: outreachPage/);
   const block = html.slice(html.indexOf('// ---- OUT-1: Outreach'), html.indexOf('// Skills: standing instructions'));

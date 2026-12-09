@@ -18,36 +18,40 @@ test('the inline scripts of clinic.html still parse', () => {
   }
 });
 
-test('the wizard offers Email or WhatsApp first, and a different channel clears the file', () => {
-  assert.match(html, /data-out-chan="\$\{v\}"/, 'one radio per channel');
-  assert.match(html, /\['whatsapp', 'WhatsApp', 'from your linked WhatsApp number'\]/);
-  assert.ok(html.includes("['email', 'Email', 'from your own mailbox (' + outBoxName() + ')']"), 'the email channel names the connected mailbox');
-  assert.match(html, /if \(t\.matches\('\[data-out-chan\]'\)\) \{[\s\S]*?w\.csv = ''[\s\S]*?w\.preview = null/, 'a channel change clears the CSV and preview');
-  assert.match(html, /WhatsApp is free but unofficial\./, 'the ban-risk warning shows next to the choice');
-  assert.match(html, /Connect WhatsApp/, 'a not-linked WhatsApp gets a way to connect');
+test('the CRM starts the message: people are ticked or taken from the list, channels come from what each person has, and there is one prompt box', () => {
+  assert.match(html, /data-act="crm-bulk"[^>]*>Message ticked people/);
+  assert.match(html, /data-act="crm-bulk-all">Message everyone shown/);
+  assert.match(html, /const outWiz = \(people = \[\]\) => \(\{ people, chans: \[people\.some\(\(p\) => p\.phone\) \? 'whatsapp' : '', people\.some\(\(p\) => p\.email\) \? 'email' : ''\]\.filter\(Boolean\)/, 'channels default from the contact details');
+  assert.match(html, /data-out-chan="\$\{v\}" \$\{w\.chans\.includes\(v\) \? 'checked' : ''\}/, 'one checkbox per channel, so the owner can use one or both');
+  assert.match(html, /data-out-in="w\.note" rows="4"/, 'one prompt box for the owner\u2019s own words');
+  assert.ok(!/WhatsApp is free but unofficial/.test(html), 'the QR-era warning is gone');
+  assert.ok(!/data-out-file/.test(html), 'the Outreach screen no longer takes a file: upload lives in the CRM');
 });
 
-test('the channel is sent with every outreach request, and the server reads it', () => {
-  assert.match(html, /api\('\/api\/outreach\/preview', \{ csv: w\.csv, channel: w\.channel \}\)/);
-  assert.match(html, /goal: w\.goal, note: w\.note, channel: w\.channel/);
-  assert.match(html, /goal: w\.goal, channel: w\.channel, subject: w\.subject/);
+test('Chief drafts per channel from the owner\u2019s words, and one campaign per channel is created and submitted', () => {
+  assert.match(html, /api\('\/api\/outreach\/draft', \{ goal: w\.goal, note: w\.note, channel: ch \}\)/);
+  assert.match(html, /api\('\/api\/outreach\/campaigns', \{ name: base0[^}]*channel: ch, subject: wa \? '' : m\.subject, body: m\.body, csv \}\)/);
+  assert.match(html, /submit`, wa \? \{ consent: true \} : \{\}\)/, 'WhatsApp is submitted with the consent confirmation');
+  assert.match(html, /Tick the box to confirm these people agreed to receive WhatsApp messages/);
 });
 
-test('a WhatsApp campaign shows the phone column, the phone problem column and the STOP line; email keeps Email', () => {
+test('a WhatsApp campaign shows the phone column and the STOP line; the WhatsApp message is limited to 1000 characters and has no subject', () => {
   assert.match(html, /<th>\$\{d\.channel === 'whatsapp' \? 'WhatsApp number' : 'Email'\}<\/th>/);
   assert.match(html, /esc\(d\.channel === 'whatsapp' \? r\.phone : r\.email\)/);
-  assert.match(html, /Reply STOP to opt out” line is added automatically\./, 'the owner is told the STOP line is added');
-  assert.match(html, /\$\{wa \? 'Phone' : 'Email'\} column/);
-});
-
-test('the WhatsApp message is limited to 1000 characters in the wizard and the editor, and has no subject field', () => {
-  assert.match(html, /maxlength="\$\{wa \? 1000 : 5000\}"/);
+  assert.match(html, /A \u201cReply STOP to opt out\u201d line is added automatically\./);
+  assert.match(html, /data-out-msg="whatsapp\.body" rows="5" maxlength="1000"/);
   assert.match(html, /maxlength="\$\{d\.channel === 'whatsapp' \? 1000 : 5000\}"/);
-  assert.match(html, /\$\{wa \? '' : `<label>Subject/);
   assert.match(html, /\$\{d\.channel === 'whatsapp' \? '' : `<label>Subject/);
 });
 
 test('the review panel names WhatsApp and the cap for it, and the Gmail notice does not show for WhatsApp campaigns', () => {
   assert.match(html, /WhatsApp message\$\{k\.pending === 1 \? '' : 's'\} will go out one at a time/);
   assert.match(html, /!\(OUT\.d && OUT\.d\.channel === 'whatsapp'\)/);
+});
+
+test('the CRM has an Upload contacts button that previews a file and needs the consent tick', () => {
+  assert.match(html, /data-act="up-open">Upload contacts/);
+  assert.match(html, /api\('\/api\/clinic\/contacts\/preview', \{ csv: u\.csv \}\)/);
+  assert.match(html, /api\('\/api\/clinic\/contacts\/upload', \{ csv: u\.csv, file: u\.file, consent: true \}\)/);
+  assert.match(html, /Tick the box to confirm these people agreed to be messaged\./);
 });
