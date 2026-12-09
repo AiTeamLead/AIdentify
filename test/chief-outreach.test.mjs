@@ -17,6 +17,8 @@ const script = (r) => {
   if (u.includes('[[go]]')) return tool('outreach_start', { channels: ['whatsapp'], whatsapp_message: WA });
   if (u.includes('[[badmsg]]')) return tool('outreach_start', { channels: ['whatsapp'], whatsapp_message: 'Hi [Name], nice to meet you, here is our offer for you today.' });
   if (u.includes('[[all]]')) return tool('outreach_start', { audience: 'all', channels: ['whatsapp'], whatsapp_message: WA, campaign_name: 'Everyone' });
+  if (u.includes('[[later]]')) return tool('outreach_start', { audience: 'all', channels: ['whatsapp'], whatsapp_message: WA, campaign_name: 'Later', consent: true, send_at: new Date(Date.now() + 3 * 86400e3).toISOString() });
+  if (u.includes('[[past]]')) return tool('outreach_start', { audience: 'all', channels: ['whatsapp'], whatsapp_message: WA, campaign_name: 'Past', consent: true, send_at: '2020-01-01T09:00:00Z' });
   if (u.includes('[[allyes]]')) return tool('outreach_start', { audience: 'all', channels: ['whatsapp'], whatsapp_message: WA, campaign_name: 'Everyone', consent: true });
   return { text: 'OK.' };
 };
@@ -84,4 +86,15 @@ test('people without a consent stamp need the owner\u2019s explicit yes', async 
   await chat('[[allyes]] yes, everyone agreed');
   assert.match(lastToolResult(), /^Queued for the owner's approval/);
   assert.equal((await campaigns()).length, before + 1);
+});
+
+test('send_at: Chief can queue a campaign to start later; a past time queues nothing', async () => {
+  const before = (await campaigns()).length;
+  await chat('[[past]] message everyone next week');
+  assert.match(lastToolResult(), /send time cannot be used.*future.*Nothing was queued/s);
+  assert.equal((await campaigns()).length, before);
+  await chat('[[later]] message everyone in three days');
+  assert.match(lastToolResult(), /^Queued for the owner's approval.*to start .* once approved/s);
+  const list = await campaigns(), c = list.find((x) => x.name === 'Later');
+  assert.ok(c, 'the campaign exists'); assert.equal(c.status, 'awaiting_approval'); assert.ok(c.startAt > Date.now() + 2 * 86400e3);
 });

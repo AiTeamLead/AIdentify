@@ -59,9 +59,22 @@ test('CRM -> Outreach: upload, tick, one prompt box, draft, consent, a campaign 
     await page.locator('[data-out=create]').click();
     await page.getByText('Tick the box to confirm these people agreed').waitFor();
     await page.locator('[data-out-consent]').check();
+    // OUT-SCHED: "Later" enables the date and time and fills tomorrow 9:00; a time in the past is refused
+    assert.equal(await page.locator('[data-out-in="w.startAt"]').isDisabled(), true, 'the time is off while "as soon as I approve it" is chosen');
+    await page.locator('[data-out-when=later]').check();
+    const at = page.locator('[data-out-in="w.startAt"]'); assert.match(await at.inputValue(), /T09:00$/, 'tomorrow 9:00 is the default');
+    await at.fill('2020-01-01T09:00'); await page.locator('[data-out=create]').click();
+    await page.getByText('Pick a start time in the future').waitFor();
+    await page.locator('[data-out-in="w.startAt"]').fill(await at.inputValue().then(() => { const d = new Date(Date.now() + 2 * 86400e3); d.setHours(9, 0, 0, 0); const p = (n) => String(n).padStart(2, '0'); return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + 'T09:00'; }));
     await page.locator('[data-out=create]').click();
     const picker = page.locator('[data-out-sel]'); await picker.waitFor();
     assert.match(await picker.locator('option:checked').innerText(), /Waiting for your approval/, 'the new campaign waits for one approval');
+    await page.getByText(/Scheduled: sending starts/).waitFor();
+    // OUT-TEST: a test to the owner's own number before anything is approved
+    await page.locator('[data-out-in="misc.testto"]').fill('98765 43210');
+    await page.getByRole('button', { name: 'Send me a test' }).click();
+    await page.getByText(/Test sent to 919876543210/).waitFor();
+    await page.getByText('1 test sent').waitFor();
     assert.equal(await page.locator('[role=tab][data-tab=campaigns][aria-selected=true]').count(), 1, 'the campaign is shown under CRM > Campaigns');
     assert.deepEqual(errors, []);
     await ctx.close();

@@ -227,7 +227,11 @@ One flow, same for every industry:
 
 **Bot Mode (Chief).** The owner can do the same by talking to Chief: attach the list (CSV or Excel) and Chief calls `crm_import_contacts` to read it, says what it holds and asks whether the people agreed; after a yes it adds them. Then "message them on WhatsApp: …" makes Chief write the wording and call `outreach_start`, which only queues the campaigns for the owner's approval (audit entry `queued_by_chief`). Chief never sends from chat. The list Chief last read is kept for two hours (so the owner's "yes" in the next message works) and is deleted when the contacts are added or the account is deleted. Bot Mode attachments are limited to about 60,000 characters (roughly 1,000 rows); larger lists go through CRM › Upload contacts.
 
-Not built yet: a test message to the owner before launch; scheduling a campaign for a later time.
+**Merge fields.** `{{name}}` (the person or business in the row; `{{business_name}}` means the same) and `{{sender_name}}` (the business). In a WhatsApp template `{{name}}` is the variable `{{1}}`.
+
+**Start later.** In the wizard the owner picks “As soon as I approve it” or “Later” with a date and time (at most 60 days ahead). The campaign is approved as usual, shows “Scheduled”, and sends nothing before its time (`startAt`; the API takes `startAt` on `/submit`, Chief takes `send_at`). Times in the page are the browser's local time.
+
+**Test message.** On the review step (before approving) “Send me a test” sends the real message to the owner only: email goes to the owner's own account address (never to a typed address), WhatsApp goes to the number the owner types, as the approved template when WhatsApp has approved it, otherwise as plain text, which WhatsApp delivers only if that number wrote to the business in the last 24 hours (the page says so). Five tests per campaign, each written to the campaign's audit trail with the destination masked; a test never counts as a send. `POST /api/outreach/campaigns/:id/test`.
 
 ## What this is not
 

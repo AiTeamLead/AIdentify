@@ -3,6 +3,12 @@
 All notable changes to AaaS are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 and the project uses [Semantic Versioning](https://semver.org/).
 
+## OUT-NAME / OUT-SCHED / OUT-TEST: {{name}}, start later, test message
+- `{{name}}` works as a merge field in email and WhatsApp wording (same value as `{{business_name}}`; one variable `{{1}}` in the WhatsApp template).
+- A campaign can start later: `startAt` on submit (the wizard has “As soon as I approve it / Later”; Chief's `outreach_start` takes `send_at`). Approval works as before; nothing is claimed or sent before the time; the list shows “Scheduled”.
+- “Send me a test” on the review step: one real message to the owner only (own address / typed WhatsApp number), max 5 per campaign, audited with the destination masked. UNVERIFIED with real Meta: a test to a number outside the 24-hour window goes as plain text and fails until WhatsApp approves the template.
+- `test/outreach-extras.test.mjs`, browser steps added to `test/crm-outreach-ui.test.mjs`, a Chief `send_at` test.
+
 ## BOT-FLOW: CRM upload and outreach by conversation with Chief
 - New Chief tools: `crm_import_contacts` (reads an attached CSV/Excel list or a short typed one; adds the people only after the owner says they agreed to be messaged; the list read last is kept two hours so the yes can come in the next message) and `outreach_start` (Chief writes the wording from the owner's words and QUEUES one campaign per channel for approval; audit entry `queued_by_chief`; nothing is sent from chat).
 - Bot Mode attachments accept .xlsx (converted to CSV in the browser). `docs/CHANNELS.md` has a new section on the whole flow.

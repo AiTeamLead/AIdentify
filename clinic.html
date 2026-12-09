@@ -1787,7 +1787,10 @@ function crmContacts(bar) {
 const outActive = () => screen === 'crm' && tabs.crm === 'campaigns';
 const OUT = { loaded: false, loading: false, status: null, list: [], sel: '', d: null, ap: null, view: 'list', filter: '', q: '', page: 1, w: null, edit: null, misc: { optemail: '' }, poll: null, busy: '' };
 // people = [{ name, phone, email }] ticked in the CRM; chans = which channels to use; msgs = { whatsapp: { body }, email: { subject, body } }
-const outWiz = (people = []) => ({ people, chans: [people.some((p) => p.phone) ? 'whatsapp' : '', people.some((p) => p.email) ? 'email' : ''].filter(Boolean), name: '', goal: 'marketing', note: '', msgs: {}, consent: false, busy: '' });
+const outWiz = (people = []) => ({ people, chans: [people.some((p) => p.phone) ? 'whatsapp' : '', people.some((p) => p.email) ? 'email' : ''].filter(Boolean), name: '', goal: 'marketing', note: '', msgs: {}, consent: false, later: false, startAt: '', busy: '' });
+// OUT-SCHED: a campaign shows "Scheduled" while its start time is still ahead; a datetime-local value for the picker
+const outStateOf = (d) => (d.status === 'running' && d.startAt > Date.now() ? 'Scheduled' : OUT_STATE[d.status] || d.status);
+const outLocalIn = (t) => { const d = new Date(t), p = (n) => String(n).padStart(2, '0'); return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + 'T' + p(d.getHours()) + ':' + p(d.getMinutes()); };
 const OUT_STATE = { draft: 'Draft', awaiting_approval: 'Waiting for your approval', awaiting_template: 'Waiting for WhatsApp to approve the message', running: 'Sending', paused: 'Paused', done: 'Finished', cancelled: 'Cancelled' };
 const outPill = (s) => s === 'sent' ? '<span class="pill approved">Sent</span>' : s === 'invalid' ? '<span class="pill rejected">Invalid</span>' : '<span class="pill pending">Pending</span>';
 async function outLoad() {
@@ -1817,7 +1820,7 @@ function outreachPage() {
 }
 function outList() {
   const d = OUT.d, k = d && d.counts;
-  const picker = OUT.list.length ? `<label class="crm-search" style="max-width:420px">Campaign<select class="out-in" data-out-sel aria-label="Campaign">${OUT.list.map((c) => `<option value="${esc(c.id)}" ${c.id === OUT.sel ? 'selected' : ''}>${esc(c.name)} · ${esc(OUT_STATE[c.status] || c.status)} · ${c.counts.sent}/${c.counts.total} sent</option>`).join('')}</select></label>` : '';
+  const picker = OUT.list.length ? `<label class="crm-search" style="max-width:420px">Campaign<select class="out-in" data-out-sel aria-label="Campaign">${OUT.list.map((c) => `<option value="${esc(c.id)}" ${c.id === OUT.sel ? 'selected' : ''}>${esc(c.name)} · ${esc(outStateOf(c))} · ${c.counts.sent}/${c.counts.total} sent</option>`).join('')}</select></label>` : '';
   const top = `<div class="primary-row"><button class="btn big" type="button" data-out="new">+ New campaign</button></div>${picker}`;
   if (!d) return top + '<div class="callout"><b>No campaigns yet.</b><p class="small" style="margin:6px 0 0">Go to <b>Contacts</b>, tick the people you want to reach and press <b>Message ticked people</b>. Chief drafts the message for you.</p></div>';
   const tile = (key, label, n, hint) => `<button class="tile" type="button" data-out="filter" data-f="${key}" ${OUT.filter === key ? 'aria-current="true" style="border-color:var(--blue)"' : ''}><div class="k">${esc(label)}</div><div class="v">${n}</div><div class="hint">${esc(hint)}</div></button>`;
@@ -1828,7 +1831,11 @@ function outList() {
     const samples = (OUT.ap && OUT.ap.samples) || [];
     panel = `<section class="card" style="padding:14px;margin:12px 0"><b>Review before anything is sent</b>
       <p class="small">${d.channel === 'whatsapp' ? `${k.pending} WhatsApp message${k.pending === 1 ? '' : 's'} will go out one at a time from your linked WhatsApp number, at most ${esc(Math.min(L0().perDay, ((OUT.status || {}).waLimits || {}).perDay || 100))} a day.` : `${k.pending} email${k.pending === 1 ? '' : 's'} will go out from ${esc(outBoxName())}, at most ${esc(L0().perDay)} a day.`} Nothing has been sent yet. These are the first ${samples.length || 3} as they will look:</p>
+      ${d.startAt > Date.now() ? `<p class="small"><b>Scheduled:</b> sending starts ${esc(when(new Date(d.startAt).toISOString()))}, after you approve.</p>` : ''}
       ${samples.map((s) => `<article class="draft"><div class="small">To: ${esc(s.to)}</div><b>${esc(s.subject)}</b><p style="white-space:pre-wrap">${esc(s.body)}</p></article>`).join('')}
+      <div class="stack" style="margin:10px 0"><b class="small">Try it on yourself first</b>
+        ${d.channel === 'whatsapp' ? `<label class="small">Your own WhatsApp number<input data-out-in="misc.testto" value="${esc(OUT.misc.testto || '')}" inputmode="tel" autocomplete="tel" placeholder="e.g. 98765 43210"></label>` : `<p class="small" style="margin:0">The test email goes to your own address, from ${esc(outBoxName())}.</p>`}
+        <div><button class="btn-ghost" type="button" data-out="test">Send me a test</button> ${d.tests ? `<span class="small">${d.tests} test${d.tests === 1 ? '' : 's'} sent</span>` : ''}</div></div>
       <div class="row-actions"><button class="btn" type="button" data-out="approve" ${OUT.ap ? '' : 'disabled'}>Approve &amp; start sending</button><button class="btn-ghost" type="button" data-out="decline">Decline</button></div></section>`;
   } else if (d.status === 'draft') {
     panel = `<section class="card" style="padding:14px;margin:12px 0"><b>This campaign is a draft</b><p class="small">Nothing has been sent. Submit it to see samples and approve it.</p>
@@ -1841,13 +1848,13 @@ function outList() {
   const editor = OUT.edit ? `<section class="card stack" style="padding:14px;margin:12px 0"><b>Edit the message</b>
       ${d.channel === 'whatsapp' ? '' : `<label>Subject<input data-out-in="edit.subject" maxlength="200" value="${esc(OUT.edit.subject)}"></label>`}
       <label>Message<textarea data-out-in="edit.body" rows="9" maxlength="${d.channel === 'whatsapp' ? 1000 : 5000}">${esc(OUT.edit.body)}</textarea></label>
-      <p class="small" style="margin:0">Use {{business_name}} and {{sender_name}}. Saving a message that was waiting for approval withdraws that approval.</p>
+      <p class="small" style="margin:0">Use {{name}} for the person and {{sender_name}} for your business. Saving a message that was waiting for approval withdraws that approval.</p>
       <div class="row-actions"><button class="btn" type="button" data-out="save-tpl">Save message</button><button class="btn-ghost" type="button" data-out="edit-cancel">Cancel</button></div></section>` : '';
   const rows = d.rows.map((r) => `<tr><td>${r.n}</td><td><b>${esc(r.name || '—')}</b></td><td>${esc(d.channel === 'whatsapp' ? r.phone : r.email)}</td><td>${outPill(r.status)}</td><td class="small">${r.status === 'sent' && r.sentAt ? esc(when(new Date(r.sentAt).toISOString())) : esc(r.reason || '')}${r.check ? ` <button class="btn-ghost" type="button" data-out="again" data-n="${r.n}">Send again</button>` : ''}</td></tr>`).join('');
   const tabsHtml = [['', 'All', k.total], ['sent', 'Sent', k.sent], ['pending', 'Pending', k.pending], ['invalid', 'Invalid', k.invalid]].map(([id, label, n]) => `<button type="button" role="tab" aria-selected="${OUT.filter === id}" class="${OUT.filter === id ? 'on' : ''}" data-out="filter" data-f="${id}">${label} <span class="badge">${n}</span></button>`).join('');
   return `${top}
-    <h2>${esc(d.name)} <span class="pill ${d.status === 'running' || d.status === 'done' ? 'approved' : d.status === 'cancelled' ? 'rejected' : 'pending'}">${esc(OUT_STATE[d.status] || d.status)}</span></h2>
-    <p class="small">${esc(d.goalLabel)} · ${d.channel === 'whatsapp' ? 'WhatsApp, one at a time' : `Subject: “${esc(d.subject)}”`} · Created${esc(when(new Date(d.createdAt).toISOString()))}${d.sentToday != null ? ` · ${d.sentToday} sent in the last 24 hours` : ''}</p>
+    <h2>${esc(d.name)} <span class="pill ${d.status === 'running' || d.status === 'done' ? 'approved' : d.status === 'cancelled' ? 'rejected' : 'pending'}">${esc(outStateOf(d))}</span></h2>
+    <p class="small">${esc(d.goalLabel)} · ${d.channel === 'whatsapp' ? 'WhatsApp, one at a time' : `Subject: “${esc(d.subject)}”`} ${d.startAt > Date.now() ? ' · Starts ' + esc(when(new Date(d.startAt).toISOString())) : ''} · Created${esc(when(new Date(d.createdAt).toISOString()))}${d.sentToday != null ? ` · ${d.sentToday} sent in the last 24 hours` : ''}</p>
     <div class="kpis" data-out-kpis>${tile('', 'Rows in file', k.total, 'All rows')}${tile('sent', 'Sent', k.sent, 'Delivered to the mail server')}${tile('pending', 'Pending', k.pending, d.etaDays && (d.status === 'running' || d.status === 'paused') ? `about ${d.etaDays} day${d.etaDays === 1 ? '' : 's'} left` : 'Waiting to be sent')}${tile('invalid', 'Invalid', k.invalid, 'Wrong or unreachable email')}</div>
     <div role="progressbar" aria-label="Sent so far" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}" style="height:8px;border-radius:99px;background:rgba(255,255,255,.08);overflow:hidden;margin:-6px 0 12px"><div style="height:100%;width:${pct}%;background:var(--green)"></div></div>
     ${stuck}${panel}${editor}
@@ -1885,7 +1892,10 @@ function outWizard() {
     ${drafted ? `<section class="card stack" style="padding:14px;margin:12px 0"><b>3 · Check the messages</b>
       ${w.chans.map(msgBox).join('<hr>')}
       <label>Campaign name<input data-out-in="w.name" maxlength="80" value="${esc(w.name)}" placeholder="e.g. Diwali offer"></label>
-      <p class="small" style="margin:0">{{business_name}} becomes each person’s name and {{sender_name}} becomes ${esc(st.sender || 'your business name')}.</p>
+      <p class="small" style="margin:0">{{name}} becomes each person’s name and {{sender_name}} becomes ${esc(st.sender || 'your business name')}.</p>
+      <fieldset class="stack" style="border:0;padding:0;margin:0"><legend class="small"><b>When should it start?</b></legend>
+        <label class="row-actions" style="align-items:center"><input type="radio" name="out-when" data-out-when="now" ${w.later ? '' : 'checked'}> As soon as I approve it</label>
+        <label class="row-actions" style="align-items:center"><input type="radio" name="out-when" data-out-when="later" ${w.later ? 'checked' : ''}> Later <input type="datetime-local" data-out-in="w.startAt" value="${esc(w.startAt)}" ${w.later ? '' : 'disabled'} aria-label="Start sending at"></label></fieldset>
       ${waOn ? `<label class="small" style="display:flex;gap:8px;align-items:flex-start"><input type="checkbox" data-out-consent ${w.consent ? 'checked' : ''}> <span>These people agreed to receive WhatsApp messages from my business. WhatsApp can block a number that messages people who did not.</span></label>` : ''}
       <div class="row-actions"><button class="btn" type="button" data-out="create" ${w.busy === 'create' ? 'disabled' : ''}>${w.busy === 'create' ? 'Saving…' : 'Continue to review'}</button><button class="btn-ghost" type="button" data-out="back">Cancel</button></div></section>` : `<div class="row-actions"><button class="btn-ghost" type="button" data-out="back">Cancel</button></div>`}`;
 }
@@ -1913,6 +1923,7 @@ async function outDo(a, b) {
     const w = OUT.w, label = (ch) => (ch === 'whatsapp' ? 'WhatsApp' : 'Email');
     for (const ch of w.chans) if (!w.msgs[ch] || !w.msgs[ch].body) throw new Error('Draft the ' + label(ch) + ' message first.');
     if (w.chans.includes('whatsapp') && !w.consent) throw new Error('Tick the box to confirm these people agreed to receive WhatsApp messages.');
+    let startAt = 0; if (w.later) { startAt = new Date(w.startAt).getTime(); if (!startAt || startAt < Date.now() + 60e3) throw new Error('Pick a start time in the future, or choose “As soon as I approve it”.'); }
     w.busy = 'create'; render();
     try {
       const q = (v) => '"' + String(v || '').replace(/"/g, '""') + '"', base0 = w.name || 'CRM message ' + new Date().toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
@@ -1922,7 +1933,7 @@ async function outDo(a, b) {
         const csv = (wa ? 'Business,Phone' : 'Business,Email') + '\n' + rows.map((p) => q(p.name) + ',' + q(wa ? p.phone : p.email)).join('\n');
         const c = await api('/api/outreach/campaigns', { name: base0 + (w.chans.length > 1 ? ' (' + label(ch) + ')' : ''), goal: w.goal, channel: ch, subject: wa ? '' : m.subject, body: m.body, csv });
         first = first || c.id;
-        await api(`/api/outreach/campaigns/${c.id}/submit`, wa ? { consent: true } : {});
+        await api(`/api/outreach/campaigns/${c.id}/submit`, { ...(wa ? { consent: true } : {}), ...(startAt ? { startAt } : {}) });
       }
       OUT.sel = first; OUT.filter = ''; OUT.q = ''; OUT.page = 1;
       OUT.view = 'list'; OUT.w = null; flash('Review the samples below, then approve to start sending.');
@@ -1930,6 +1941,11 @@ async function outDo(a, b) {
     await outLoad(); return;
   }
   if (a === 'submit') { const wa = OUT.d && OUT.d.channel === 'whatsapp'; if (wa && !confirm('Confirm: these people agreed to receive WhatsApp messages from your business.')) return; await api(base + '/submit', wa ? { consent: true } : {}); flash('Review the samples, then approve.'); await outLoad(); return; }
+  if (a === 'test') {
+    const wa = OUT.d && OUT.d.channel === 'whatsapp';
+    const r = await api(base + '/test', wa ? { to: (OUT.misc.testto || '').trim() } : {});
+    flash('Test sent to ' + r.to + '. ' + (r.left > 0 ? r.left + ' more test' + (r.left === 1 ? '' : 's') + ' allowed for this campaign.' : 'That was the last test for this campaign.')); await outLoad(); return;
+  }
   if (a === 'approve') {
     if (!OUT.ap) return; OUT.busy = 'approve';
     try { const r = await api('/api/agents/approval', { id: OUT.ap.id, decision: 'approve' }); flash(r.approval.status === 'done' ? r.approval.result : 'Not started: ' + (r.approval.result || 'it could not be approved.')); } finally { OUT.busy = ''; }
@@ -1990,6 +2006,12 @@ root.addEventListener('input', (e) => {
 root.addEventListener('change', async (e) => {
   const t = e.target; if (!t || !t.matches) return;
   if (t.matches('[data-out-sel]')) { OUT.sel = t.value; OUT.filter = ''; OUT.q = ''; OUT.page = 1; OUT.edit = null; await outLoad(); return; }
+  if (t.matches('[data-out-when]')) {
+    const w = OUT.w; if (!w) return;
+    w.later = t.dataset.outWhen === 'later';
+    if (w.later && !w.startAt) { const d = new Date(); d.setDate(d.getDate() + 1); d.setHours(9, 0, 0, 0); w.startAt = outLocalIn(d.getTime()); }
+    render(); return;
+  }
   if (t.matches('[data-out-chan]')) {
     const w = OUT.w; if (!w) return;
     const v = t.dataset.outChan; w.chans = w.chans.filter((x) => x !== v); if (t.checked) w.chans.push(v); render(); return;
