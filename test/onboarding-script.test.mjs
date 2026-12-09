@@ -22,17 +22,22 @@ async function boot() {
 }
 async function run(say, tok, lines) { let r; for (const l of lines) { r = await say(tok, l); assert.equal(r.status, 200, l + ' -> ' + JSON.stringify(r.d)); } return r; }
 
-test('the script: nine steps in a fixed order, and each one has a question, a hint line and its own input placeholder', () => {
-  assert.deepEqual(STEPS, ['role', 'biz', 'locations', 'services', 'offers', 'audience', 'phone', 'web', 'confirm']);
-  assert.equal(TOTAL, 8);
+test('the script: the link comes before services, seven questions in a fixed order, and each has a question, a hint line and its own input placeholder', () => {
+  assert.deepEqual(STEPS, ['role', 'biz', 'locations', 'web', 'found', 'services', 'audience', 'goal', 'confirm']);
+  assert.equal(TOTAL, 7);
   const seen = new Set();
-  for (const id of STEPS.filter((x) => x !== 'confirm')) {
+  for (const id of STEPS.filter((x) => x !== 'confirm' && x !== 'found')) {
     const lines = ask(id, { role: 'dental' }, L);
     assert.ok(lines.length >= 2, id + ' has a question and a hint line');
     assert.match(lines[0], /\?$/, id + ': the first line is the question'); assert.ok(lines[1].length > 20, id + ': the hint says how to answer');
     const ph = placeholder(id, { role: 'dental' }, L); assert.ok(ph && ph !== 'Type your answer…', id + ' placeholder'); assert.ok(!seen.has(ph), 'placeholders differ per step'); seen.add(ph);
   }
-  for (const id of ['phone', 'web']) assert.match(ask(id, {}, L).join(' '), /skip/i, id + ' is optional and says so');
+  for (const id of ['phone', 'web', 'goal']) assert.match(ask(id, {}, L).join(' '), /skip/i, id + ' is optional and says so');
+  // the "found" card says where each line came from, and asks the owner to confirm it
+  const card = ask('found', { found: { f: { services: ['Check-up'], phone: '9876543210', rating: 4.7, ratings: 212 }, s: { services: 'website', phone: 'google' } } }, L);
+  assert.match(card[0], /Services: Check-up \(from your website\)/); assert.match(card[0], /Phone: \+91 9876543210 \(from Google\)/); assert.match(card[0], /Google rating: 4\.7 \(212 reviews\)/);
+  assert.match(card[1], /yes/i);
+  assert.match(ask('web', { g: 1 }, L).join(' '), /google/i); assert.doesNotMatch(ask('web', { g: 0 }, L).join(' '), /google/i, 'Google is offered only when the server has it');
 });
 
 test('the first question is neutral for everyone; the "came in through" wording only appears for a real industry page', () => {
@@ -73,16 +78,18 @@ test('a whole conversation: "hyd and vizag" is saved as Hyderabad and Visakhapat
   try {
     const a = await account();
     const first = await say(a.tok, '');
-    assert.match(text(first), /What kind of business do you run\?/); assert.match(text(first), /8 (short )?questions/i); assert.equal(first.d.progress.of, 8);
+    assert.match(text(first), /What kind of business do you run\?/); assert.match(text(first), /website or Instagram/i); assert.equal(first.d.progress.of, 7);
     assert.ok(first.d.placeholder && first.d.placeholder !== 'Type your answer…', 'the route returns the placeholder for the box');
     let r = await run(say, a.tok, ['dental clinic', 'Smile Care']);
     r = await say(a.tok, 'hyd and vizag');
-    assert.equal(r.d.step, 'services'); assert.match(text(r), /Got it: Hyderabad, Visakhapatnam\./); assert.match(text(r), /I read “hyd” as Hyderabad/); assert.match(text(r), /I read “vizag” as Visakhapatnam/);
-    r = await run(say, a.tok, ['Root canal treatment, Scaling and cleaning', 'none', 'Families']);
-    assert.equal(r.d.step, 'phone'); assert.match(text(r), /10-digit/);
-    r = await say(a.tok, 'my number is +91 98765 43210'); assert.equal(r.d.step, 'web');
-    r = await say(a.tok, 'www.smilecare.in'); assert.equal(r.d.step, 'confirm');
-    assert.match(text(r), /Where: Hyderabad, Visakhapatnam/); assert.match(text(r), /Phone: \+91 9876543210/); assert.match(text(r), /Website: https:\/\/www\.smilecare\.in/);
+    assert.equal(r.d.step, 'web'); assert.match(text(r), /Got it: Hyderabad, Visakhapatnam\./); assert.match(text(r), /I read “hyd” as Hyderabad/); assert.match(text(r), /I read “vizag” as Visakhapatnam/);
+    r = await say(a.tok, 'www.smilecare.in'); assert.equal(r.d.step, 'services', 'the page could not be read here, so Chief asks instead'); assert.match(text(r), /ask you the details/);
+    r = await run(say, a.tok, ['Root canal treatment, Scaling and cleaning', 'Families']);
+    assert.equal(r.d.step, 'goal');
+    r = await say(a.tok, 'more repeat patients'); assert.equal(r.d.step, 'confirm');
+    r = await say(a.tok, 'change phone'); assert.equal(r.d.step, 'phone'); assert.match(text(r), /10-digit/);
+    r = await say(a.tok, 'my number is +91 98765 43210'); assert.equal(r.d.step, 'confirm');
+    assert.match(text(r), /Where: Hyderabad, Visakhapatnam/); assert.match(text(r), /Goal: more repeat patients/); assert.match(text(r), /Phone: \+91 9876543210/); assert.match(text(r), /Website: https:\/\/www\.smilecare\.in/);
     const done = await say(a.tok, 'yes'); assert.equal(done.d.done, true, JSON.stringify(done.d));
     const c = (await s.api('/api/clinic', undefined, a.tok)).d;
     assert.equal(c.city, 'Hyderabad, Visakhapatnam'); assert.deepEqual(c.profile.locations, ['Hyderabad', 'Visakhapatnam']);
@@ -97,7 +104,7 @@ test('an unsure city is asked about: "hydrabad" -> "Did you mean Hyderabad?"; ye
     await run(say, a.tok, ['', 'dental clinic', 'Smile Care']);
     let r = await say(a.tok, 'hydrabad, pune');
     assert.equal(r.d.step, 'locations2'); assert.match(text(r), /Did you mean Hyderabad\?/);
-    r = await say(a.tok, 'yes'); assert.equal(r.d.step, 'services'); assert.match(text(r), /Got it: Hyderabad, Pune\./);
+    r = await say(a.tok, 'yes'); assert.equal(r.d.step, 'web'); assert.match(text(r), /Got it: Hyderabad, Pune\./);
     // back to the cities, and say no to the guess
     r = await say(a.tok, 'change cities'); r = await say(a.tok, 'hydrabad');
     assert.equal(r.d.step, 'locations2');
@@ -120,13 +127,15 @@ test('the optional steps: skip leaves them empty; a bad phone or link gets the f
   const { s, account, say } = await boot();
   try {
     const a = await account();
-    await run(say, a.tok, ['', 'dental clinic', 'Smile Care', 'Pune', 'Check-up', 'none', 'Families']);
-    let r = await say(a.tok, '12345'); assert.equal(r.d.step, 'phone'); assert.match(text(r), /Let’s try that again/); assert.ok(text(r).includes('10 digits'));
+    await run(say, a.tok, ['', 'dental clinic', 'Smile Care', 'Pune']);
+    let r = await say(a.tok, 'smilecare'); assert.equal(r.d.step, 'web'); assert.ok(text(r).includes(R.MSG.website)); assert.match(text(r), /Let’s try that again/);
+    r = await say(a.tok, "I don't have one yet"); assert.equal(r.d.step, 'services'); assert.match(text(r), /ask you the details/);
+    r = await run(say, a.tok, ['Check-up', 'Families']); assert.equal(r.d.step, 'goal');
+    r = await say(a.tok, 'skip'); assert.equal(r.d.step, 'confirm'); assert.match(text(r), /Phone: not added/); assert.match(text(r), /Website: not added/);
+    r = await say(a.tok, 'change phone'); assert.equal(r.d.step, 'phone');
+    r = await say(a.tok, '12345'); assert.equal(r.d.step, 'phone'); assert.match(text(r), /Let’s try that again/); assert.ok(text(r).includes('10 digits'));
     r = await say(a.tok, '5876543210'); assert.equal(r.d.step, 'phone'); assert.match(text(r), /6, 7, 8 or 9/);
-    r = await say(a.tok, 'skip'); assert.equal(r.d.step, 'web'); assert.match(text(r), /add it later|Settings/i);
-    r = await say(a.tok, 'smilecare'); assert.equal(r.d.step, 'web'); assert.ok(text(r).includes(R.MSG.website)); assert.match(text(r), /Let’s try that again/);
-    r = await say(a.tok, "I don't have one yet"); assert.equal(r.d.step, 'confirm'); assert.match(text(r), /Phone: not added/); assert.match(text(r), /Website: not added/);
-    r = await say(a.tok, 'change phone'); assert.equal(r.d.step, 'phone'); r = await say(a.tok, '9876543210'); assert.equal(r.d.step, 'confirm'); assert.match(text(r), /Phone: \+91 9876543210/);
+    r = await say(a.tok, '9876543210'); assert.equal(r.d.step, 'confirm'); assert.match(text(r), /Phone: \+91 9876543210/);
     const done = await say(a.tok, 'yes'); assert.equal(done.d.done, true);
     const c = (await s.api('/api/clinic', undefined, a.tok)).d; assert.equal(c.profile.website || '', '');
   } finally { await s.stop(); }

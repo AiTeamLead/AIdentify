@@ -34,7 +34,7 @@ test('a whole conversation with no AI key at all (keyyy on the server) creates t
     assert.equal(first.status, 200, JSON.stringify(first.d));
     assert.equal(first.d.done, false); assert.equal(first.d.step, 'role');
     assert.match(text(first), /Chief/); assert.match(text(first), /what kind of business/i);
-    const r = await run(say, a.tok, ['I run a dental clinic', 'Smile Care', 'Hyderabad, Secunderabad', 'Root canal treatment, Scaling and cleaning', 'Free consultation', 'Families, Working professionals', 'skip', 'skip']);
+    const r = await run(say, a.tok, ['I run a dental clinic', 'Smile Care', 'Hyderabad, Secunderabad', 'skip', 'Root canal treatment, Scaling and cleaning', 'Families, Working professionals', 'skip']);
     assert.equal(r.d.step, 'confirm'); assert.match(text(r), /Smile Care/); assert.match(text(r), /Root canal treatment/);
     const done = await say(a.tok, 'yes');
     assert.equal(done.status, 200, JSON.stringify(done.d));
@@ -42,7 +42,7 @@ test('a whole conversation with no AI key at all (keyyy on the server) creates t
     assert.equal(done.d.clinic.role, 'dental'); assert.equal(done.d.clinic.biz, 'Smile Care');
     // the stored account is the same as the old two-call flow with the same answers
     const b = await account();
-    const old = { biz: 'Smile Care', locations: ['Hyderabad', 'Secunderabad'], services: ['Root canal treatment', 'Scaling and cleaning'], audience: ['Families', 'Working professionals'], offers: ['Free consultation'], final: true, role: 'dental' };
+    const old = { biz: 'Smile Care', locations: ['Hyderabad', 'Secunderabad'], services: ['Root canal treatment', 'Scaling and cleaning'], audience: ['Families', 'Working professionals'], offers: [], final: true, role: 'dental' };
     assert.equal((await s.api('/api/clinic/profile', old, b.tok)).status, 200);
     assert.equal((await s.api('/api/clinic/role', { role: 'dental' }, b.tok)).status, 200);
     const A = (await s.api('/api/clinic', undefined, a.tok)).d, B = (await s.api('/api/clinic', undefined, b.tok)).d;
@@ -64,13 +64,12 @@ test('bad answers: Chief says what is wrong with the same words the old form use
     r = await say(a.tok, 'Smile Care'); assert.equal(r.d.step, 'locations');
     r = await say(a.tok, 'Hyderabad 500081'); assert.equal(r.d.step, 'locations'); assert.ok(text(r).includes(R.MSG.location));
     r = await say(a.tok, 'Qwxzt'); assert.equal(r.d.step, 'locations');
-    r = await say(a.tok, 'Hyderabad'); assert.equal(r.d.step, 'services');
+    r = await say(a.tok, 'Hyderabad'); assert.equal(r.d.step, 'web');
+    r = await say(a.tok, 'skip'); assert.equal(r.d.step, 'services');
     r = await say(a.tok, 'asdf'); assert.equal(r.d.step, 'services'); assert.ok(text(r).includes(R.MSG.nonsense));
     r = await say(a.tok, 'Facial, Haircut'); assert.equal(r.d.step, 'services'); assert.match(text(r), /doesn’t fit a dental clinic/);
     r = await say(a.tok, Array.from({ length: 25 }, (_, i) => 'Service ' + 'abcdefghijklmnopqrstuvwxy'[i]).join(', ')); assert.equal(r.d.step, 'services'); assert.ok(text(r).includes(R.MSG.serviceMax));
-    r = await say(a.tok, 'Check-up'); assert.equal(r.d.step, 'offers');
-    r = await say(a.tok, 'yes'); assert.equal(r.d.step, 'offers', '"yes" is not an offer');
-    r = await say(a.tok, 'none'); assert.equal(r.d.step, 'audience');
+    r = await say(a.tok, 'Check-up'); assert.equal(r.d.step, 'audience');
     r = await say(a.tok, '555'); assert.equal(r.d.step, 'audience');
   } finally { await s.stop(); }
 });
@@ -80,17 +79,18 @@ test('lists: services and customers keep "and" inside an item; places split on "
   try {
     const a = await account();
     await run(say, a.tok, ['', 'salon', 'Glow Studio']);
-    let r = await say(a.tok, 'Hyderabad and Secunderabad & Pune'); assert.equal(r.d.step, 'services'); assert.match(text(r), /Hyderabad, Secunderabad, Pune/);
-    r = await say(a.tok, 'Manicure and pedicure, Haircut'); assert.equal(r.d.step, 'offers');
-    r = await say(a.tok, 'none'); assert.equal(r.d.step, 'audience');
-    r = await say(a.tok, 'Brides and grooms, Working professionals'); assert.equal(r.d.step, 'phone'); await say(a.tok, 'skip'); r = await say(a.tok, 'skip'); assert.equal(r.d.step, 'confirm');
+    let r = await say(a.tok, 'Hyderabad and Secunderabad & Pune'); assert.equal(r.d.step, 'web'); assert.match(text(r), /Hyderabad, Secunderabad, Pune/);
+    r = await say(a.tok, 'skip'); assert.equal(r.d.step, 'services');
+    r = await say(a.tok, 'Manicure and pedicure, Haircut'); assert.equal(r.d.step, 'audience');
+    r = await say(a.tok, 'Brides and grooms, Working professionals'); assert.equal(r.d.step, 'goal'); r = await say(a.tok, 'skip'); assert.equal(r.d.step, 'confirm');
     assert.match(text(r), /Manicure and pedicure, Haircut/); assert.match(text(r), /Brides and grooms, Working professionals/);
     assert.match(text(r), /Where: Hyderabad, Secunderabad, Pune/);
     // lead-in words are tolerated
     const b = await account();
     await run(say, b.tok, ['', 'salon', 'my business is called Glow Studio']);
-    r = await say(b.tok, 'we work in Hyderabad'); assert.equal(r.d.step, 'services'); assert.match(text(r), /Got it: Hyderabad\./);
-    r = await say(b.tok, 'we offer Haircut, Facial'); assert.equal(r.d.step, 'offers'); assert.match(text(r), /2 services/);
+    r = await say(b.tok, 'we work in Hyderabad'); assert.equal(r.d.step, 'web'); assert.match(text(r), /Got it: Hyderabad\./);
+    await say(b.tok, 'skip');
+    r = await say(b.tok, 'we offer Haircut, Facial'); assert.equal(r.d.step, 'audience'); assert.match(text(r), /2 services/);
   } finally { await s.stop(); }
 });
 
@@ -102,8 +102,8 @@ test('resume: closing the page and signing in again (a new session) asks the sam
     const login = await s.api('/api/auth/login', { email: a.email, password: PW });
     assert.equal(login.status, 200);
     const back = await say(login.d.token, '');
-    assert.equal(back.d.step, 'services'); assert.match(text(back), /Welcome back/); assert.match(text(back), /what do you offer/i);
-    const r = await run(say, login.d.token, ['Site visits, Resale', 'none', 'Home buyers', 'skip', 'skip']);
+    assert.equal(back.d.step, 'web'); assert.match(text(back), /Welcome back/); assert.match(text(back), /website or Instagram/i);
+    const r = await run(say, login.d.token, ['skip', 'Site visits, Resale', 'Home buyers', 'skip']);
     assert.equal(r.d.step, 'confirm'); assert.match(text(r), /Prime Homes/); assert.match(text(r), /Pune/);
     const GET = await s.api('/api/clinic/onboard', undefined, login.d.token);
     assert.equal(GET.status, 200); assert.equal(GET.d.step, 'confirm');
@@ -120,7 +120,7 @@ test('a page opened on an industry URL asks "You came in through our … page. I
     const b = await account();
     await say(b.tok, '', 'dental');
     r = await say(b.tok, 'we run a digital marketing agency'); assert.equal(r.d.step, 'biz'); assert.match(text(r), /digital marketing agency/i);
-    await run(say, b.tok, ['Reach Co', 'Pune', 'SEO, Google Ads', 'none', 'Startups and founders', 'skip', 'skip']);
+    await run(say, b.tok, ['Reach Co', 'Pune', 'skip', 'SEO, Google Ads', 'Startups and founders', 'skip']);
     const done = await say(b.tok, 'yes');
     assert.equal(done.d.clinic.role, 'marketing', 'what they typed wins over the URL');
   } finally { await s.stop(); }
@@ -132,9 +132,9 @@ test('an industry that is not in the list becomes "other" with what the owner ty
     const a = await account();
     await say(a.tok, '');
     let r = await say(a.tok, 'bakery'); assert.equal(r.d.step, 'biz'); assert.match(text(r), /bakery/i);
-    await run(say, a.tok, ['Sweet Tooth', 'Pune']);
+    await run(say, a.tok, ['Sweet Tooth', 'Pune', 'skip']);
     r = await say(a.tok, ''); assert.match(text(r), /Birthday cakes/, 'the bakery kit gives the examples');
-    await run(say, a.tok, ['Birthday cakes, Cupcakes', 'none', 'Families', 'skip', 'skip']);
+    await run(say, a.tok, ['Birthday cakes, Cupcakes', 'Families', 'skip']);
     const done = await say(a.tok, 'yes');
     assert.equal(done.status, 200, JSON.stringify(done.d));
     assert.equal(done.d.clinic.role, 'other'); assert.equal(done.d.clinic.profile.businessType, 'bakery');
@@ -163,8 +163,8 @@ test('back, start over, change …, and "change industry" keep what still fits',
     const a = await account();
     await run(say, a.tok, ['', 'dental clinic', 'Smile Care', 'Hyderabad']);
     let r = await say(a.tok, 'back'); assert.equal(r.d.step, 'locations');
-    r = await say(a.tok, 'Pune'); assert.equal(r.d.step, 'services');
-    await run(say, a.tok, ['Check-up, Fillings', 'none', 'Families']);
+    r = await say(a.tok, 'Pune'); assert.equal(r.d.step, 'web');
+    await run(say, a.tok, ['skip', 'Check-up, Fillings', 'Families']);
     r = await say(a.tok, 'change cities'); assert.equal(r.d.step, 'locations');
     r = await say(a.tok, 'Mumbai'); assert.equal(r.d.step, 'confirm', 'a change goes straight back to the brief'); assert.match(text(r), /Where: Mumbai/);
     r = await say(a.tok, 'change industry'); assert.equal(r.d.step, 'role');
@@ -182,7 +182,7 @@ test('after the team exists the route answers "done" and never throws, messages 
   try {
     assert.equal((await s.api('/api/clinic/onboard', { message: 'hi' })).status, 401);
     const a = await account();
-    await run(say, a.tok, ['', 'dental clinic', 'Smile Care', 'Pune', 'Check-up', 'none', 'Families', 'skip', 'skip', 'yes']);
+    await run(say, a.tok, ['', 'dental clinic', 'Smile Care', 'Pune', 'skip', 'Check-up', 'Families', 'skip', 'yes']);
     const again = await say(a.tok, 'anything');
     assert.equal(again.status, 200, JSON.stringify(again.d)); assert.equal(again.d.done, true); assert.ok(again.d.clinic.role);
     const g = await s.api('/api/clinic/onboard', undefined, a.tok); assert.equal(g.status, 200); assert.equal(g.d.done, true);
@@ -222,4 +222,73 @@ test('an answer typed as the very first message (the opening request never arriv
     const g = await say(b.tok, '12345');
     assert.equal(g.d.step, 'type', 'a number is not a kind of business'); assert.match(text(g), /could not tell what kind of business/i);
   } finally { await s.stop(); }
+});
+
+// ---------- ONB-9.3: the link is read, Chief shows what it found, the owner confirms ----------
+// The step machine is driven directly with stub lookups, so these never touch the network.
+async function drive(io, lines, ob = null) {
+  let r;
+  for (const l of lines) { r = await turn(ob, l, io); ob = r.ob; }
+  return r;
+}
+const say9 = (r) => r.say.join('\n');
+const SITE_FACTS = { ok: true, source: 'website', facts: { services: ['Root canal treatment', 'Teeth whitening'], audience: ['Families'], phone: '9876543210', about: 'Family dental clinic.' } };
+const HEAD = ['', 'dental clinic', 'Smile Care', 'Pune'];
+
+test('a link that can be read shows a card with the source on each line; "yes" fills services and customers, so only the goal is left to ask', async () => {
+  const io = { enrich: async () => SITE_FACTS, google: false };
+  let r = await drive(io, [...HEAD, 'www.smilecare.example']);
+  assert.equal(r.ob.step, 'found'); assert.deepEqual(r.progress, { n: 4, of: 7 }, 'the card belongs to the link question');
+  assert.match(say9(r), /Services: Root canal treatment, Teeth whitening \(from your website\)/); assert.match(say9(r), /Phone: \+91 9876543210 \(from your website\)/);
+  r = await turn(r.ob, 'huh?', io); assert.equal(r.ob.step, 'found', 'anything else asks again');
+  r = await turn(r.ob, 'yes', io);
+  assert.equal(r.ob.step, 'goal', 'services and customers were read, so they are not asked again'); assert.deepEqual(r.ob.services, ['Root canal treatment', 'Teeth whitening']); assert.equal(r.ob.phone, '9876543210');
+  assert.equal(r.ob.web, 'https://www.smilecare.example');
+  r = await turn(r.ob, 'more repeat patients', io); assert.equal(r.ob.step, 'confirm'); assert.match(say9(r), /Goal: more repeat patients/); assert.match(say9(r), /Website: https:\/\/www\.smilecare\.example/);
+  let got; r = await turn(r.ob, 'yes', { ...io, finish: async (a) => { got = a; return { clinic: {} }; } });
+  assert.equal(r.done, true); assert.equal(got.goal, 'more repeat patients'); assert.equal(got.phone, '9876543210'); assert.equal(got.about, 'Family dental clinic.'); assert.deepEqual(got.audience, ['Families']);
+});
+
+test('"no" ignores what was read and asks the usual questions; a link that fails to read never blocks onboarding', async () => {
+  const ok = { enrich: async () => SITE_FACTS };
+  let r = await drive(ok, [...HEAD, 'www.smilecare.example', 'no']);
+  assert.equal(r.ob.step, 'services'); assert.equal(r.ob.services, undefined); assert.equal(r.ob.phone, undefined); assert.match(say9(r), /ignore that/);
+  for (const enrich of [async () => { throw new Error('boom'); }, async () => ({ ok: false, reason: 'unreachable' }), () => { throw new Error('sync boom'); }, undefined]) {
+    r = await drive({ enrich }, [...HEAD, 'www.smilecare.example']);
+    assert.equal(r.ob.step, 'services'); assert.match(say9(r), /ask you the details/); assert.equal(r.ob.web, 'https://www.smilecare.example', 'the link is still kept');
+  }
+});
+
+test('Google: offered only when the server has it; it adds address, hours and rating; the page leads on services; typed answers are never overwritten', async () => {
+  const places = async (biz, city) => ({ ok: true, facts: { address: '12 Road No 3, Pune', hours: 'Mon: 9-6', phone: '9000000001', rating: 4.7, ratings: 212, website: 'https://smilecare.example/' }, seen: [biz, city] });
+  let seen; const p = async (b, c) => { seen = [b, c]; return places(b, c); };
+  let r = await drive({ google: false, places: p }, [...HEAD, 'google']);
+  assert.equal(r.ob.step, 'web'); assert.match(say9(r), /can’t look you up on Google/); assert.equal(seen, undefined, 'no lookup without the feature');
+  r = await drive({ google: true, places: p, enrich: async () => SITE_FACTS }, [...HEAD, 'google']);
+  assert.deepEqual(seen, ['Smile Care', 'Pune'], 'looked up by name and first city');
+  assert.equal(r.ob.step, 'found'); assert.match(say9(r), /Address: 12 Road No 3, Pune \(from Google\)/); assert.match(say9(r), /Google rating: 4\.7 \(212 reviews\)/);
+  assert.equal(r.ob.web, 'https://smilecare.example/', 'with no link given, the website Google knows is used');
+  r = await drive({ google: true, places: p, enrich: async () => SITE_FACTS }, [...HEAD, 'www.smilecare.example']);
+  assert.match(say9(r), /Phone: \+91 9000000001 \(from Google\)/, 'Google leads on the phone number'); assert.match(say9(r), /Services: .*\(from your website\)/);
+  r = await turn(r.ob, 'yes', {}); assert.equal(r.ob.address, '12 Road No 3, Pune'); assert.equal(r.ob.web, 'https://www.smilecare.example', 'the link the owner typed wins');
+  // an answer already typed is kept: change services first, then accept the card
+  r = await drive({ google: false, enrich: async () => SITE_FACTS }, [...HEAD, 'www.smilecare.example', 'change services']);
+  assert.equal(r.ob.step, 'services'); assert.equal(r.ob.returnTo, 'confirm'); assert.equal(r.ob.phone, '9876543210', 'saying "change services" also accepts the rest of the card');
+  r = await turn(r.ob, 'Braces', {}); assert.equal(r.ob.step, 'confirm'); assert.deepEqual(r.ob.services, ['Braces']);
+});
+
+test('skip, back and start over work across the new steps, and resuming the card shows it again', async () => {
+  const io = { enrich: async () => SITE_FACTS };
+  let r = await drive(io, [...HEAD, 'skip']); assert.equal(r.ob.step, 'services'); assert.equal(r.ob.web, '');
+  r = await turn(r.ob, 'back', io); assert.equal(r.ob.step, 'web');
+  r = await turn(r.ob, 'www.smilecare.example', io); assert.equal(r.ob.step, 'found');
+  r = await turn(r.ob, '', io); assert.equal(r.ob.step, 'found'); assert.match(say9(r), /Here is what I found/); // resume with no text
+  r = await turn(r.ob, 'back', io); assert.equal(r.ob.step, 'web', 'back from the card goes to the link question');
+  r = await turn(r.ob, 'www.smilecare.example', io); r = await turn(r.ob, 'yes', io); assert.equal(r.ob.step, 'goal');
+  r = await turn(r.ob, 'back', io); assert.equal(r.ob.step, 'audience');
+  r = await turn(r.ob, 'start over', io); assert.equal(r.ob.step, 'role'); assert.equal(r.ob.found, undefined);
+  // goal: optional; a bad one gets the fixed message and the same question
+  r = await drive({}, [...HEAD, 'skip', 'Check-up', 'Families']); assert.equal(r.ob.step, 'goal');
+  r = await turn(r.ob, 'x', {}); assert.equal(r.ob.step, 'goal'); assert.ok(say9(r).includes(R.MSG.goal));
+  r = await turn(r.ob, 'skip', {}); assert.equal(r.ob.step, 'confirm'); assert.doesNotMatch(say9(r), /Goal:/);
 });
