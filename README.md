@@ -72,8 +72,10 @@ cp .env.example .env          # add an AI key, a SESSION_SECRET and a strong ADM
 docker compose up -d --build  # http://localhost:3000, data kept in the aidentify-data volume
 ```
 
-Limits: the image does not include Chrome, so the Browser and Research agents' real browser, the owner sign-in window
-and the remote browser are off in Docker. Everything else (agents, connectors, Slack, boards, routines) works.
+The image includes Chromium (`BROWSER_EXECUTABLE=/usr/bin/chromium`), so the Browser and Research agents' real browser and
+the in-app sign-in window work on a server. The remote browser (Slack `open browser`) is still off in Docker because it needs
+Xvfb and noVNC. If Chromium logs "No usable sandbox" on your host, run the container with
+`security_opt: [seccomp:unconfined]` (or open an issue: the sandbox is a security feature, so it is not switched off by default). After pulling this change, rebuild: `docker compose up -d --build` (data stays in the volume).
 
 ### First run
 
