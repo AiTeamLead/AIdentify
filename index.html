@@ -1033,6 +1033,7 @@ h2{font-size:20px}
 <div id="modal"></div><div id="toast"></div>
 
 <script src="/agent-catalog.js"></script>
+<script src="/wa-signup.js"></script>
 <script>
 // Linear text helpers (no backtracking regular expressions; SonarQube S5852)
 const TXT={
@@ -3230,10 +3231,13 @@ function wpWaStrip(){if(!SYNC.token)return '';if(!wpWa){setTimeout(wpWaLoad,0);r
 function wpWaBody(){const w=wpWa||{};
   if(w.error)return `<p class="err">${esc(w.error)}</p>`;
   if(w.connected)return `<p><b>Connected</b> · number id ending ${esc(String(w.phone_number_id||'').slice(-4))}</p><p class="muted">Customer messages land in Front Desk › Enquiries. Replies and campaigns go out only after you approve them. People who have not written to you in the last 24 hours can only receive a template approved by WhatsApp.</p><button type="button" class="btn gh sm" data-act="wpWaOff">Disconnect WhatsApp</button>`;
-  return `<p>Paste the values from your Meta app (WhatsApp › API setup). Messages go out from your own business number.</p><form id="wpWaForm"><label>Phone number ID<input name="phone_number_id" required inputmode="numeric" autocomplete="off"></label><label>WhatsApp Business Account ID<input name="waba_id" inputmode="numeric" autocomplete="off"></label><label>Access token<input name="access_token" required type="password" autocomplete="off"></label><label>App secret<input name="app_secret" required type="password" autocomplete="off"></label><button class="btn dk sm">Connect WhatsApp</button></form><p class="err" id="wpWaErr" role="status"></p>`}
+  const emb=w.embedded||{},form=`<form id="wpWaForm"><label>Phone number ID<input name="phone_number_id" required inputmode="numeric" autocomplete="off"></label><label>WhatsApp Business Account ID<input name="waba_id" inputmode="numeric" autocomplete="off"></label><label>Access token<input name="access_token" required type="password" autocomplete="off"></label><label>App secret<input name="app_secret" required type="password" autocomplete="off"></label><button class="btn dk sm">Connect WhatsApp</button></form>`;
+  return emb.enabled?`<p>Press Connect, log in with Facebook, choose your WhatsApp Business account and verify your number with the code WhatsApp sends. Nothing to copy or paste.</p><button type="button" class="btn dk" data-act="wpWaConnect">Connect WhatsApp</button><details style="margin-top:12px"><summary>Advanced: paste credentials instead</summary>${form}</details><p class="err" id="wpWaErr" role="status"></p>`
+    :`<p>Paste the values from your Meta app (WhatsApp › API setup). Messages go out from your own business number.</p>${form}<p class="err" id="wpWaErr" role="status"></p>`}
 function wpWaPaint(){const b=$('#wpWaBody');if(b){b.innerHTML=wpWaBody();const f=$('#wpWaForm');if(f)f.onsubmit=wpWaSave}}
 function wpWaOpen(){$('#modal').innerHTML=`<div class="ov" id="ov"><div class="modal" role="dialog" aria-modal="true" aria-label="Connect WhatsApp" style="max-width:460px"><header style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px"><h2>WhatsApp</h2><button type="button" class="ib" data-act="close" aria-label="Close">${ic('close')}</button></header><div id="wpWaBody">${wpWaBody()}</div></div></div>`;wpWaPaint();wpWaLoad()}
 async function wpWaSave(e){e.preventDefault();const fd=new FormData(e.target),err=$('#wpWaErr');try{await SYNC.api('/api/channels/whatsapp',{phone_number_id:fd.get('phone_number_id'),waba_id:fd.get('waba_id'),access_token:fd.get('access_token'),app_secret:fd.get('app_secret')});await wpWaLoad();say('WhatsApp connected.')}catch(x){if(err)err.textContent=x.message||'WhatsApp did not connect'}}
+async function wpWaConnect(){const err=$('#wpWaErr');if(err)err.textContent='';try{const got=await window.WASignup.run((wpWa||{}).embedded);await SYNC.api('/api/channels/whatsapp/embedded',got);await wpWaLoad();say('WhatsApp connected.')}catch(x){if(err)err.textContent=x.message||'WhatsApp did not connect';else say(x.message||'WhatsApp did not connect')}}
 async function wpWaOff(){if(!confirm('Disconnect WhatsApp? Chief stops reading and sending on this number.'))return;try{await SYNC.api('/api/channels/disconnect',{which:'whatsapp'});say('WhatsApp disconnected.')}catch(e){say(e.message)}await wpWaLoad()}
 // "Your agents can use N apps · via Composio · Manage" under the welcome, as in open-dot
 function wpAppsStrip(){if(!SYNC.token||!wpCnSrv)return '';const L=wpCnLive().filter(x=>!x.custom),cx=wpCnSrv.composio||wpCnSrv.account;if(!L.length&&!cx)return '';
@@ -5132,7 +5136,7 @@ function wpAct(act,t,ev){
   else if(act==='wpCnAdd')wpCnAdd(t.dataset.k);
   else if(act==='wpGoogleGo'){LS.set(wpGKey(),'o');wpCnAdd(t.dataset.k)}
   else if(act==='wpGoogleNo'){LS.set(wpGKey(),'1');if(wpCnSrv)wpCnSrv.prompts={...(wpCnSrv.prompts||{}),google:Date.now()};wpGoogleRepaint();SYNC.api('/api/connectors/prompt',{id:'google'}).catch(()=>{})}
-  else if(act==='wpApps')wpAppsOpen();else if(act==='wpWa')wpWaOpen();else if(act==='wpWaOff')wpWaOff();
+  else if(act==='wpApps')wpAppsOpen();else if(act==='wpWa')wpWaOpen();else if(act==='wpWaOff')wpWaOff();else if(act==='wpWaConnect')wpWaConnect();
   else if(act==='wpApTab'){wpAp.tab=t.dataset.t;wpApLoad()}
   else if(act==='wpApCat'){wpAp.cat=t.dataset.c;wpAp.tab='all';wpApLoad();const mm=$('#apMain');mm&&mm.scrollTo({top:0})}
   else if(act==='wpApInfo')wpApInfo(t.dataset.s);

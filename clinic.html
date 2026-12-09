@@ -604,6 +604,7 @@ input:focus, select:focus, textarea:focus { outline:none; border-color:var(--pri
 <body>
 <div id="root"></div>
 <script src="/onboarding-rules.js"></script>
+<script src="/wa-signup.js"></script>
 <script>
 const rnd01 = () => crypto.getRandomValues(new Uint32Array(1))[0] / 2 ** 32; // decoration only (confetti), from the browser's secure generator
 // "/" is the one sign-in page (sign in, create account, forgot and reset password). Only the Bot Mode frame goes to /app.
@@ -1586,14 +1587,18 @@ function waCard() {
   if (state.waConnected) {
     body = `<span class="pill approved">Connected · number id ending ${esc(state.waHint || '')}</span><p class="small">Customer messages land in Front Desk › Enquiries. Approved replies, reminders and campaigns go out from this number. Messages to people who have not written to you in the last 24 hours must use a template approved by WhatsApp.</p>`;
     btn = `<button class="btn-danger" type="button" data-act="wa-off">Disconnect</button>`;
-  } else body = `<span class="pill pending">Not connected</span><p class="small">Paste the details from your Meta app (WhatsApp › API setup). Messages go out through the official WhatsApp Cloud API from your own business number.</p>
-      <form class="stack" data-act="wa-save" novalidate>
+  } else {
+    const emb = state.waEmbedded || {}, form = `<form class="stack" data-act="wa-save" novalidate>
         <label class="small">Phone number ID<input name="phone_number_id" inputmode="numeric" autocomplete="off" required></label>
         <label class="small">WhatsApp Business Account ID<input name="waba_id" inputmode="numeric" autocomplete="off"></label>
         <label class="small">Access token (permanent)<input name="access_token" type="password" autocomplete="off" required></label>
         <label class="small">App secret<input name="app_secret" type="password" autocomplete="off" required></label>
         <div class="err" data-form-err></div><button class="btn" type="submit">Connect WhatsApp</button>
       </form>`;
+    body = emb.enabled
+      ? `<span class="pill pending">Not connected</span><p class="small">Press Connect, log in with Facebook, choose your WhatsApp Business account and verify your number with the code WhatsApp sends. Nothing to copy or paste.</p><div class="err" data-wa-err role="status"></div><button class="btn" type="button" data-act="wa-connect">Connect WhatsApp</button><details><summary class="small">Advanced: paste credentials instead</summary>${form}</details>`
+      : `<span class="pill pending">Not connected</span><p class="small">Paste the details from your Meta app (WhatsApp › API setup). Messages go out through the official WhatsApp Cloud API from your own business number.</p>${form}`;
+  }
   return `<div class="draft conn wa-card"><div><b>WhatsApp (your business number)</b> <span class="pill">Cloud API</span>${body}
       <details><summary class="small">Platform-wide template sender</summary><p class="small">${api.configured ? 'Configured: ' + esc(api.provider === 'gupshup' ? 'Gupshup' : 'Meta Cloud API') + ', template ' + esc(api.template || '') + '. Used only if your own number is not connected.' : 'Not set up. Your administrator can set CLINIC_WA_PROVIDER and its keys on the server.'}</p></details></div>
     <div class="actions">${btn}</div></div>`;
@@ -2555,6 +2560,14 @@ async function act(name, el) {
     if (name === 'tour') { const st = Number(el.dataset.step); if (!st || tourAt + st >= TOUR.length) tourEnd(); else tourAt = Math.max(0, tourAt + st); render(); return; }
     if (name === 'ch-skip') { await answerChannels(); return; }
     if (name === 'ch-gmail') { if (await answerChannels()) go('settings', 'integrations'); return; } // Gmail is connected from Settings, where its sign-in works
+    if (name === 'wa-connect') {
+      const errBox = document.querySelector('[data-wa-err]'); if (errBox) errBox.textContent = '';
+      try {
+        const got = await window.WASignup.run(state.waEmbedded);
+        await api('/api/channels/whatsapp/embedded', got); flash('WhatsApp connected.'); await reload();
+      } catch (e) { if (errBox) errBox.textContent = e.message || 'WhatsApp did not connect.'; else flash(e.message || 'WhatsApp did not connect.'); }
+      return;
+    }
     if (name === 'ch-wa') { if (await answerChannels()) go('settings', 'integrations'); return; } // the Cloud API form lives in Settings › Integrations
     if (name === 'wa-off') {
       if (!confirm('Disconnect WhatsApp? Messages stop being read and sent on this number.')) return;

@@ -5,6 +5,9 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+- **WA-CONNECT: one-click WhatsApp connect (Embedded Signup).** Connect WhatsApp opens Meta's popup (log in, pick the WhatsApp Business account, verify the number); no phone number ID, token or app secret to paste. The paste form stays under "Advanced", and is the only form when the `META_*` settings are not set. One app-level webhook serves every connected number.
+
 ### Changed
 - **WA-REM: Baileys / WhatsApp QR removed.** WhatsApp now goes only through the official Cloud API (`lib/whatsapp-cloud.js`). Campaigns, approved replies and the owner app's approved drafts send from the number the account connects in Settings › Integrations. Caps are `WA_OUT_PER_HOUR`, `WA_OUT_PER_DAY`, `WA_OUT_GAP_MS`. `WHATSAPP_QR`, `/api/channels/whatsapp-qr*` and the owner-chats-Chief-on-WhatsApp feature are gone.
 

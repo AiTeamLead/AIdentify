@@ -181,6 +181,14 @@ This is separate from the server-wide Socket Mode bot in `docs/slack.md`.
 
 The host must see the raw request body. The Node server does. If a host parses the JSON first and rebuilds it, the signature will not match and the event is refused.
 
+### WhatsApp Connect (Embedded Signup)
+
+The owner presses **Connect WhatsApp**: Meta's popup lets them log in, choose or create their WhatsApp Business account and verify their number (SMS/call code, or a QR scan in the WhatsApp Business app, which keeps the phone app working). The page posts the returned `code` and ids to `POST /api/channels/whatsapp/embedded`; the server exchanges the code for a business token, subscribes our app to the account (`subscribed_apps`), registers the number (skipped for the WhatsApp Business app / coexistence) and stores the credentials sealed. Nobody pastes an id or a token.
+
+- Server settings: `META_APP_ID`, `META_APP_SECRET`, `META_ES_CONFIG_ID`, `META_WEBHOOK_VERIFY_TOKEN`. Without the first three the page shows the paste-credentials form instead.
+- One app-level webhook, set once in the Meta app dashboard to `/api/channels/whatsapp/webhook`: its GET is verified with `META_WEBHOOK_VERIFY_TOKEN`; its POST is signed with `META_APP_SECRET` and may name several numbers, each delivered to its own account. A number saved with the paste form keeps its own secret and verify token.
+- Needs our Meta app approved as a Tech Provider (business verification, app review for `whatsapp_business_management` and `whatsapp_business_messaging`) and a real HTTPS domain in the app's allowed domains. **UNVERIFIED** against real Meta until a human runs one signup with a test number. Tests use a local Graph stub (`test/wa-embedded-signup.test.mjs`).
+
 ### WhatsApp (official Cloud API)
 
 Baileys / the QR link was removed. Every WhatsApp message goes through the Meta WhatsApp Cloud API (`lib/whatsapp-cloud.js`), from the number the owner connects in Settings › Integrations (phone number id, access token, app secret, optional business account id).
