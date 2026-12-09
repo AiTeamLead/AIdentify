@@ -293,6 +293,9 @@ table { min-width:520px; }
 .cb-av { width:34px; height:34px; border-radius:50%; display:grid; place-items:center; font-weight:700; color:#fff; background:linear-gradient(135deg, #7C5CFF, #C026D3); flex:none; }
 .cb-mini { background:none; border:1px solid var(--line); color:var(--muted); border-radius:999px; padding:5px 12px; font-size:12.5px; cursor:pointer; }
 .cb-mini:hover:not(:disabled) { color:var(--ink); border-color:var(--primary); } .cb-mini:disabled { opacity:.45; cursor:default; }
+.cb-chips { display:flex; flex-wrap:wrap; gap:8px; padding:0 16px 12px; }
+.cb-chip { background:var(--accent-soft,#f0edff); border:1px solid var(--primary); color:var(--primary); border-radius:999px; padding:8px 14px; font-size:14px; font-weight:600; cursor:pointer; }
+.cb-chip:hover:not(:disabled) { background:var(--primary); color:#fff; } .cb-chip:disabled { opacity:.45; cursor:default; }
 .cb-log { overflow:auto; padding:16px; display:flex; flex-direction:column; gap:10px; }
 .cb-m { max-width:86%; padding:10px 14px; border-radius:16px; line-height:1.5; font-size:15px; white-space:pre-wrap; overflow-wrap:anywhere; }
 .cb-m.cb-new { animation:cbIn .28s ease both; }
@@ -754,19 +757,25 @@ function cbReset() { cb = null; }
 const SIGN_IN_DOOR = '/aesthetic';
 function cbPackHint() { const ep = entryPack(); return ep && ep.id !== 'other' && String(ep.path || '').toLowerCase() !== SIGN_IN_DOOR ? ep.id : ''; }
 // "3 of 8": the count comes from Chief (the question script), not from this page
-function cbNo() { const p = cb.progress || { n: 1, of: 8 }; return Math.min(p.n, p.of) + ' of ' + p.of; }
-function cbPct() { if (cb.done) return 100; const p = cb.progress || { n: 1, of: 8 }; return Math.round(((p.n - 1) / p.of) * 100); }
+function cbNo() { const p = cb.progress || { n: 1, of: 7 }; return Math.min(p.n, p.of) + ' of ' + p.of; }
+function cbPct() { if (cb.done) return 100; const p = cb.progress || { n: 1, of: 7 }; return Math.round(((p.n - 1) / p.of) * 100); }
 function cbMsgsHtml() {
   const html = cb.msgs.map((m) => `<div class="cb-m ${m.who === 'you' ? 'cb-me' : 'cb-ai'}${m.bad ? ' bad' : ''}${m.seen ? '' : ' cb-new'}">${esc(m.text)}</div>`).join('')
     + (cb.busy ? '<div class="cb-typing" role="status" aria-label="Chief is typing"><i></i><i></i><i></i></div>' : '');
   cb.msgs.forEach((m) => { m.seen = true; }); // only a message that has just arrived animates in, a repaint never replays the old ones
   return html;
 }
+// Tap-to-answer shortcuts. They come from Chief (the script), and each one sends the text a person could have typed.
+function cbChipsHtml() {
+  const off = cb.busy || cb.done;
+  return (cb.replies || []).map((q) => `<button type="button" class="cb-chip" data-cb-say="${esc(q.send)}" data-cb-label="${esc(q.label)}" ${off ? 'disabled' : ''}>${esc(q.label)}</button>`).join('');
+}
 // Repaints the conversation without rebuilding the page, so the box keeps focus and what was typed.
 function cbPaint() {
   if (!cb) return;
   const log = root.querySelector('#cbLog'); if (!log) return;
   log.innerHTML = cbMsgsHtml(); log.scrollTop = log.scrollHeight;
+  const chips = root.querySelector('#cbChips'); if (chips) { chips.innerHTML = cbChipsHtml(); chips.hidden = !(cb.replies || []).length; }
   const bar = root.querySelector('.cb-bar'); if (bar) { bar.setAttribute('aria-valuenow', String(cbPct())); bar.firstElementChild.style.width = cbPct() + '%'; }
   const no = root.querySelector('[data-cb-no]'); if (no) no.textContent = cb.done ? 'All set' : 'Question ' + cbNo();
   const off = !!(cb.busy || cb.done);
@@ -776,7 +785,7 @@ function cbPaint() {
   root.querySelectorAll('[data-cb]').forEach((b) => { b.disabled = off; });
 }
 function profileView() {
-  if (!cb) { cb = { msgs: [], progress: { n: 1, of: 8 }, busy: true, done: false, draft: '', started: false }; setTimeout(cbStart, 0); }
+  if (!cb) { cb = { msgs: [], progress: { n: 1, of: 7 }, replies: [], busy: true, done: false, draft: '', started: false }; setTimeout(cbStart, 0); }
   const ep = cbPackHint() ? entryPack() : null; // no industry name in the header unless the person came in on an industry page
   return `<div class="cb">
     <div class="cb-bar" role="progressbar" aria-label="Setup progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${cbPct()}"><i style="width:${cbPct()}%"></i></div>
@@ -789,6 +798,7 @@ function profileView() {
         <div class="cb-top"><div class="cb-who"><span class="cb-av" aria-hidden="true">C</span><div><b>Chief</b><br><small data-cb-no>Question ${cbNo()}</small></div></div>
           <button type="button" class="cb-mini" data-cb="back">← Back</button><button type="button" class="cb-mini" data-cb="restart">Start over</button></div>
         <div class="cb-log" id="cbLog" role="log" aria-live="polite">${cbMsgsHtml()}</div>
+        <div class="cb-chips" id="cbChips" aria-label="Quick answers" ${(cb.replies || []).length ? '' : 'hidden'}>${cbChipsHtml()}</div>
         <form class="cb-form" data-act="onboard" autocomplete="off" novalidate>
           <input class="cb-in" id="cbIn" name="message" type="text" maxlength="500" enterkeyhint="send" aria-label="Your answer" placeholder="${esc(cb.placeholder || 'Type your answer…')}" value="${esc(cb.draft)}" ${cb.busy || cb.done ? 'disabled' : ''}>
           <button class="btn" type="submit" ${cb.busy || cb.done ? 'disabled' : ''}>Send</button>
@@ -798,7 +808,7 @@ function profileView() {
   </div>`;
 }
 function cbApply(r) {
-  cb.progress = r.progress || cb.progress; cb.placeholder = r.placeholder || '';
+  cb.progress = r.progress || cb.progress; cb.placeholder = r.placeholder || ''; cb.replies = Array.isArray(r.replies) ? r.replies : [];
   for (const line of r.say || []) cb.msgs.push({ who: 'chief', text: line });
   cb.busy = false;
   if (r.done && r.clinic) { cb.done = true; cbPaint(); setTimeout(() => cbFinish(r.clinic), 1400); return; }
@@ -818,9 +828,9 @@ async function cbStart() {
     cb.started = false; cb.busy = false; cb.msgs.push({ who: 'chief', text: 'I could not start just now (' + e.message + '). Type anything to try again.', bad: true }); cbPaint();
   }
 }
-async function cbSend(text) {
+async function cbSend(text, shown) {
   if (!cb || cb.busy || cb.done) return;
-  cb.msgs.push({ who: 'you', text }); cb.busy = true; cbPaint();
+  cb.msgs.push({ who: 'you', text: shown || text }); cb.busy = true; cbPaint();
   try { cbApply(await api('/api/clinic/onboard', { message: text, pack: cbPackHint() })); }
   catch (e) {
     if (!token) { render(); return; }
@@ -953,7 +963,9 @@ function dash() {
   const bar = (label, n, cls) => `<div><span>${esc(label)}</span><i class="${cls || ''}" style="width:${Math.round((n / max) * 100)}%"></i><b>${inr(n)}</b></div>`;
   const tile = (k, v, hint, scr, tab) => `<button class="tile" type="button" data-act="go" data-screen="${scr}" data-tab="${tab || ''}"><div class="k">${esc(k)}</div><div class="v">${esc(v)}</div>${hint ? `<div class="hint">${esc(hint)}</div>` : ''}</button>`;
   const visits = cap(plural(visitWord()));
-  return `<h1>Dashboard</h1><p class="sub">${hello()}. ${esc(state.biz)} · ${esc(state.city)} · ${esc(state.roleTitle || '')}${state.sample ? ' <span class="pill">SAMPLE rows included</span>' : ''}</p>
+  // ONB-9.5: what Chief still does not know about the business. The server lists it (profileGaps); the page only shows it.
+  const gapsCard = (state.gaps || []).length ? `<div class="notice" data-gaps><b>Finish your profile</b> <span class="small">Chief uses these in drafts and answers, and asks you instead of guessing.</span><ul>${state.gaps.map((g) => `<li>${esc(g.ask)}</li>`).join('')}</ul><button class="btn" type="button" data-act="go" data-screen="settings" data-tab="business">Add details</button></div>` : '';
+  return `<h1>Dashboard</h1><p class="sub">${hello()}. ${esc(state.biz)} · ${esc(state.city)} · ${esc(state.roleTitle || '')}${state.sample ? ' <span class="pill">SAMPLE rows included</span>' : ''}</p>${gapsCard}
     <div class="kpis" data-tour="kpis">
       ${tile('Revenue this month', inr(s.revenue || 0), 'Invoices marked paid', 'billing')}
       ${tile('Payments due', inr(chief.paymentsDueInr || 0), (chief.paymentsDue || unpaid.length) + ' unpaid invoices', 'billing')}
@@ -1439,6 +1451,10 @@ function setBusiness() {
       <div class="two"><label>Contact email<input name="contactEmail" type="email" maxlength="120" value="${esc(P.contactEmail || '')}"></label><label>Front desk email<input name="frontDeskEmail" type="email" maxlength="120" value="${esc(P.frontDeskEmail || '')}"></label></div>
       <div class="two"><label>Website<input name="website" maxlength="120" value="${esc(P.website || '')}" placeholder="https://"></label><label>GSTIN<input name="gstin" maxlength="15" value="${esc(P.gstin || '')}" placeholder="15 characters"></label></div>
       <label>Address<input name="address" maxlength="120" value="${esc(P.address || '')}"></label>
+      <label>Opening hours<input name="hours" maxlength="${L.hours.max}" value="${esc(P.hours || '')}" placeholder="Mon-Sat 9am-6pm"></label>
+      <label>Prices <span class="small">(what you charge for your main services, in your own words)</span><input name="prices" maxlength="400" value="${esc(P.prices || '')}" placeholder="Check-up Rs 500, Whitening Rs 4000"></label>
+      <label>About your business <span class="small">(one or two sentences Chief can use in posts and replies)</span><input name="about" maxlength="${L.about.max}" value="${esc(P.about || '')}"></label>
+      <label>What you want more of <span class="small">(for example new customers, repeat customers, reviews)</span><input name="goal" maxlength="${L.goal.max}" value="${esc(P.goal || '')}"></label>
       <label>UPI ID for invoices<input name="upi" maxlength="80" value="${esc(P.upi || '')}" placeholder="name@upi"></label>
       <label>Branches <span class="small">(one per line: City, Branch name, Area, Phone. Paste up to ${L.branches.count})</span><textarea name="branches" rows="4" placeholder="Hyderabad, Banjara Hills branch, Road No 12, 9848012345">${esc(br)}</textarea></label>
       <div class="err" data-form-err></div>
@@ -2729,7 +2745,7 @@ async function act(name, el) {
     }
     if (name === 'save-business') {
       const fd = new FormData(el), f = Object.fromEntries(fd.entries());
-      const body = { biz: f.biz, locations: fd.getAll('locations'), services: f.services, audience: f.audience, offers: f.offers, phone: f.phone, tollFree: f.tollFree, contactEmail: f.contactEmail, frontDeskEmail: f.frontDeskEmail, website: f.website, gstin: f.gstin, address: f.address, upi: f.upi, branches: f.branches };
+      const body = { biz: f.biz, locations: fd.getAll('locations'), services: f.services, audience: f.audience, offers: f.offers, phone: f.phone, tollFree: f.tollFree, contactEmail: f.contactEmail, frontDeskEmail: f.frontDeskEmail, website: f.website, gstin: f.gstin, address: f.address, hours: f.hours, prices: f.prices, about: f.about, goal: f.goal, upi: f.upi, branches: f.branches };
       const chk = R.profile(body, ['biz', 'locations', 'services', 'audience']); if (!chk.ok) throw new Error(chk.message);
       for (const [k, lab] of [['phone', 'Business phone'], ['tollFree', 'Toll-free number']]) if (R.clean(f[k])) { const r = R.phone10(f[k], lab); if (!r.ok) throw new Error(r.message); }
       if (R.clean(f.gstin) && !/^[0-9]{2}[A-Z0-9]{13}$/i.test(R.clean(f.gstin))) throw new Error('A GSTIN has 15 characters and starts with the 2-digit state code.');
@@ -3013,6 +3029,11 @@ root.addEventListener('click', (e) => {
   const b = e.target.closest && e.target.closest('[data-cb]');
   if (!b || !cb || cb.busy) return;
   cbSend(b.dataset.cb === 'back' ? 'back' : 'start over');
+});
+root.addEventListener('click', (e) => {
+  const q = e.target.closest && e.target.closest('[data-cb-say]');
+  if (!q || !cb || cb.busy || cb.done) return;
+  cbSend(q.dataset.cbSay, q.dataset.cbLabel);
 });
 root.addEventListener('input', (e) => { if (e.target && e.target.id === 'cbIn' && cb) cb.draft = e.target.value; });
 // Browser Back / Forward: move between onboarding steps or dashboard screens. It never drops to the sign-in page

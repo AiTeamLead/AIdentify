@@ -339,3 +339,33 @@ test('Chief\'s workspace profile carries the saved website and the owner\'s goal
     assert.equal(wp.website, 'https://smilecare.example'); assert.match(wp.help, /wants more: more repeat patients/);
   } finally { await s.stop(); }
 });
+
+// ---------- ONB-9.7: tap-to-answer chips come from Chief; the page only draws them ----------
+test('Chief sends tap-to-answer shortcuts for the steps that have an obvious answer; each one sends text the owner could have typed', async () => {
+  const { s, account, say } = await boot();
+  try {
+    const a = await account();
+    let r = await say(a.tok, ''); assert.deepEqual(r.d.replies, [], 'no shortcut for the open first question');
+    r = await say(a.tok, 'dental clinic'); r = await say(a.tok, 'Smile Care'); r = await say(a.tok, 'Pune');
+    assert.equal(r.d.step, 'web'); assert.deepEqual(r.d.replies.map((q) => q.send), ['skip'], 'no Google shortcut when the server has no Places key');
+    r = await say(a.tok, 'skip'); assert.deepEqual(r.d.replies, []);
+    r = await run(say, a.tok, ['Check-up', 'Families']); assert.equal(r.d.step, 'goal');
+    assert.deepEqual(r.d.replies.map((q) => q.label), ['New customers', 'Repeat customers', 'More reviews', 'Skip']);
+    const pick = r.d.replies[1]; r = await say(a.tok, pick.send); assert.equal(r.d.step, 'confirm'); assert.match(text(r), /Goal: More repeat customers/);
+    assert.deepEqual(r.d.replies.map((q) => q.send), ['yes']);
+  } finally { await s.stop(); }
+  // the found card and the Google option, with the step machine driven directly
+  const io = { google: true, enrich: async () => SITE_FACTS };
+  let r = await drive(io, [...HEAD, 'www.smilecare.example']);
+  assert.deepEqual(r.replies.map((q) => q.send), ['yes', 'no']);
+  r = await drive(io, HEAD); assert.deepEqual(r.replies.map((q) => q.send), ['google', 'skip']);
+  for (const q of r.replies) assert.ok(q.label && q.send);
+});
+
+test('the page draws the shortcuts it is sent and has no question or answer wording of its own; Settings has the new fields', () => {
+  const html = fs.readFileSync(path.join(ROOT, 'clinic.html'), 'utf8');
+  assert.match(html, /data-cb-say=/); assert.match(html, /cb\.replies = Array\.isArray\(r\.replies\)/);
+  assert.doesNotMatch(html, /Look me up on Google|Yes, that’s right|More repeat customers/, 'the shortcut wording lives in the script file only');
+  for (const f of ['hours', 'prices', 'about', 'goal']) assert.match(html, new RegExp('name="' + f + '"'), f + ' is editable in Settings');
+  assert.match(html, /Finish your profile/);
+});
