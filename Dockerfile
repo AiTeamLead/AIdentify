@@ -16,6 +16,9 @@ RUN apt-get update \
     && apt-get install -y --no-install-recommends chromium fonts-liberation \
     && rm -rf /var/lib/apt/lists/*
 ENV BROWSER_EXECUTABLE=/usr/bin/chromium
+# Chrome's own sandbox cannot start under Docker's default seccomp profile (checked on Docker 29: the launch fails); the container is the
+# boundary. Set BROWSER_NO_SANDBOX=0 in .env to turn Chrome's sandbox back on (then run the container with security_opt seccomp:unconfined).
+ENV BROWSER_NO_SANDBOX=1
 
 COPY package.json package-lock.json ./
 RUN npm ci --omit=dev --no-audit --no-fund && npm cache clean --force
