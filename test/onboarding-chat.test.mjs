@@ -292,3 +292,38 @@ test('skip, back and start over work across the new steps, and resuming the card
   r = await turn(r.ob, 'x', {}); assert.equal(r.ob.step, 'goal'); assert.ok(say9(r).includes(R.MSG.goal));
   r = await turn(r.ob, 'skip', {}); assert.equal(r.ob.step, 'confirm'); assert.doesNotMatch(say9(r), /Goal:/);
 });
+
+// ---------- ONB-9.4: the server stores goal, hours and about, and checks them again ----------
+test('the goal typed in the chat is saved on the account; hours, about and goal sent straight to the server are checked again', async () => {
+  const { s, account, say } = await boot();
+  try {
+    const a = await account();
+    await run(say, a.tok, ['', 'dental clinic', 'Smile Care', 'Pune', 'skip', 'Check-up', 'Families', 'more repeat patients', 'yes']);
+    let c = (await s.api('/api/clinic', undefined, a.tok)).d;
+    assert.equal(c.profile.goal, 'more repeat patients'); assert.equal(c.profile.hours, ''); assert.equal(c.profile.about, '');
+    const ok = await s.api('/api/clinic/profile', { hours: 'Mon-Sat 9am-6pm', about: 'Family dental clinic in Pune.' }, a.tok);
+    assert.equal(ok.status, 200, JSON.stringify(ok.d));
+    c = (await s.api('/api/clinic', undefined, a.tok)).d;
+    assert.equal(c.profile.hours, 'Mon-Sat 9am-6pm'); assert.equal(c.profile.about, 'Family dental clinic in Pune.'); assert.equal(c.profile.goal, 'more repeat patients', 'a field that was not sent is kept');
+    for (const [k, v] of [['hours', '<script>alert(1)</script> open'], ['about', 'x'.repeat(301)], ['goal', 'a'.repeat(81)], ['goal', 'qqqqq']]) {
+      const bad = await s.api('/api/clinic/profile', { [k]: v }, a.tok);
+      assert.equal(bad.status, 400, k + ' ' + JSON.stringify(bad.d)); assert.ok(bad.d.fields && bad.d.fields[k], k);
+    }
+    const cleared = await s.api('/api/clinic/profile', { goal: '' }, a.tok); assert.equal(cleared.status, 200);
+    assert.equal((await s.api('/api/clinic', undefined, a.tok)).d.profile.goal, '');
+  } finally { await s.stop(); }
+});
+
+test('with the link reader switched ON in the server, a link to an internal address is refused by the public-address guard and onboarding just asks the questions', async () => {
+  const { s, account, say } = await boot({ ONB_ENRICH: '' });
+  try {
+    const a = await account();
+    await run(say, a.tok, ['', 'dental clinic', 'Smile Care', 'Pune']);
+    const r = await say(a.tok, 'intranet.local');
+    assert.equal(r.status, 200, JSON.stringify(r.d)); assert.equal(r.d.step, 'services'); assert.match(text(r), /ask you the details/);
+    const g = await say(a.tok, 'google'); assert.equal(g.status, 200);
+    // no GOOGLE_PLACES_KEY on the test server: the Google option is not even mentioned at the link question
+    const b = await account(); await run(say, b.tok, ['', 'dental clinic', 'Smile Care', 'Pune']);
+    assert.doesNotMatch(text(await say(b.tok, '')), /google/i);
+  } finally { await s.stop(); }
+});
