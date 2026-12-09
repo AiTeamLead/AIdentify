@@ -3,6 +3,11 @@
 All notable changes to AaaS are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 and the project uses [Semantic Versioning](https://semver.org/).
 
+## BOT-FLOW: CRM upload and outreach by conversation with Chief
+- New Chief tools: `crm_import_contacts` (reads an attached CSV/Excel list or a short typed one; adds the people only after the owner says they agreed to be messaged; the list read last is kept two hours so the yes can come in the next message) and `outreach_start` (Chief writes the wording from the owner's words and QUEUES one campaign per channel for approval; audit entry `queued_by_chief`; nothing is sent from chat).
+- Bot Mode attachments accept .xlsx (converted to CSV in the browser). `docs/CHANNELS.md` has a new section on the whole flow.
+- `test/chief-outreach.test.mjs` (scripted model, real tools). Not verified with a real model: how well Chief writes the wording and when it decides to call the tools.
+
 ## CRM-XLSX: Excel files in the CRM upload
 - CRM › Upload contacts takes an .xlsx as well as a CSV. The page unzips it in the browser (`lib/xlsx-client.js`, served at `/xlsx-reader.js`, no new dependency), reads the first sheet and sends it through the same preview and upload. Numeric phone cells and numbers Excel stored as 9.8E9 keep their digits.
 - Checked with a hand-built .xlsx in a real browser; not yet with files exported by Excel, Google Sheets or Numbers (UNVERIFIED).

@@ -215,6 +215,20 @@ It reads what the app already collects (`lib/engage.js`, `lib/wa-triage.js`); it
 
 Not in this release: Instagram / Facebook direct messages (they need a Meta app and review), and email, SMS, Telegram, Slack and WhatsApp Cloud conversations.
 
+## Bulk outreach from the CRM (WhatsApp, email or both)
+
+One flow, same for every industry:
+
+1. **Upload contacts** (CRM). CSV or Excel (.xlsx, first sheet, read in the browser). The page shows what the file would do: new people, people already in the CRM, how many have a WhatsApp number or an email, repeats in the file, people who asked not to be messaged (they stay blocked), skipped rows. The owner ticks that these people agreed to be messaged; only then are they added (source `Upload: <file>`, a consent stamp on each contact, an upload log on the account). API: `POST /api/clinic/contacts/preview`, `POST /api/clinic/contacts/upload` (needs `consent: true`).
+2. **Message them** (CRM › Message ticked people / Message everyone shown). Channels are chosen from what each person has (a number → WhatsApp, an address → email, both → both); the owner can untick one. One box: "What do you want to tell them?" in their own words. Chief drafts the WhatsApp message and/or the email; the owner edits and ticks the consent box.
+3. **One approval per channel.** Each channel becomes a campaign under CRM › Campaigns and waits for the owner's approval (nothing leaves the business before that).
+4. **WhatsApp** is sent as an approved Meta template: the wording is registered when the campaign is submitted, sending starts when Meta approves it (state "Waiting for WhatsApp to approve the message"), a rejection pauses it with the reason. One message at a time under `WA_OUT_PER_HOUR` / `WA_OUT_PER_DAY`. Delivered / read / failed come back through the webhook and show on each row; a STOP reply blocks the number.
+5. **Email** is sent from the owner's own mailbox, within `OUTREACH_PER_HOUR` / `OUTREACH_PER_DAY`, with an opt-out line.
+
+**Bot Mode (Chief).** The owner can do the same by talking to Chief: attach the list (CSV or Excel) and Chief calls `crm_import_contacts` to read it, says what it holds and asks whether the people agreed; after a yes it adds them. Then "message them on WhatsApp: …" makes Chief write the wording and call `outreach_start`, which only queues the campaigns for the owner's approval (audit entry `queued_by_chief`). Chief never sends from chat. The list Chief last read is kept for two hours (so the owner's "yes" in the next message works) and is deleted when the contacts are added or the account is deleted. Bot Mode attachments are limited to about 60,000 characters (roughly 1,000 rows); larger lists go through CRM › Upload contacts.
+
+Not built yet: a test message to the owner before launch; scheduling a campaign for a later time.
+
 ## What this is not
 
 - Not a per-message charge for Telegram or Slack. Meta and SMS fees are still yours.

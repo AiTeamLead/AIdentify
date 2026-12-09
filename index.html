@@ -1034,6 +1034,7 @@ h2{font-size:20px}
 
 <script src="/agent-catalog.js"></script>
 <script src="/wa-signup.js"></script>
+<script src="/xlsx-reader.js"></script>
 <script>
 // Linear text helpers (no backtracking regular expressions; SonarQube S5852)
 const TXT={
@@ -4912,6 +4913,7 @@ async function wpAttAdd(files){
         say('Uploading '+f.name+'…');const b64=await new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(String(r.result).split(',')[1]||'');r.onerror=no;r.readAsDataURL(f)});
         const up=await SYNC.api('/api/media/upload',{name:f.name,type:f.type,data:b64});
         t=`Image attached by the user: ${up.url}\n(Use this link as the image when posting, or browser_upload with image ${up.path}.)`}
+      else if(/\.xlsx$/i.test(f.name)){say('Reading '+f.name+'…');t=await window.XlsxReader.toCsv(f)} // an Excel list reaches Chief as CSV text (crm_import_contacts)
       else{t=await f.text();if(t.slice(0,2000).includes(String.fromCharCode(0)))throw new Error('not a text file')}
       const used=wpAtt.reduce((n,x)=>n+x.text.length,0);if(used>=WP_ATT_MAX){say('Attachments are full for this message.');break}
       wpAtt.push({name:f.name.slice(0,80),text:t.slice(0,WP_ATT_MAX-used)})}

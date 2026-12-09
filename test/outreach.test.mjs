@@ -313,12 +313,12 @@ test('owner app: Outreach is the Campaigns tab of the CRM, the old address still
   assert.ok(/esc\(d\.channel === 'whatsapp' \? r\.phone : r\.email\)/.test(block), 'the phone or email cell is escaped');
 });
 
-test('Chief can report on outreach (read-only) and has no tool that sends it', async () => {
+test('Chief can report on outreach and has no tool that sends it (outreach_start only queues for approval)', async () => {
   const r = await srv.api('/api/workplace/chat', { message: '[[outreach]] how is my outreach going?' }, tok);
   assert.equal(r.status, 200, JSON.stringify(r.d));
   const call = llm.calls.filter((c) => c.user.includes('[[outreach]]')).pop();
   assert.ok(call.tools.includes('outreach_status'));
-  assert.ok(!call.tools.some((n) => /outreach/.test(n) && !['outreach_status', 'outreach_rows'].includes(n)), 'only the read-only tools (status, and ACT-14 rows with the reason for each)');
+  assert.ok(!call.tools.some((n) => /outreach/.test(n) && !['outreach_status', 'outreach_rows', 'outreach_start'].includes(n)), 'the read-only tools (status, and ACT-14 rows with the reason for each) plus outreach_start, which only queues a campaign for approval (test/chief-outreach.test.mjs)');
   const toolMsg = [...call.messages].reverse().find((m) => m.role === 'tool');
   assert.match(JSON.stringify(toolMsg.content), /Spring push”: done. 3 sent, 0 pending, 0 invalid of 3 rows/);
 });
