@@ -868,6 +868,10 @@ html[data-brand="1"] .btn.dk,html[data-brand="1"] .go,html[data-brand="1"] .ms-a
 .ms-in{border:1px solid var(--bd);border-radius:14px;padding:12px 14px;background:var(--soft)}
 .ms-in:focus{border:1px solid var(--ink);padding:12px 14px}
 .ms-act .btn{border-radius:999px}
+/* UI-10: the /app sign-in uses the same "Ember sand" palette as the owner sign-in (clinic.html .landing). Light mode only; scoped to the overlay so the app behind it keeps the cream tokens. */
+:root[data-theme="light"] .auth{--page:#F6E7D3;--bg:#FDF6EC;--soft:#FDF6EC;--bd:#EAD9C3;--line:#EAD9C3;--mute2:#66625B;--link:#A83018;--logo-blue:#5B4BE8}
+:root[data-theme="light"] .auth .ms-card{background:var(--bg);box-shadow:0 1px 2px rgba(72,24,24,.06)}
+:root[data-theme="light"] .auth .ms-in{border-color:#DCC5A9}
 .intro{background:#000}
 .intro-tag{color:#a1a1aa}
 .intro-hello{color:#e4e4e7}

@@ -903,3 +903,16 @@ The owner supplied a molten ember/orange reference image (colours only were samp
 **Follow-up:** the home page's product screenshots (`assets/landing/*.png`) still show the old UI.
 
 **UNVERIFIED (a human must check):** the look on a real phone and on the team's monitors.
+
+## UI-10 / UI-11: the whole app is light warm; only the home page is dark
+
+The owner's rule: every app screen uses the light warm theme, every sign-in screen uses "Ember sand", and only the public home page is dark ("Molten"). UI-9 covered the owner sign-in (`/login`, `/signin`, `/signup`, `/forgot-password` and every industry URL all open the one `clinic.html` screen). Three screens still used the old cold or dark look.
+
+| ID | What changed | Status | Proof |
+|---|---|---|---|
+| UI-10 | **`/app` sign-in (`index.html` `#auth`):** a light-mode token block scoped to `:root[data-theme="light"] .auth` with the UI-9 login values: page `#F6E7D3`, card and inputs `#FDF6EC`, borders `#EAD9C3` (inputs `#DCC5A9`), rust links `#A83018`, brand "AI" `#5B4BE8`, the app's charcoal button. The card is filled instead of transparent, like the owner sign-in card. The `/app` cream behind it is unchanged. **Test fails on the old code** | FIXED | `test/ui-theme.test.mjs` (`UI-10`): scoped tokens present; `/app` light `:root` still `--page:#FBF8EF` / `--bg:#FFFCF6`. Headless Chrome at `/app?bot=1` signed out (the overlay Bot Mode shows when a session ends; plain `/app` signed out redirects to the owner sign-in), OS in light and in dark mode: page `rgb(246,231,211)`, card `rgb(253,246,236)`, link `rgb(168,48,24)` |
+| UI-11 | **Admin `/setup` (first-run admin account):** was dark `#0a0a0a` with a violet button unless the OS was in light mode. Now always Ember sand (page `#F6E7D3`, card `#FDF6EC`, ink `#2E2C2A`, charcoal button `#33312F` with `#FFFCF6` text). **Admin `/settings`:** opened dark whenever the OS was dark. It now opens light unless dark was chosen (pre-paint script in `<head>`, same rule as `/clinic` and `/app`), and its light tokens are the app cream (`#FBF8EF` / `#FFFCF6` / `#F3EFE4`, ink `#2E2C2A`, lines `#E8E4DA`, charcoal accent `#33312F`). Dark tokens are kept for anyone who picks dark. **Test fails on the old code** | FIXED | `test/ui-theme.test.mjs` (`UI-11`). Headless Chrome screenshots of `/setup` (fresh data dir, no admin yet) and `/settings` (signed out), each with the OS in light and in dark mode: both light warm |
+
+**Not changed on purpose:** the marketing pages `waitlist.html` (`/waitlist`, `/v1`), `landing-v2.html` (`/v2`) and `white-label.html`; the in-app dark toggle (light stays the default).
+
+**UNVERIFIED (a human must check):** the look on a real phone and on the team's monitors.

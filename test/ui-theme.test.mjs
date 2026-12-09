@@ -105,3 +105,29 @@ test('UI-9: the login is Ember sand, scoped to the signed-out page; the app toke
   const light = read('clinic-theme.css').match(/:root\[data-theme="light"\] \{([\s\S]*?)\}/)[1];
   assert.ok(light.includes('--bg: #FBF8EF;') && light.includes('--card: #FFFCF6;'));
 });
+
+test('UI-10: the /app sign-in is Ember sand too, scoped to the overlay; the /app cream is untouched', () => {
+  const html = read('index.html');
+  const m = html.match(/:root\[data-theme="light"\] \.auth\{([^}]*)\}/);
+  assert.ok(m, 'a light-mode token block scoped to the /app sign-in (.auth)');
+  for (const [k, v] of Object.entries({ '--page': '#F6E7D3', '--bg': '#FDF6EC', '--bd': '#EAD9C3', '--line': '#EAD9C3', '--link': '#A83018', '--logo-blue': '#5B4BE8' })) {
+    assert.ok(m[1].includes(k + ':' + v), '/app sign-in ' + k + ' should be ' + v);
+  }
+  assert.match(html, /:root\[data-theme="light"\] \.auth \.ms-card\{background:var\(--bg\)/, 'the sign-in card is filled, like the owner sign-in card');
+  const light = html.match(/:root\[data-theme="light"\]\{([^}]*)\}/)[1];
+  assert.ok(light.includes('--page:#FBF8EF') && light.includes('--bg:#FFFCF6'), 'the app behind the sign-in keeps its cream');
+});
+
+test('UI-11: admin /setup is Ember sand and /settings opens in the cream theme', () => {
+  const setup = read('setup.html');
+  const root = setup.match(/:root\{([^}]*)\}/)[1];
+  for (const [k, v] of Object.entries({ '--bg': '#F6E7D3', '--card': '#FDF6EC', '--ink': '#2E2C2A', '--line': '#EAD9C3', '--acc': '#33312F' })) assert.ok(root.includes(k + ':' + v), 'setup ' + k + ' should be ' + v);
+  assert.doesNotMatch(setup, /#0a0a0a|#6d5efc|prefers-color-scheme/i, 'no dark default, violet button or OS-driven theme left');
+
+  const settings = read('settings.html');
+  const head = settings.slice(0, settings.indexOf('<style>'));
+  assert.match(head, /dataset\.theme=\(t==='light'\|\|t==='dark'\)\?t:'light'/, 'pre-paint in <head>: light unless dark was chosen');
+  const light = settings.match(/:root\[data-theme=light\]\{([^}]*)\}/)[1];
+  for (const [k, v] of Object.entries({ '--bg': '#FBF8EF', '--card': '#FFFCF6', '--soft': '#F3EFE4', '--ink': '#2E2C2A', '--mute': '#5C5955', '--line': '#E8E4DA', '--acc': '#33312F' })) assert.ok(light.includes(k + ':' + v), 'settings ' + k + ' should be ' + v);
+  assert.doesNotMatch(settings, /prefers-color-scheme/, 'the OS setting no longer turns settings dark');
+});
