@@ -19,7 +19,7 @@ test('chat is the default and Bot Mode opens the main workplace', () => {
   assert.doesNotMatch(clinic, /<iframe class="bot-frame"/);
   assert.match(clinic, /'\/app\?bot=1#as_auth='/);
   assert.match(clinic, /data-act="bot-mode"/);
-  assert.match(clinic, /class="bot-controls\$\{botMode \? ' bot-mode' : ''\}"/);
+  assert.match(clinic, /class="bot-controls\$\{botMode \? ' bot-mode' : ''\}\$\{inline \? ' inline' : ''\}"/); // UI-7: inline = in the page title row
   assert.match(clinic, /\.bot-controls\.bot-mode \{ gap:12px; \}/);
   assert.match(clinic, /\.bot-sw\.on \{ min-height:36px; gap:6px; padding:5px 9px;/);
   assert.match(clinic, /\.bot-sw\.on i \{ width:14px; height:14px;/);

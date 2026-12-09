@@ -20,8 +20,8 @@ html.bot-boot body>*{visibility:hidden!important}html.bot-boot body::before{cont
 --logo-blue:#9b87ff;
 --serif:'Plus Jakarta Sans','Inter',system-ui,sans-serif;--sans:'Plus Jakarta Sans','Inter',system-ui,sans-serif;
 color-scheme:dark;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
-:root[data-theme="light"]{--ink:#0a0a0a;--mute:#52525b;--mute2:#71717a;--line:#e7e7e7;--bg:#fff;--soft:#f4f4f5;--accent:#0a0a0a;--green:#16a34a;--gt:#15803d;--bd:#e4e4e7;--page:#fafafa;--navy:#18181b;--dis:#a1a1aa;--err:#dc2626;--amber:#d97706;--dark:#0a0a0a;--link:#18181b;--pv:#f4f4f5;
---v:#f4f4f5;--vc:#18181b;--b:#f4f4f5;--bc:#18181b;--i:#f4f4f5;--ic:#18181b;--t:#f4f4f5;--tc:#18181b;--g:#ecfdf3;--gr:#f4f4f5;--logo-blue:#5b4be8;color-scheme:light}
+:root[data-theme="light"]{--ink:#2E2C2A;--mute:#5C5955;--mute2:#6E6A63;--line:#E8E4DA;--bg:#FFFCF6;--soft:#F3EFE4;--accent:#33312F;--green:#16a34a;--gt:#15803d;--bd:#E2DDD1;--page:#FBF8EF;--navy:#2E2C2A;--dis:#a1a1aa;--err:#dc2626;--amber:#d97706;--dark:#33312F;--link:#2E2C2A;--pv:#F3EFE4;
+--v:#F3EFE4;--vc:#2E2C2A;--b:#F3EFE4;--bc:#2E2C2A;--i:#F3EFE4;--ic:#2E2C2A;--t:#F3EFE4;--tc:#2E2C2A;--g:#ecfdf3;--gr:#F3EFE4;--logo-blue:#5b4be8;color-scheme:light}
 html{scroll-padding-top:env(safe-area-inset-top,0px)}
 *{box-sizing:border-box}
 body{margin:0;font-family:var(--sans);color:var(--ink);background:var(--page);-webkit-font-smoothing:antialiased}
@@ -574,7 +574,8 @@ body.bot-mini .wp-mkt{width:min(1100px,calc(100vw - 24px))!important;max-height:
 .wp-rules{display:grid;gap:6px;margin-top:10px}.wp-rule{display:flex;align-items:center;gap:10px;padding:9px 10px 9px 12px;border:1px solid var(--line);border-radius:10px;font-size:13.5px}.wp-rule span{flex:1;min-width:0}
 .wp-rule i{font-style:normal;font-size:12px;font-weight:600;padding:3px 8px;border-radius:999px;background:color-mix(in srgb,#d97706 14%,transparent);color:#b45309}.wp-rule.allow i{background:color-mix(in srgb,#16a34a 14%,transparent);color:#15803d}.wp-rule.never i{background:color-mix(in srgb,#dc2626 14%,transparent);color:#b91c1c}
 .wp-ptabs{display:flex;gap:2px;margin-left:auto;padding:3px;border:1px solid var(--line);border-radius:10px}.wp-ptabs .ib{width:32px;height:30px;border-radius:7px;display:grid;place-items:center}.wp-ptabs .ib.on{background:var(--soft);color:var(--ink)}
-body.bot-mode .wp-hd{padding-right:140px}
+body.bot-mode .wp-hd{padding-right:192px}
+@media(max-width:600px){body.bot-mode .wp-hd{padding-right:100px}}
 body.bot-mode .wp{grid-template-columns:292px minmax(0,1fr)}
 body.bot-mode .wp-side{display:flex}
 body.bot-mode .wp-scrim,body.bot-mode .wp-tog{display:none}
@@ -867,6 +868,10 @@ html[data-brand="1"] .btn.dk,html[data-brand="1"] .go,html[data-brand="1"] .ms-a
 .ms-in{border:1px solid var(--bd);border-radius:14px;padding:12px 14px;background:var(--soft)}
 .ms-in:focus{border:1px solid var(--ink);padding:12px 14px}
 .ms-act .btn{border-radius:999px}
+/* UI-10: the /app sign-in uses the same "Ember sand" palette as the owner sign-in (clinic.html .landing). Light mode only; scoped to the overlay so the app behind it keeps the cream tokens. */
+:root[data-theme="light"] .auth{--page:#F6E7D3;--bg:#FDF6EC;--soft:#FDF6EC;--bd:#EAD9C3;--line:#EAD9C3;--mute2:#66625B;--link:#A83018;--logo-blue:#5B4BE8}
+:root[data-theme="light"] .auth .ms-card{background:var(--bg);box-shadow:0 1px 2px rgba(72,24,24,.06)}
+:root[data-theme="light"] .auth .ms-in{border-color:#DCC5A9}
 .intro{background:#000}
 .intro-tag{color:#a1a1aa}
 .intro-hello{color:#e4e4e7}
@@ -1171,7 +1176,7 @@ function renderTab(){
   else if(tab==='Agents')h=`<div class="sec first"><h2>Agents</h2><button class="btn dk" data-act="newAgent">${ic('plus',18)} New agent</button></div>${cards()}`;
   else if(tab==='Agent catalog')h=agentCatHtml();
   else if(tab==='Lead sourcing')h=lsrcHtml();
-  else if(tab==='Groups')h=`<iframe src="/board.html" title="Groups and task boards" style="width:100%;height:calc(100vh - 140px);border:0;border-radius:12px;background:#fff"></iframe>`;
+  else if(tab==='Groups')h=`<iframe src="/board.html" title="Groups and task boards" style="width:100%;height:calc(100vh - 140px);border:0;border-radius:12px;background:var(--bg)"></iframe>`;
   else if(tab==='Workflows')h=`<div class="sec first"><h2>Workflows</h2><p class="muted">Describe what should happen, in one sentence. You read it back in plain words before it runs. Anything that sends, posts or pays waits in Approvals.</p></div><div id="wfPage"><p class="muted">Loading…</p></div>`+(tasks.length?`<h3 class="sh">Scheduled tasks</h3><ul class="rows">${tasks.map(t=>`<li><div><b>${esc(t.p)}</b><small>${esc(t.a)}${t.w?' · '+new Date(t.w).toLocaleString():''}</small></div><span class="pill ${tPill(t)}">${tLabel(t)}</span><time>${ago(t.at)}</time>${t.out||t.err?`<button class="btn dk sm" data-act="tview" data-rid="${t.id}">View result</button>`:''}<button class="btn gh sm" data-act="trerun" data-rid="${t.id}">Run again</button><button class="btn gh sm dnb" data-act="tdel" data-rid="${t.id}">Delete</button></li>`).join('')}</ul>`:'');
   else if(tab==='Suggestions')h=`<div class="sec first"><h2>Suggestions</h2><p class="muted">Once a week, this account’s own timeline is read and turned into a few plain suggestions. Apply saves a draft or a change you still confirm. Nothing is sent.</p></div><div id="cosPage"><p class="muted">Loading…</p></div>`;
   else if(tab==='Playbooks')h=`<div class="sec first"><h2>Playbooks</h2><p class="muted">A playbook packages workflows, agent notes, pipeline stages, fields and email templates. Preview first. Install only after you confirm. Nothing is turned on or sent.</p></div><div id="pbPage"><p class="muted">Loading…</p></div>`;

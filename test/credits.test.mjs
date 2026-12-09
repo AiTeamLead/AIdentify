@@ -247,7 +247,7 @@ const read = (f) => fs.readFileSync(path.join(ROOT, f), 'utf8');
 
 test('owner app: a credits meter on every page, a Plan and credits card, request buttons, and a refresh when AI is refused', () => {
   const h = read('clinic.html');
-  assert.match(h, /\$\{creditsBar\(\)\}\$\{page\(\)\}/, 'the meter sits above every screen');
+  assert.match(h, /\$\{creditsBar\(\)\}\$\{withTools\(page\(\)\)\}/, 'the meter sits above every screen (UI-7: the page title row carries the Bot Mode / theme controls)');
   assert.match(h, /aria-label="Chief">\$\{creditsBar\(\)\}/, 'and above Chief');
   assert.match(h, /return `\$\{plansCard\(\)\}<h2>AI usage and cost<\/h2>/, 'the plan card is the top of Settings > Usage');
   assert.match(h, /data-act="credits-request" data-kind="upgrade"/); assert.match(h, /data-act="credits-request" data-kind="extra"/);

@@ -848,3 +848,71 @@ Before: approving a draft in CRM / Front Desk could end with "Approved." and not
 - Run `GET /api/channels/whatsapp-qr` on the live server (`linked: true`, `available: true`). On Vercel or any serverless host the QR link cannot run at all.
 - A real Instagram or Facebook comment appears on the matching contact (the comment reader goes through the model, so only its output was tested).
 - Email replies reach the record only when email sync runs (`POST /api/channels/email/sync`); there is no scheduled poller.
+
+## UI-6: light theme uses a warm cream instead of pure white
+
+Before: in light mode the owner app's sidebar, cards and inputs, and the Chief / Bot Mode page behind them, were pure white (`#FFFFFF`).
+
+| ID | What changed | Status | Proof |
+|---|---|---|---|
+| UI-6 | Light tokens only. `clinic-theme.css`: page `#F3F2EE`, cards `#FAF9F6`, sidebar `#F7F6F2`, inputs `#FCFBF8`, warm borders `#E6E4DE` / `#D6D3CB`, text on black buttons `#FAF9F6`. `index.html` (`/app`): surface `#FAF9F6`, page `#F3F2EE`, chips `#EFEDE8`, warm borders. `board.html` (Groups) and its frame match. Dark mode is unchanged. **Test fails on the old code** | FIXED | `test/ui-theme.test.mjs` (`UI-6`), headless Chromium renders of `/clinic` (Dashboard, CRM, Settings) and `/app` before and after: page, sidebar, cards and the Bot Mode pill measured `#ffffff` before, `#f3f2ee` / `#f7f6f2` / `#faf9f6` after |
+| UI-6.1 | The UI-6 ivory was too close to white (owner feedback: "still looks white"), so light mode now follows Tavily's cream, measured from tavily.com (`#FEFCF5` page, `#FFFCF6` surfaces, warm charcoal text and buttons). `clinic-theme.css`: page `#FBF8EF`, cards `#FFFCF6`, sidebar `#F8F4E9`, inputs `#FFFDF8`, text `#2E2C2A` / `#5C5955` / `#6E6A63`, borders `#E8E4DA` / `#D9D4C7`, warm shadows and hover, dark buttons `#33312F` (hover `#4A4846`) with cream text. `index.html` (`/app`): panels `#FFFCF6`, page `#FBF8EF`, chips `#F3EFE4`, the same warm text, borders and `#33312F` buttons instead of pure black. `board.html` matches. Every text colour is at least 4.5:1 on every cream surface (main text about 13:1). Brand purple, status colours and dark mode are unchanged. **Tests fail on the UI-6 colours** | FIXED | `test/ui-theme.test.mjs` (`UI-6 / UI-6.1`, two tests); headless Chromium render of `/clinic` and `/app`: page `#fbf8ef`, sidebar `#f8f4e9`, cards and the Bot Mode pill `#fffcf6` |
+
+**Not changed on purpose:** QR codes (WhatsApp, payment), app-logo tiles, website previews, the PC screen and toggle knobs stay pure white (scanning and logos need it). `settings.html`, `setup.html` and the marketing pages are not part of this change.
+
+**UNVERIFIED (a human must check):** that the cream tone looks right on a real phone and on the team's monitors (open `/clinic` signed in, light mode).
+
+## UI-7: controls no longer float over the content
+
+Before: in the owner app, "Bot Mode" and the theme button were fixed at the top right and the Chief button was fixed at the bottom right, so cards and tables scrolled underneath them. In Bot Mode, the workplace header reserved 140px for the "Dashboard" pill and theme button, which need about 176px, so they covered the chat/desktop toggle (measured: 25px overlap at 1360px wide).
+
+| ID | What changed | Status | Proof |
+|---|---|---|---|
+| UI-7 | **Owner app:** "Bot Mode" and the theme button sit in each page's title row, in normal flow, lined up with the cards (`withTools()` wraps the page's first `<h1>`; no page function changed). The full-page Chief puts them inside its own header. **Chief:** an "Ask Chief" button under the logo in the sidebar on desktop; the floating button only on phones (800px and narrower), where the sidebar is a top strip. The "Meet Chief" tip points at the sidebar button (desktop). **Bot Mode:** the header reserves 192px (100px on phones, where the Dashboard pill becomes a round dashboard icon that keeps its label for screen readers and its tooltip), and the overlay is centred on the 64px header. **Tests fail on the old code** | FIXED | `test/ui-controls.test.mjs`: static checks plus a real-Chrome check at 1360px and 390px (controls do not intersect the title, subtitle or any card; the sidebar Chief opens the panel; the Bot Mode overlay does not intersect the header buttons; no sideways scroll on a phone). Measured after: a 27px gap at 1360px and 12px at 390px between the toggle and the overlay, both centred at y=32 |
+
+**Tests changed on purpose:**
+- `test/clinic-bot.test.mjs` now accepts the new `inline` class on the controls.
+- `test/inbox-ui.test.mjs` marks the "Meet Chief" tip done, as it already did for the tour. On a first visit the tip sits beside the sidebar, over the page title and tabs (the same spot the product tour uses), until the owner closes it.
+
+**Not changed:** the login page (open for discussion), the Chief panel itself (still opens at the bottom right), the Bot Mode frame.
+
+**UNVERIFIED (a human must check):** the feel on a real phone and on the team's monitors: the title row, the sidebar "Ask Chief" button, and Bot Mode on a narrow screen.
+
+## UI-8: the login matches the cream app; the home page is warm dark
+
+Before: a new visitor saw three unrelated looks: the home page in cool near-black (`#07070A`), the login in cool zinc dark (`#09090B`, the signed-out default), then the cream app.
+
+| ID | What changed | Status | Proof |
+|---|---|---|---|
+| UI-8 | **Login:** the signed-out default is now the cream light theme, the same as the app and `/app` (pre-paint script and `applyTheme()` default to `'light'`; a saved dark choice still wins). No CSS or layout change. **Home page (`home.css`, `home.html`): colour only.** Cool neutrals become warm charcoal: page `#12110F`, surfaces `#1C1A17`, text `#F6F1E7` / `#B8B0A3` / `#948C80`, and white or white-alpha becomes cream `rgba(246,241,231,…)` at the same strength. `theme-color` is `#12110F`. Layout, copy, Geist font, violet/indigo/fuchsia glows and the popular-plan card are unchanged. Contrast on `#12110F`: text 16.8:1, muted 8.8:1, faint 5.7:1. **Tests fail on the old code** | FIXED | `test/ui-theme.test.mjs` (login default; new home-page warm-dark check) and `test/landing-v2.test.mjs` (home `--bg` / `theme-color` pins). Headless Chromium before/after at 1360px and 390px: the login body goes from `rgb(9,9,11)` (dark) to `rgb(251,248,239)` (light); the home page keeps an identical layout; choosing dark on the login still shows dark |
+
+**Not changed:** the app (cream and dark), the login layout and copy, `landing-v2`.
+
+**Follow-up:** the product screenshots on the home page (`assets/landing/*.png`) still show the old cool UI and need fresh captures of the cream app.
+
+**UNVERIFIED (a human must check):** the look on a real phone and on the team's monitors.
+
+## UI-9: three palettes that fade from the home page into the app
+
+The owner supplied a molten ember/orange reference image (colours only were sampled; the image itself is watermarked stock and is not used on the site). The home page takes that look, the app keeps its cream, and the login sits in between, so the colour fades from dark ember to cream across the sign-up path.
+
+| ID | What changed | Status | Proof |
+|---|---|---|---|
+| UI-9 | **Home (`home.css`, `home.html`), "Molten", colour only:** page `#140E0C`, surfaces `#22140F`, text `#F7EBDD` / `#C9B3A0` / `#9C8574`. Violet/indigo/fuchsia accents become ember `#F07818`, amber `#F59A3C`, rust `#A83018` and burnt orange `#D86018` at the same strengths (the variables are renamed to match). "Get started", Send and the popular plan's button are ember with dark text (6.7:1). `theme-color` is `#140E0C`. Layout, copy and font are unchanged. **Login (`clinic.html`), "Ember sand":** a token block scoped to `:root[data-theme="light"] .landing`, with page `#F6E7D3`, cards and inputs `#FDF6EC`, borders `#EAD9C3`, rust links `#A83018` (5.6:1), a soft ember glow at the top, and the app's charcoal button. The brand "AI" stays purple. **App: unchanged** (`clinic-theme.css` not touched). **Tests fail on the old code** | FIXED | `test/ui-theme.test.mjs` (Molten home tokens and no violet left; login scope tokens; app cream unchanged) and `test/landing-v2.test.mjs` (home pins). Headless Chromium at 1360px and 390px: home, login and app screenshots; app pixels unchanged (`#fbf8ef` / `#f8f4e9` / `#fffcf6`) |
+
+**Follow-up:** the home page's product screenshots (`assets/landing/*.png`) still show the old UI.
+
+**UNVERIFIED (a human must check):** the look on a real phone and on the team's monitors.
+
+## UI-10 / UI-11: the whole app is light warm; only the home page is dark
+
+The owner's rule: every app screen uses the light warm theme, every sign-in screen uses "Ember sand", and only the public home page is dark ("Molten"). UI-9 covered the owner sign-in (`/login`, `/signin`, `/signup`, `/forgot-password` and every industry URL all open the one `clinic.html` screen). Three screens still used the old cold or dark look.
+
+| ID | What changed | Status | Proof |
+|---|---|---|---|
+| UI-10 | **`/app` sign-in (`index.html` `#auth`):** a light-mode token block scoped to `:root[data-theme="light"] .auth` with the UI-9 login values: page `#F6E7D3`, card and inputs `#FDF6EC`, borders `#EAD9C3` (inputs `#DCC5A9`), rust links `#A83018`, brand "AI" `#5B4BE8`, the app's charcoal button. The card is filled instead of transparent, like the owner sign-in card. The `/app` cream behind it is unchanged. **Test fails on the old code** | FIXED | `test/ui-theme.test.mjs` (`UI-10`): scoped tokens present; `/app` light `:root` still `--page:#FBF8EF` / `--bg:#FFFCF6`. Headless Chrome at `/app?bot=1` signed out (the overlay Bot Mode shows when a session ends; plain `/app` signed out redirects to the owner sign-in), OS in light and in dark mode: page `rgb(246,231,211)`, card `rgb(253,246,236)`, link `rgb(168,48,24)` |
+| UI-11 | **Admin `/setup` (first-run admin account):** was dark `#0a0a0a` with a violet button unless the OS was in light mode. Now always Ember sand (page `#F6E7D3`, card `#FDF6EC`, ink `#2E2C2A`, charcoal button `#33312F` with `#FFFCF6` text). **Admin `/settings`:** opened dark whenever the OS was dark. It now opens light unless dark was chosen (pre-paint script in `<head>`, same rule as `/clinic` and `/app`), and its light tokens are the app cream (`#FBF8EF` / `#FFFCF6` / `#F3EFE4`, ink `#2E2C2A`, lines `#E8E4DA`, charcoal accent `#33312F`). Dark tokens are kept for anyone who picks dark. **Test fails on the old code** | FIXED | `test/ui-theme.test.mjs` (`UI-11`). Headless Chrome screenshots of `/setup` (fresh data dir, no admin yet) and `/settings` (signed out), each with the OS in light and in dark mode: both light warm |
+
+**Not changed on purpose:** the marketing pages `waitlist.html` (`/waitlist`, `/v1`), `landing-v2.html` (`/v2`) and `white-label.html`; the in-app dark toggle (light stays the default).
+
+**UNVERIFIED (a human must check):** the look on a real phone and on the team's monitors.
