@@ -122,6 +122,9 @@ async function serve(req, res) {
     if (req.method === 'GET' && url.pathname === '/onboarding-rules.js') { // field rules shared by the page and the server
       return send(res, 200, await fs.readFile(path.join(dir, 'lib', 'onboarding-rules.js')), 'text/javascript; charset=utf-8');
     }
+    if (req.method === 'GET' && url.pathname === '/xlsx-reader.js') { // browser-side Excel reader for the CRM upload (clinic.html)
+      return send(res, 200, await fs.readFile(path.join(dir, 'lib', 'xlsx-client.js')), 'text/javascript; charset=utf-8');
+    }
     if (req.method === 'GET' && url.pathname === '/wa-signup.js') { // browser side of WhatsApp Embedded Signup (clinic.html and index.html)
       return send(res, 200, await fs.readFile(path.join(dir, 'lib', 'wa-signup-client.js')), 'text/javascript; charset=utf-8');
     }

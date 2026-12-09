@@ -3,6 +3,10 @@
 All notable changes to AaaS are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 and the project uses [Semantic Versioning](https://semver.org/).
 
+## CRM-XLSX: Excel files in the CRM upload
+- CRM › Upload contacts takes an .xlsx as well as a CSV. The page unzips it in the browser (`lib/xlsx-client.js`, served at `/xlsx-reader.js`, no new dependency), reads the first sheet and sends it through the same preview and upload. Numeric phone cells and numbers Excel stored as 9.8E9 keep their digits.
+- Checked with a hand-built .xlsx in a real browser; not yet with files exported by Excel, Google Sheets or Numbers (UNVERIFIED).
+
 ## CRM-UPLOAD / CRM-OUTREACH: upload in the CRM, message from the CRM
 - CRM › Upload contacts: pick a CSV, see what it would do (new, already there, with phone, with email, repeated, opted out, skipped), tick that the people agreed to be messaged, then add them. Each contact keeps a consent stamp and the source `Upload: <file>`; the account keeps an upload log. New: `POST /api/clinic/contacts/preview` and `/upload`.
 - CRM › Message ticked people / Message everyone shown: channels are chosen from what each person has (WhatsApp for a number, Email for an address, both when a list has both; untick one to use only the other), one prompt box in the owner's own words, Chief drafts per channel, the owner checks the wording and ticks the consent box, and one campaign per channel waits for one approval.

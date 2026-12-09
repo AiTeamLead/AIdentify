@@ -604,7 +604,7 @@ input:focus, select:focus, textarea:focus { outline:none; border-color:var(--pri
 <body>
 <div id="root"></div>
 <script src="/onboarding-rules.js"></script>
-<script src="/wa-signup.js"></script>
+<script src="/wa-signup.js"></script><script src="/xlsx-reader.js"></script>
 <script>
 const rnd01 = () => crypto.getRandomValues(new Uint32Array(1))[0] / 2 ** 32; // decoration only (confetti), from the browser's secure generator
 // "/" is the one sign-in page (sign in, create account, forgot and reset password). Only the Bot Mode frame goes to /app.
@@ -1299,8 +1299,8 @@ function modalHtml() {
       ${p.withPhone} with a WhatsApp number, ${p.withEmail} with an email${p.both ? ' (' + p.both + ' with both)' : ''}.
       ${p.duplicatesInFile ? p.duplicatesInFile + ' repeated in the file (counted once). ' : ''}${p.optedOut ? p.optedOut + ' asked not to be messaged and stay blocked. ' : ''}${p.errorCount ? p.errorCount + ' row' + (p.errorCount === 1 ? '' : 's') + ' skipped: ' + esc(p.errors[0].message) : ''}</p>
       <p class="small" style="margin:6px 0 0">${p.sample.map((r) => esc(r.name) + ' · ' + esc(r.phone || r.email)).join('<br>')}</p></div>` : '';
-    body = `<div class="stack"><p class="small">A CSV file with a name column and a phone or email column (“Mobile number”, “Customer name”, “Email ID” also work). Up to 2000 rows. Nothing is sent by uploading.</p>
-      <label>File<input type="file" accept=".csv,text/csv" data-up-file></label>
+    body = `<div class="stack"><p class="small">A CSV or Excel (.xlsx) file with a name column and a phone or email column (“Mobile number”, “Customer name”, “Email ID” also work). Excel is read from its first sheet. Up to 2000 rows. Nothing is sent by uploading.</p>
+      <label>File<input type="file" accept=".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" data-up-file></label>
       ${u.busy ? '<p class="small">Reading the file…</p>' : ''}${u.err ? `<p class="err" role="alert">${esc(u.err)}</p>` : ''}${stat}
       ${p ? `<form class="stack" data-act="up-save" novalidate><label class="small" style="display:flex;gap:8px;align-items:flex-start"><input type="checkbox" data-up-consent ${u.consent ? 'checked' : ''}> <span>These people agreed to be messaged by my business. WhatsApp and email providers can block an account that messages people who did not.</span></label>
         <div class="err" data-form-err></div><div class="row-actions"><button class="btn" type="submit">Add ${p.toAdd + p.toUpdate} to my CRM</button><button class="btn-ghost" type="button" data-act="modal-close">Cancel</button></div></form>` : ''}</div>`;
@@ -1971,9 +1971,9 @@ root.addEventListener('change', async (e) => {
 root.addEventListener('change', async (e) => {
   const t = e.target; if (!t || !t.matches || !t.matches('[data-up-file]') || !modal || modal.kind !== 'upload') return;
   const f = t.files && t.files[0]; if (!f) return;
-  const u = modal.up = { file: f.name.replace(/\.csv$/i, ''), busy: true, consent: false };
+  const u = modal.up = { file: f.name.replace(/\.(csv|xlsx)$/i, ''), busy: true, consent: false };
   render();
-  try { u.csv = await f.text(); u.preview = await api('/api/clinic/contacts/preview', { csv: u.csv }); }
+  try { u.csv = /\.xlsx$/i.test(f.name) ? await window.XlsxReader.toCsv(f) : await f.text(); u.preview = await api('/api/clinic/contacts/preview', { csv: u.csv }); }
   catch (x) { u.err = x.message; u.csv = ''; u.preview = null; }
   u.busy = false; render();
 });
