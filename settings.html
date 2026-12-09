@@ -8,7 +8,7 @@
 <style>
 input[type=password]::-ms-reveal, input[type=password]::-ms-clear { display:none; width:0; height:0; }
 
-:root{--ink:#f5f5f5;--mute:#a1a1aa;--line:rgba(255,255,255,.09);--bg:#0a0a0a;--soft:#141414;--card:#111;--acc:#6d5efc;--ok:#4ade80;--bad:#f87171;--warn:#fbbf24}
+:root{--ink:#F7EBDD;--mute:#BFAE9E;--line:rgba(247,235,221,.09);--bg:#151110;--soft:#221C18;--card:#1E1916;--acc:#F07818;--ok:#4ade80;--bad:#f87171;--warn:#fbbf24}
 :root[data-theme=light]{--ink:#2E2C2A;--mute:#5C5955;--line:#E8E4DA;--bg:#FBF8EF;--soft:#F3EFE4;--card:#FFFCF6;--acc:#33312F;--ok:#16a34a;--bad:#dc2626;--warn:#b45309}
 *{box-sizing:border-box}body{margin:0;font:14px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--ink)}
 a{color:var(--acc)}button,input,select,textarea{font:inherit;color:inherit}
@@ -32,7 +32,8 @@ main h2{margin:0 0 4px;font-size:20px}.desc{color:var(--mute);margin:0 0 16px}
 .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .src{font-size:11px;padding:1px 7px;border-radius:999px;border:1px solid var(--line);color:var(--mute);white-space:nowrap}.src.settings{color:var(--acc);border-color:var(--acc)}.src.env{color:var(--ok)}
 .btn{border:1px solid var(--line);background:var(--soft);border-radius:8px;padding:6px 12px;cursor:pointer}.btn:hover{border-color:var(--mute)}
-.btn.pri{background:var(--acc);border-color:var(--acc);color:#fff}.btn.dn{color:var(--bad)}.btn:disabled{opacity:.5;cursor:default}
+.btn.pri{background:var(--acc);border-color:var(--acc);color:#fff}
+:root:not([data-theme=light]) .btn.pri{color:#1A0E08}.btn.dn{color:var(--bad)}.btn:disabled{opacity:.5;cursor:default}
 .acts{display:flex;gap:8px;justify-content:flex-end;margin-top:10px;flex-wrap:wrap}
 .res{font-size:13px;margin-top:6px}.ok{color:var(--ok)}.bad{color:var(--bad)}.warn{color:var(--warn)}.mute{color:var(--mute)}
 table{width:100%;border-collapse:collapse;font-size:13px}th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line);vertical-align:top}th{color:var(--mute);font-weight:500}

@@ -68,7 +68,7 @@ test('UI-6 / UI-6.1: owner app light theme is Tavily-style cream, not white or c
   assert.doesNotMatch(light, /#FFFFFF|#FAFAFA|#09090B|rgba\(9, 9, 11/i, 'no pure white, cool zinc or cool shadow left in light mode');
   // dark mode keeps its tokens
   const dark = read('clinic-theme.css').match(/:root \{([\s\S]*?)\}/)[1];
-  checkTokens('dark', dark, { '--bg': '#09090B', '--card': '#101013', '--ink': '#FAFAFA' });
+  checkTokens('dark', dark, { '--bg': '#151110', '--card': '#1E1916', '--ink': '#F7EBDD' }); // UI-13: warm dark
 });
 
 test('UI-6 / UI-6.1: Chief / Bot Mode (/app) and Groups board use the same cream', () => {
