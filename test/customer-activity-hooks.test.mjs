@@ -84,7 +84,7 @@ test('ACT-5: Outreach rows: sent, opted out and invalid rows land on the contact
     const A = await owner(s, 'act-out@example.com');
     const made = await s.api('/api/outreach/campaigns', { name: 'Spring push', goal: 'demo', channel: 'whatsapp', body: 'Hello {{business_name}} team, we would love to help your business grow this month.', csv: 'Business,Phone\nAcme,98765 43210\nZen,98765 43211\nBad,12345\nDup,+919876543210' }, A);
     assert.equal(made.status, 200, JSON.stringify(made.d));
-    const sub = await s.api(`/api/outreach/campaigns/${made.d.id}/submit`, {}, A);
+    const sub = await s.api(`/api/outreach/campaigns/${made.d.id}/submit`, { consent: true }, A);
     assert.equal(sub.status, 200, JSON.stringify(sub.d));
     // the invalid phone is on the record before anything is sent (we will NOT message them)
     assert.equal((await act(s, A, '')).counts.byType.skipped, 1, 'the invalid phone is recorded as NOT messaged, before anything is sent (the duplicate is not)');

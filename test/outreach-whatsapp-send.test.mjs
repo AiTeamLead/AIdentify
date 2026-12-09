@@ -10,7 +10,7 @@ let srv, tok, unlinkedTok;
 
 const tick = async () => { const r = await fetch(srv.base + '/api/cron/tick', { method: 'POST', headers: { authorization: 'Bearer ' + CRON } }); return { status: r.status, d: await r.json().catch(() => null) }; };
 const make = async (name, csv) => { const r = await srv.api('/api/outreach/campaigns', { name, goal: 'demo', channel: 'whatsapp', body: BODY, csv }, tok); assert.equal(r.status, 200, JSON.stringify(r.d)); return r.d; };
-const submit = (id, t = tok) => srv.api(`/api/outreach/campaigns/${id}/submit`, {}, t);
+const submit = (id, t = tok, consent = true) => srv.api(`/api/outreach/campaigns/${id}/submit`, consent ? { consent: true } : {}, t);
 const approve = (apId) => srv.api('/api/agents/approval', { id: apId, decision: 'approve' }, tok);
 const get = async (id, q = '') => (await srv.api(`/api/outreach/campaigns/${id}${q}`, undefined, tok)).d;
 // ten-digit Indian mobiles that are all different

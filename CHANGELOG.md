@@ -3,6 +3,10 @@
 All notable changes to AaaS are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 and the project uses [Semantic Versioning](https://semver.org/).
 
+## WA-CONSENT / WA-STATUS: consent, receipts, STOP
+- A WhatsApp campaign cannot be submitted without the owner confirming the contacts agreed to be messaged; the confirmation is stored in the audit entry and on the approval.
+- The Cloud API webhook now records delivered / read / failed per row (campaign `receipts` counts) and a STOP reply puts the number on the opt-out list and drops it from pending campaigns.
+
 ## WA-TPL: WhatsApp message templates
 - A WhatsApp campaign is registered with Meta as a template when it is submitted ({{business_name}} becomes {{1}}, STOP footer, marketing category). After the owner approves, sending starts only when Meta approves the template; a rejection pauses the campaign with Meta's reason. Rows go out as template messages, so cold contacts can receive them.
 - New: `lib/whatsapp-templates.js`, campaign state `awaiting_template`, env `WA_TEMPLATE_LANG`, `WA_TPL_CHECK_MS`. UNVERIFIED against real Meta (review times, rejection rules).

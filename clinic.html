@@ -1863,6 +1863,7 @@ function outWizard() {
       ${wa ? '' : `<label>Subject<input data-out-in="w.subject" maxlength="200" value="${esc(w.subject)}"></label>`}
       <label>${wa ? 'WhatsApp message' : 'Message'}<textarea data-out-in="w.body" rows="${wa ? 6 : 9}" maxlength="${wa ? 1000 : 5000}">${esc(w.body)}</textarea></label>
       <p class="small" style="margin:0">{{business_name}} becomes each row’s business name and {{sender_name}} becomes ${esc(st.sender || 'your business name')}. Nothing else changes between ${wa ? 'messages' : 'emails'}. ${wa ? 'A “Reply STOP to opt out” line is added automatically.' : 'An opt-out line is added automatically.'}</p>
+      ${wa ? `<label class="small" style="display:flex;gap:8px;align-items:flex-start"><input type="checkbox" data-out-consent ${w.consent ? 'checked' : ''}> <span>These people agreed to receive WhatsApp messages from my business. WhatsApp can block a number that messages people who did not.</span></label>` : ''}
       <div class="row-actions"><button class="btn" type="button" data-out="create" ${w.busy === 'create' ? 'disabled' : ''}>${w.busy === 'create' ? 'Saving…' : 'Continue to review'}</button><button class="btn-ghost" type="button" data-out="back">Cancel</button></div></section>` : `<div class="row-actions"><button class="btn-ghost" type="button" data-out="back">Cancel</button></div>`;
   return `<h2>New campaign</h2>${step1}${step2}`;
 }
@@ -1886,16 +1887,18 @@ async function outDo(a, b) {
     return;
   }
   if (a === 'create') {
-    const w = OUT.w; w.busy = 'create'; render();
+    const w = OUT.w;
+    if (w.channel === 'whatsapp' && !w.consent) { flash('Tick the box to confirm these people agreed to receive WhatsApp messages.'); return; }
+    w.busy = 'create'; render();
     try {
       const c = await api('/api/outreach/campaigns', { name: w.name || (w.file ? w.file.replace(/\.csv$/i, '') : 'Outreach'), goal: w.goal, channel: w.channel, subject: w.subject, body: w.body, csv: w.csv });
       OUT.sel = c.id; OUT.filter = ''; OUT.q = ''; OUT.page = 1;
-      await api(`/api/outreach/campaigns/${c.id}/submit`, {});
+      await api(`/api/outreach/campaigns/${c.id}/submit`, { consent: w.channel === 'whatsapp' ? true : undefined });
       OUT.view = 'list'; OUT.w = null; flash('Review the samples below, then approve to start sending.');
     } finally { if (OUT.w) OUT.w.busy = ''; }
     await outLoad(); return;
   }
-  if (a === 'submit') { await api(base + '/submit', {}); flash('Review the samples, then approve.'); await outLoad(); return; }
+  if (a === 'submit') { const wa = OUT.d && OUT.d.channel === 'whatsapp'; if (wa && !confirm('Confirm: these people agreed to receive WhatsApp messages from your business.')) return; await api(base + '/submit', wa ? { consent: true } : {}); flash('Review the samples, then approve.'); await outLoad(); return; }
   if (a === 'approve') {
     if (!OUT.ap) return; OUT.busy = 'approve';
     try { const r = await api('/api/agents/approval', { id: OUT.ap.id, decision: 'approve' }); flash(r.approval.status === 'done' ? r.approval.result : 'Not started: ' + (r.approval.result || 'it could not be approved.')); } finally { OUT.busy = ''; }
@@ -1936,6 +1939,7 @@ root.addEventListener('change', async (e) => {
 });
 root.addEventListener('input', (e) => {
   const t = e.target; if (!t || !t.matches) return;
+  if (t.matches('[data-out-consent]')) { if (OUT.w) OUT.w.consent = t.checked; return; }
   if (t.matches('[data-out-in]')) { const [o, f] = t.dataset.outIn.split('.'); const obj = o === 'w' ? OUT.w : o === 'edit' ? OUT.edit : OUT.misc; if (obj) obj[f] = t.value; return; }
   if (t.matches('[data-out-q]')) { OUT.q = t.value; clearTimeout(OUT.qt); OUT.qt = setTimeout(async () => { OUT.page = 1; await outLoad(); const n = root.querySelector('[data-out-q]'); if (n) { n.focus(); n.setSelectionRange(n.value.length, n.value.length); } }, 350); }
 });

@@ -5,6 +5,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
 import { startServer } from './helpers.mjs';
+import { signSha256 } from '../lib/channels.js';
 import { buildTemplate, templateName, varFor } from '../lib/whatsapp-templates.js';
 
 const CRON = 'cron-test-secret', PW = 'Template-pass-123!';
@@ -57,8 +58,13 @@ test('a campaign waits for Meta to approve the template, then sends template mes
     review = 'PENDING'; reason = '';
     const A = await make('Template push', 'Business,Phone\nAcme,98765 43210\nZen,98765 43211');
     calls.length = 0;
-    const sub = await api(`/api/outreach/campaigns/${A.id}/submit`, {}, tok);
+    // consent is required for WhatsApp and is written to the audit entry and the approval
+    const noConsent = await api(`/api/outreach/campaigns/${A.id}/submit`, {}, tok);
+    assert.equal(noConsent.status, 400); assert.match(noConsent.d.message, /agreed to receive WhatsApp/);
+    const sub = await api(`/api/outreach/campaigns/${A.id}/submit`, { consent: true }, tok);
     assert.equal(sub.status, 200, JSON.stringify(sub.d));
+    assert.equal(sub.d.approval.consent, true);
+    assert.equal((await get(A.id)).audit.some((e) => e.ev === 'submitted' && e.consent === true), true);
     const created = calls.find((c) => c.method === 'POST' && c.path.endsWith('/message_templates'));
     assert.ok(created, 'the template was sent to Meta');
     assert.equal(created.path, '/555666777/message_templates');
@@ -92,10 +98,25 @@ test('a campaign waits for Meta to approve the template, then sends template mes
     assert.deepEqual(sends[0].body.template.components[0].parameters, [{ type: 'text', text: 'Acme' }]);
     assert.equal(sends.some((x) => x.body.type === 'text'), false, 'a cold contact never gets free text');
 
+    // receipts: Meta reports delivered, read, failed; STOP stops the number for good
+    const hookBody = (value) => JSON.stringify({ object: 'whatsapp_business_account', entry: [{ changes: [{ value: { metadata: { phone_number_id: '100200300' }, ...value } }] }] });
+    const post = async (raw) => (await fetch(s.base + '/api/channels/whatsapp/webhook', { method: 'POST', headers: { 'content-type': 'application/json', 'x-hub-signature-256': signSha256('wa-secret-aaaaaa', raw) }, body: raw })).status;
+    const msgIds = sends.map((x, i) => 'wamid.' + (calls.indexOf(x) + 1));
+    assert.equal(await post(hookBody({ statuses: [{ id: msgIds[0], status: 'delivered', recipient_id: '919876543210' }, { id: msgIds[0], status: 'read', recipient_id: '919876543210' }, { id: msgIds[1], status: 'failed', recipient_id: '919876543211', errors: [{ code: 131026, title: 'Message undeliverable' }] }] })), 200);
+    const afterR = await get(A.id);
+    assert.deepEqual(afterR.receipts, { delivered: 1, read: 1, failed: 1 });
+    assert.equal(afterR.rows.find((r) => r.name === 'Acme').wa, 'read');
+    assert.match(afterR.rows.find((r) => r.name === 'Zen').reason, /Message undeliverable/);
+    assert.equal(await post(hookBody({ statuses: [{ id: msgIds[0], status: 'delivered' }] })), 200); // an older state never lowers a newer one
+    assert.equal((await get(A.id)).rows.find((r) => r.name === 'Acme').wa, 'read');
+    assert.equal(await post(hookBody({ contacts: [{ wa_id: '98111222330', profile: { name: 'Ann' } }], messages: [{ from: '919811122233', id: 'wamid.IN1', timestamp: '1700000000', type: 'text', text: { body: 'STOP' } }] })), 200);
+    const again = await make('After stop', 'Business,Phone\nAnn,98111 22233\nCy,98111 55566');
+    assert.equal(again.counts.pending, 1); assert.equal(again.counts.invalid, 1, 'the number that wrote STOP is skipped');
+
     // 4) a rejected template stops the submit with Meta's reason
     review = 'REJECTED'; reason = 'INVALID_FORMAT';
-    const B = await make('Rejected push', 'Business,Phone\nAnn,98111 22233');
-    const subB = await api(`/api/outreach/campaigns/${B.id}/submit`, {}, tok);
+    const B = await make('Rejected push', 'Business,Phone\nDee,98222 33344');
+    const subB = await api(`/api/outreach/campaigns/${B.id}/submit`, { consent: true }, tok);
     assert.equal(subB.status, 200, 'a new template starts PENDING; the rejection arrives later');
     review = 'REJECTED';
     const apB = await api('/api/agents/approval', { id: subB.d.approval.id, decision: 'approve' }, tok);
