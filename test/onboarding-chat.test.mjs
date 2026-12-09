@@ -327,3 +327,15 @@ test('with the link reader switched ON in the server, a link to an internal addr
     assert.doesNotMatch(text(await say(b.tok, '')), /google/i);
   } finally { await s.stop(); }
 });
+
+test('Chief\'s workspace profile carries the saved website and the owner\'s goal (it used to say "Website: none yet" whatever was saved)', async () => {
+  const { s, account, say } = await boot();
+  try {
+    const a = await account();
+    await run(say, a.tok, ['', 'dental clinic', 'Smile Care', 'Pune', 'www.smilecare.example', 'Check-up', 'Families', 'more repeat patients', 'yes']);
+    await s.api('/api/clinic/profile', { website: 'smilecare.example' }, a.tok);
+    const data = Object.values(JSON.parse(fs.readFileSync(path.join(s.dir, 'data', 'kv.json'), 'utf8'))).find((x) => x && x.k === 'as_data:' + a.email);
+    const wp = JSON.parse(data.v).wp.profile;
+    assert.equal(wp.website, 'https://smilecare.example'); assert.match(wp.help, /wants more: more repeat patients/);
+  } finally { await s.stop(); }
+});
