@@ -90,7 +90,7 @@ test('lists: services and customers keep "and" inside an item; places split on "
     await run(say, b.tok, ['', 'salon', 'my business is called Glow Studio']);
     r = await say(b.tok, 'we work in Hyderabad'); assert.equal(r.d.step, 'web'); assert.match(text(r), /Got it: Hyderabad\./);
     await say(b.tok, 'skip');
-    r = await say(b.tok, 'we offer Haircut, Facial'); assert.equal(r.d.step, 'audience'); assert.match(text(r), /2 services/);
+    r = await say(b.tok, 'we offer Haircut, Facial'); assert.equal(r.d.step, 'audience'); assert.doesNotMatch(text(r), /services? noted|Good to know/, 'no filler ack: the answer is already on screen'); assert.match(text(r), /best .*\?/i, 'straight to the next question');
   } finally { await s.stop(); }
 });
 
@@ -235,6 +235,23 @@ test('the onboarding chat is polished and paced: one soft bubble per Chief turn,
   assert.doesNotMatch(html, /\.chief input, \.chat input, \.cb-in \{ font-size:var\(--fs-lg\)/);
   // the hooks the script and the other tests rely on are untouched
   assert.match(html, /id="cbIn"/); assert.match(html, /data-act="onboard"/); assert.match(html, /cb\.replies = Array\.isArray\(r\.replies\)/);
+});
+
+test('Chief keeps it short: a two-line hello, one quiet hint per question, no filler thank-yous (UI-ONB-CHAT)', async () => {
+  const { STEPS, ask, SAY, OPTIONAL } = await import('../lib/onboarding-script.js');
+  const L = { title: 'dental clinic', who: 'patients', place: 'clinic', services: ['Check-up', 'Scaling and cleaning', 'Root canal treatment', 'Fillings'], audience: ['Families', 'Working professionals', 'Kids', 'Seniors'], offers: ['Free consultation'] };
+  const hello = SAY.intro();
+  assert.equal(hello.length, 2, 'a greeting and one sentence');
+  assert.ok(hello.join(' ').length < 170, 'the hello fits on two short lines: ' + hello.join(' ').length);
+  assert.match(hello.join(' '), /Chief/); assert.match(hello.join(' '), /website or Instagram/);
+  assert.doesNotMatch(hello.join(' '), /“back”|“skip”|two minutes/, 'Back is a button, Skip is a chip and the header says how long it takes');
+  for (const id of STEPS.filter((x) => x !== 'confirm' && x !== 'found')) {
+    const [q, hint] = ask(id, { role: 'dental', g: 1 }, L);
+    assert.match(q, /\?$/, id); assert.ok(q.length <= 80, id + ' question: ' + q.length);
+    assert.ok(hint.length > 20 && hint.length <= 100, id + ' hint: ' + hint.length + ' ' + hint);
+  }
+  for (const id of OPTIONAL) assert.match(ask(id, { g: 0 }, L).join(' '), /skip/i, id);
+  for (const gone of ['biz', 'services', 'audience', 'goal', 'goalSkip']) assert.equal(SAY[gone], undefined, 'no filler ack: ' + gone);
 });
 
 test('an answer typed as the very first message (the opening request never arrived) is read as an answer, not answered with the greeting', async () => {

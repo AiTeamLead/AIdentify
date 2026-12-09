@@ -314,6 +314,9 @@ table { min-width:520px; }
 .cb-bub.bad { border-color:rgba(248,113,113,.5); }
 .cb-t { display:block; white-space:pre-wrap; overflow-wrap:anywhere; }
 .cb-t + .cb-t, .cb-t + .cb-dots { margin-top:7px; }
+.cb-t.cb-q { font-weight:600; }
+.cb-t.cb-h { color:var(--muted); font-size:13.5px; line-height:1.5; margin-top:3px; }
+.cb-t.cb-h:last-child { margin-bottom:1px; }
 .cb-t.cb-new { animation:cbIn .36s cubic-bezier(.2,.7,.2,1) both; }
 .cb-turn.cb-new .cb-t.cb-new { animation:none; }
 .cb-dots { display:flex; gap:4px; align-items:center; height:22px; }
@@ -806,7 +809,8 @@ function cbMsgsHtml() {
     if (!t.chief) { const m = t.lines[0]; return `<div class="cb-me${m.bad ? ' bad' : ''}${m.seen ? '' : ' cb-new'}">${esc(m.text)}</div>`; }
     // a whole new turn rises in; a line added to a turn (or the first line replacing the typing dots) only fades in by itself
     const fresh = t.lines.length ? t.lines.every((m) => !m.seen) && !wasTyping : !wasTyping;
-    const lines = t.lines.map((m) => `<span class="cb-t${m.seen ? '' : ' cb-new'}">${esc(m.text)}</span>`).join('');
+    // structure only, no wording: a line that ends in ? is the question, and the line right after it is the quiet hint
+    const lines = t.lines.map((m, j) => { const q = /\?\s*$/.test(m.text), h = j > 0 && /\?\s*$/.test(t.lines[j - 1].text); return `<span class="cb-t${q ? ' cb-q' : ''}${h ? ' cb-h' : ''}${m.seen ? '' : ' cb-new'}">${esc(m.text)}</span>`; }).join('');
     return `<div class="cb-turn${fresh ? ' cb-new' : ''}">${av}<div class="cb-bub${t.lines.some((m) => m.bad) ? ' bad' : ''}">${lines}${t.typing ? dots : ''}</div></div>`;
   }).join('');
   cb.msgs.forEach((m) => { m.seen = true; }); // only a message that has just arrived animates in, a repaint never replays the old ones
