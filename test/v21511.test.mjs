@@ -19,7 +19,7 @@ test('dashboard theme tokens are the dark landing palette', () => {
   assert.match(css, /\.btn \{ background:var\(--solid\); color:var\(--solid-contrast\); \}/, 'primary buttons are white with near-black text');
   assert.match(css, /\.chat-fab \{[^}]*background:var\(--solid\)/, 'Chief button is the white pill');
   assert.match(css, /\.nav button\[aria-current="page"\] \{ background:rgba\(124,92,255,\.16\)/);
-  const surfaces = css.replace('.pay-qr, .wa-qr { background:#fff; }', ''); // QR codes stay on white so phones can scan them
+  const surfaces = css.replace('.pay-qr { background:#fff; }', ''); // QR codes stay on white so phones can scan them
   for (const light of ['background:#fff;', 'background:#f6f8fb', 'background:#fafbfc', 'background:#eef2f6']) assert.ok(!surfaces.includes(light), 'no light surface left: ' + light);
 });
 

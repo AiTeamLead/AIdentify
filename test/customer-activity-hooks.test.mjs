@@ -8,19 +8,19 @@ import * as EG from '../lib/engage.js';
 import { recordActivity, activitySummary, listActivity, contactState } from '../lib/customer-activity.js';
 
 const CRON = 'cron-test-secret', PW = 'Tr1ckyHorse#Blue92';
-const ENV = { RATE_LIMIT: 'off', AI_PROVIDER: 'mock', AI_MOCK: 'on', CHANNELS_MOCK: 'on', WHATSAPP_QR: 'on', CRON_SECRET: CRON, OUTREACH_DNS_STUB: '{}', OUTREACH_GAP_MS: '0', OUTREACH_BOUNCE_SCAN: 'off', OUTREACH_PER_TICK: '50', OUTREACH_PER_HOUR: '1000', OUTREACH_PER_DAY: '1000' };
+const ENV = { RATE_LIMIT: 'off', AI_PROVIDER: 'mock', AI_MOCK: 'on', CHANNELS_MOCK: 'on', CRON_SECRET: CRON, OUTREACH_DNS_STUB: '{}', OUTREACH_GAP_MS: '0', OUTREACH_BOUNCE_SCAN: 'off', OUTREACH_PER_TICK: '50', OUTREACH_PER_HOUR: '1000', OUTREACH_PER_DAY: '1000' };
 const memStore = () => { const m = new Map(); return { get: async (k) => (m.has(k) ? { v: m.get(k) } : null), put: async (k, v) => { m.set(k, v); } }; };
 
 async function owner(s, email, { link = true } = {}) {
   const A = (await s.api('/api/auth/signup', { email, name: 'Owner', password: PW })).d.token;
   assert.equal((await s.api('/api/clinic/profile', { biz: 'Pixel Growth', locations: ['Hyderabad'], services: ['SEO'], audience: ['Local business owners'], final: true }, A)).status, 200);
   assert.equal((await s.api('/api/clinic/role', { role: 'marketing' }, A)).status, 200);
-  if (link) assert.equal((await s.api('/api/channels/whatsapp-qr/mock', { action: 'link', owner: '919800011199' }, A)).status, 200);
+  if (link) assert.equal((await s.api('/api/channels/whatsapp/mock', { action: 'link', owner: '919800011199' }, A)).status, 200);
   return A;
 }
 // a customer who wrote to us on WhatsApp and was accepted as a lead
 async function knownCustomer(s, A, phone = '919000011111') {
-  await s.api('/api/channels/whatsapp-qr/mock', { action: 'inbound', from: phone, name: 'Kiran', body: 'What does SEO cost?', id: 'in-1' }, A);
+  await s.api('/api/channels/whatsapp/mock', { action: 'inbound', from: phone, name: 'Kiran', body: 'What does SEO cost?', id: 'in-1' }, A);
   const card = (await s.api('/api/clinic', undefined, A)).d.waInbox.triage[0];
   assert.equal((await s.api('/api/clinic/wa/triage', { id: card.id, decision: 'accept' }, A)).status, 200);
 }
@@ -46,10 +46,10 @@ test('ACT-4/6: an approved WhatsApp message, the customer\'s reply and a STOP ar
     await s.api('/api/clinic/decide', { id: rep.d.draft.approvalId, decision: 'approve' }, A);
     assert.equal((await act(s, A, 'phone=919000011111')).events.filter((e) => e.type === 'sent').length, 1);
     // they answer, then say STOP
-    await s.api('/api/channels/whatsapp-qr/mock', { action: 'inbound', from: '919000011111', body: 'Yes please call me', id: 'in-2' }, A);
+    await s.api('/api/channels/whatsapp/mock', { action: 'inbound', from: '919000011111', body: 'Yes please call me', id: 'in-2' }, A);
     r = await act(s, A, 'phone=919000011111');
     assert.equal(r.state.state, 'replied');
-    await s.api('/api/channels/whatsapp-qr/mock', { action: 'inbound', from: '919000011111', body: 'STOP', id: 'in-3' }, A);
+    await s.api('/api/channels/whatsapp/mock', { action: 'inbound', from: '919000011111', body: 'STOP', id: 'in-3' }, A);
     r = await act(s, A, 'phone=919000011111');
     assert.equal(r.state.state, 'optout'); assert.equal(r.events.filter((e) => e.type === 'stop').length, 1);
     // the whole book lists this contact once, with the state in words
@@ -90,7 +90,7 @@ test('ACT-5: Outreach rows: sent, opted out and invalid rows land on the contact
     assert.equal((await act(s, A, '')).counts.byType.skipped, 1, 'the invalid phone is recorded as NOT messaged, before anything is sent (the duplicate is not)');
     assert.equal((await s.api('/api/agents/approval', { id: sub.d.approval.id, decision: 'approve' }, A)).status, 200);
     // Zen replies STOP after approval, before the tick
-    await s.api('/api/channels/whatsapp-qr/mock', { action: 'inbound', from: '919876543211', body: 'STOP', id: 'z1' }, A);
+    await s.api('/api/channels/whatsapp/mock', { action: 'inbound', from: '919876543211', body: 'STOP', id: 'z1' }, A);
     const t = await fetch(s.base + '/api/cron/tick', { method: 'POST', headers: { authorization: 'Bearer ' + CRON } });
     assert.equal(t.status, 200);
     const acme = await act(s, A, 'phone=919876543210');
@@ -176,7 +176,7 @@ test('ACT-16: the CRM list gets one status per contact; people who only wrote ar
     await knownCustomer(s, A);                       // Kiran: on file as an enquiry
     const rep = await reply(s, A);
     await s.api('/api/clinic/decide', { id: rep.d.draft.approvalId, decision: 'approve' }, A);
-    await s.api('/api/channels/whatsapp-qr/mock', { action: 'inbound', from: '919555500000', name: 'Stranger', body: 'Do you do SEO in Pune?', id: 'x1' }, A); // not in the CRM
+    await s.api('/api/channels/whatsapp/mock', { action: 'inbound', from: '919555500000', name: 'Stranger', body: 'Do you do SEO in Pune?', id: 'x1' }, A); // not in the CRM
     const crm = (await s.api('/api/clinic', undefined, A)).d;
     const enq = crm.enquiries.find((e) => /9000011111$/.test(e.phone));
     const v = (await s.api('/api/clinic/activity?view=crm', undefined, A)).d;

@@ -17,10 +17,10 @@ const get = async (id, q = '') => (await srv.api(`/api/outreach/campaigns/${id}$
 const many = (n, from = 1) => Array.from({ length: n }, (_, i) => `Firm ${from + i},${9e9 + from + i}`);
 
 test.before(async () => {
-  srv = await startServer({ AI_PROVIDER: 'mock', AI_MOCK: 'on', CHANNELS_MOCK: 'on', CRON_SECRET: CRON, OUTREACH_DNS_STUB: '{}', OUTREACH_GAP_MS: '0', OUTREACH_BOUNCE_SCAN: 'off', OUTREACH_PER_TICK: '50', OUTREACH_PER_HOUR: '1000', OUTREACH_PER_DAY: '1000', RATE_LIMIT: 'off' });
+  srv = await startServer({ AI_PROVIDER: 'mock', AI_MOCK: 'on', CHANNELS_MOCK: 'on', WA_OUT_PER_HOUR: '20', WA_OUT_GAP_MS: '0', CRON_SECRET: CRON, OUTREACH_DNS_STUB: '{}', OUTREACH_GAP_MS: '0', OUTREACH_BOUNCE_SCAN: 'off', OUTREACH_PER_TICK: '50', OUTREACH_PER_HOUR: '1000', OUTREACH_PER_DAY: '1000', RATE_LIMIT: 'off' });
   tok = (await srv.api('/api/auth/signup', { email: 'wa-owner@mybiz.test', name: 'Owner', password: PW })).d.token;
   unlinkedTok = (await srv.api('/api/auth/signup', { email: 'wa-unlinked@mybiz.test', name: 'Owner', password: PW })).d.token;
-  const link = await srv.api('/api/channels/whatsapp-qr/mock', { action: 'link', owner: '9198765 43210' }, tok);
+  const link = await srv.api('/api/channels/whatsapp/mock', { action: 'link', owner: '9198765 43210' }, tok);
   assert.equal(link.status, 200, JSON.stringify(link.d));
 });
 test.after(async () => { await srv?.stop(); });
@@ -64,7 +64,7 @@ test('after approval the agent sends one WhatsApp message per number, and the ro
   assert.equal(c.counts.sent, 2);
   const acme = c.rows.find((r) => r.name === 'Acme');
   assert.equal(acme.status, 'sent');
-  assert.equal(acme.via, 'WhatsApp (QR)');
+  assert.equal(acme.via, 'WhatsApp');
 });
 
 test('a number that opted out is skipped, even though the campaign was approved', async () => {

@@ -379,7 +379,6 @@ table { min-width:520px; }
 .tour .btn-ghost { background:transparent; color:#fff; border:1px solid rgba(255,255,255,.55); } .tour .btn-ghost:hover { background:rgba(255,255,255,.12); } .tour .row-actions { align-items:center; }
 .tour p { margin:0 0 6px; font-size:14px; opacity:.92; } .tour small { opacity:.7; } .tour .linkbtn { color:#C4B5FD; }
 .nav button.tour-on { outline:2px solid var(--blue); outline-offset:1px; }
-.wa-qr { display:block; background:var(--card); border:1px solid var(--line); border-radius:10px; padding:6px; margin:8px 0; }
 .wa-card { align-items:flex-start; } .wa-card details { margin-top:6px; } .rnote { color:var(--muted); }
 .wa-new { border-left:3px solid var(--blue); } .wa-msgs { display:grid; gap:6px; margin:10px 0; max-height:260px; overflow:auto; }
 .wa-m { margin:0; max-width:80%; padding:7px 10px; border-radius:10px; background:var(--soft); } .wa-m.out { justify-self:end; background:var(--green-bg); }
@@ -570,7 +569,7 @@ input:focus, select:focus, textarea:focus { outline:none; border-color:var(--pri
 .drawer, .modal { box-shadow:var(--shadow-pop); }
 .modal { border-radius:12px; padding:20px 22px; }
 .drawer-back, .channels-step { background:rgba(9,9,11,.5); }
-.pay-qr, .wa-qr { background:#fff; }
+.pay-qr { background:#fff; }
 
 /* onboarding chat */
 .cb-bar { background:var(--soft); }
@@ -1029,14 +1028,14 @@ function front() {
 }
 function waInboxHtml() {
   const ib = state.waInbox || { triage: [], threads: [] };
-  if (!state.waqrLinked && !ib.triage.length && !ib.threads.length) return `<p class="small wa-hint">Connect your WhatsApp in Settings › Integrations (free, scan a QR code) and new customer messages appear here. <button class="btn-ghost" type="button" data-act="go" data-screen="settings" data-tab="integrations">Connect WhatsApp</button></p>`;
+  if (!state.waConnected && !ib.triage.length && !ib.threads.length) return `<p class="small wa-hint">Connect your WhatsApp number in Settings › Integrations and new customer messages appear here. <button class="btn-ghost" type="button" data-act="go" data-screen="settings" data-tab="integrations">Connect WhatsApp</button></p>`;
   const cards = ib.triage.map((t) => `<article class="draft wa-new"><b>New contact: +${esc(t.phone)}</b>${t.name ? ' · ' + esc(t.name) : ''} <span class="small">${esc(when(t.at))}${t.count > 1 ? ' · ' + t.count + ' messages' : ''}</span>
       <p>“${esc(t.preview)}”</p>
       <div class="row-actions"><button class="btn" type="button" data-act="wa-triage" data-id="${esc(t.id)}" data-decision="accept">Accept (add as lead)</button><button class="btn-ghost" type="button" data-act="wa-triage" data-id="${esc(t.id)}" data-decision="decline">Decline (never ask again)</button></div></article>`).join('');
   const threads = ib.threads.slice(0, 8).map((t) => `<details class="draft wa-thread"><summary><b>${esc(t.name)}</b> ${t.unanswered ? '<span class="pill pending">Needs reply</span>' : ''} <span class="small">${esc(when(t.at))} · ${t.lastDir === 'out' ? 'You: ' : ''}${esc(String(t.last).slice(0, 80))}</span></summary>
       <div class="wa-msgs">${t.messages.map((m) => `<p class="wa-m ${m.dir}"><span>${esc(m.text)}</span><small>${esc(when(m.at))}</small></p>`).join('')}</div>
       <form class="stack" data-act="wa-reply"><input type="hidden" name="phone" value="${esc(t.phone)}"><label>Reply<textarea name="text" rows="2" maxlength="1000" required></textarea></label><div><button class="btn" type="submit">Draft reply for approval</button></div></form></details>`).join('');
-  return `<h2>WhatsApp ${state.waqrLinked ? '<span class="pill approved">Connected</span>' : '<span class="pill pending">Not connected</span>'}</h2>
+  return `<h2>WhatsApp ${state.waConnected ? '<span class="pill approved">Connected</span>' : '<span class="pill pending">Not connected</span>'}</h2>
     ${cards || ''}${threads || (cards ? '' : '<p class="small">No WhatsApp messages yet.</p>')}<h2>Enquiries</h2>`;
 }
 // ---------- real estate: the lead pipeline ----------
@@ -1345,7 +1344,7 @@ function modalHtml() {
     title = 'Message to ' + (who ? who.name : '');
     body = !who ? '<p>That person is not on file.</p>' : `<form class="stack" data-act="msg-draft" novalidate>${L ? `<input type="hidden" name="leadId" value="${L.id}">` : ''}${E ? `<input type="hidden" name="enquiryId" value="${E.id}">` : ''}${Pp ? `<input type="hidden" name="patientId" value="${Pp.id}">` : ''}
       <p class="small">To ${esc(who.name)} · ${esc(who.phone || who.email || '')}. Edit the words; it waits in Approvals and goes out only when you approve it.</p>
-      <p class="small">${state.waqrLinked ? '<span class="pill approved">WhatsApp connected</span> Approving sends this from your own number. Nothing opens on your phone.' : '<span class="pill pending">WhatsApp not connected</span> Approving cannot send it. <button class="linkbtn" type="button" data-act="go" data-screen="settings" data-tab="integrations">Connect WhatsApp</button> (free, scan a QR code) first.'}</p>
+      <p class="small">${state.waConnected ? '<span class="pill approved">WhatsApp connected</span> Approving sends this from your own number. Nothing opens on your phone.' : '<span class="pill pending">WhatsApp not connected</span> Approving cannot send it. <button class="linkbtn" type="button" data-act="go" data-screen="settings" data-tab="integrations">Connect WhatsApp</button> first.'}</p>
       <label>Message<textarea name="text" rows="5" maxlength="1000">${esc(text)}</textarea></label>
       <div class="err" data-modal-err></div>
       <div class="row-actions"><button class="btn" type="submit">Save draft for approval</button><button class="btn-ghost" type="button" data-act="modal-close">Cancel</button></div></form>`;
@@ -1446,8 +1445,7 @@ const INTEGRATIONS = [
   ['cx:linkedin', 'LinkedIn', 'Posts text and picture as yourself (your company Page needs LinkedIn’s Community Management approval, then LINKEDIN_ORG_ID). Works through Composio: the app uploads the picture with LinkedIn’s own steps, posts it and checks the picture is on the post (a post without it is deleted). Your own LinkedIn app is optional.'],
   ['cx:twitter', 'X (Twitter)', 'Posts with the picture, replies to comments and finds business posts, using your own X app (X blocks Composio’s shared one). At developer.x.com › your App › User authentication settings: OAuth 2.0 on, Type Web App, permissions Read and write, Callback URIs below, Website your domain. Copy the OAuth 2.0 Client ID and Secret into the server .env as X_CLIENT_ID and X_CLIENT_SECRET, restart, press Connect. X charges per post and per read (add credit under Billing). Free alternative: Post on X (free) on Social Media.'],
 ];
-let integ = null, integBusy = '', integMsg = {}, waq = null, waqPoll = 0;
-async function loadWaq() { try { waq = (await api('/api/channels/whatsapp-qr')).whatsapp_qr || {}; } catch (e) { waq = { error: e.message }; } return waq; }
+let integ = null, integBusy = '', integMsg = {};
 const OWN_ALIAS = { 'cx:twitter': 'x', 'cx:linkedin': 'li' };
 // LinkedIn with your own LinkedIn app: pictures go through LinkedIn's own upload (Composio's tool drops them)
 function liSetup() {
@@ -1520,7 +1518,6 @@ function xbViewer(open, initialNavigation) {
 async function loadInteg(force) {
   if (integ && !force) return;
   try { integ = await api('/api/connectors'); if (integ.account) { await api('/api/connectors/account?refresh=1').catch(() => null); integ = await api('/api/connectors'); } } catch (e) { integ = { error: e.message, items: [] }; }
-  await loadWaq();
   if (screen === 'settings' && tabs.settings === 'integrations') render();
 }
 // MAIL-1: any business mailbox (Zoho, GoDaddy, Hostinger, Titan, Microsoft 365, a company server) by SMTP.
@@ -1561,10 +1558,10 @@ function setIntegrations() {
     ${smtpCard(items)}
     <p class="small">Social accounts sign in through one managed connector (Composio), the same path for Facebook, Instagram, LinkedIn and X. <button class="btn-ghost" type="button" data-act="integ-refresh">Refresh status</button></p>`;
 }
-// WhatsApp: the free QR link is the main way in. The paid official API is only for bulk marketing.
+// WhatsApp goes through the official WhatsApp Cloud API: the owner connects their own WhatsApp Business number once.
 // "Connect your channels": one optional step after the product tour. Connect or Skip, answered once per account (server: prompts.channels)
 function channelsDue() {
-  return !!(state && state.role && !state.demo && !botMode && !tourDue() && !(state.prompts || {}).channels && !(state.waqrLinked && state.gmailConnected));
+  return !!(state && state.role && !state.demo && !botMode && !tourDue() && !(state.prompts || {}).channels && !(state.waConnected && state.gmailConnected));
 }
 async function answerChannels() {
   try { const r = await api('/api/connectors/prompt', { id: 'channels' }); state.prompts = r.prompts || { ...(state.prompts || {}), channels: Date.now() }; }
@@ -1572,30 +1569,33 @@ async function answerChannels() {
   render(); return true;
 }
 function channelsStep() {
-  const w = waq || {}, wa = !!state.waqrLinked, gm = !!state.gmailConnected;
-  const waBody = wa ? '<span class="pill approved">Connected</span>'
-    : (w.status === 'qr' && w.qr_image ? `<p class="small"><b>Scan with your business phone:</b> WhatsApp › Settings › Linked devices › Link a device.</p><img class="wa-qr" src="${esc(w.qr_image)}" alt="WhatsApp link code" width="180" height="180"><p class="small" role="status">Waiting for the scan…</p>`
-      : `<p class="small">Link the WhatsApp number your business already uses. Free, no API fees.</p>${w.close_note ? `<p class="small err" role="status">${esc(w.close_note)}</p>` : ''}<button class="btn" type="button" data-act="ch-wa">Connect with QR</button>`);
+  const wa = !!state.waConnected, gm = !!state.gmailConnected;
+  const waBody = wa ? '<span class="pill approved">Connected</span>' : '<p class="small">Connect your WhatsApp Business number (official WhatsApp Cloud API). Customers get messages from your own business number.</p><button class="btn" type="button" data-act="ch-wa">Connect WhatsApp</button>';
   const gmBody = gm ? '<span class="pill approved">Connected</span>' : '<p class="small">Sends your approved emails from your own mailbox.</p><button class="btn" type="button" data-act="ch-gmail">Connect Gmail</button>';
   return `<div class="channels-step" role="dialog" aria-modal="true" aria-labelledby="chTitle"><div class="panel">
     <h2 id="chTitle">Connect your channels</h2>
     <p class="small">Optional. Connect now, or skip and do it later in Settings › Integrations.</p>
-    <div class="draft"><div><b>WhatsApp (your number)</b> <span class="pill">Free · QR</span></div>${waBody}</div>
+    <div class="draft"><div><b>WhatsApp (your business number)</b> <span class="pill">Cloud API</span></div>${waBody}</div>
     <div class="draft"><div><b>Gmail</b></div>${gmBody}</div>
     <div class="row-actions"><button class="btn-ghost" type="button" data-act="ch-skip">${wa || gm ? 'Continue' : 'Skip for now'}</button></div>
   </div></div>`;
 }
 function waCard() {
-  const w = waq || {}, api = state.whatsapp || {}, lim = w.limits || { perHour: 20, perDay: 100 };
-  let body;
-  if (w.error) body = `<p class="err">${esc(w.error)}</p>`;
-  else if (w.linked) body = `<span class="pill approved">Connected · number ending ${esc(String(w.hint || '').replace(/\D/g, ''))}</span><p class="small">Customer messages land in Front Desk › Enquiries. Approved replies and reminders go out from this number, at most ${lim.perHour} an hour and ${lim.perDay} a day. Message yourself to talk to Chief.</p>`;
-  else if (!w.available) body = `<span class="pill pending">Not available here</span><p class="small">${w.reason === 'serverless' ? 'This server is serverless (for example Vercel). WhatsApp by QR needs a server that stays running.' : 'WhatsApp by QR is turned off on this server (WHATSAPP_QR=off).'}</p>`;
-  else if (w.status === 'qr' && w.qr_image) body = `<p><b>Scan with your business phone:</b> WhatsApp › Settings › Linked devices › Link a device.</p><img class="wa-qr" src="${esc(w.qr_image)}" alt="WhatsApp link code" width="220" height="220"><p class="small" role="status">Waiting for the scan… the code refreshes on its own.</p>`;
-  else body = `<span class="pill pending">Not connected</span><p class="small">Link the WhatsApp number your business already uses. Free: no API and no per-message fees.</p>`;
-  const btn = w.linked ? `<button class="btn-danger" type="button" data-act="wa-off">Disconnect</button>` : (w.available && !w.error ? `<button class="btn" type="button" data-act="wa-start" ${w.status === 'qr' ? 'disabled' : ''}>${w.status === 'qr' ? 'Waiting for scan…' : 'Connect with QR (free)'}</button>` : '');
-  return `<div class="draft conn wa-card"><div><b>WhatsApp (your number)</b> <span class="pill">Free · QR</span>${body}${w.close_note ? `<p class="small err" role="status">${esc(w.close_note)}</p>` : ''}<p class="small rnote">${esc(w.warning || '')}</p>
-      <details><summary class="small">Bulk marketing (official API, paid)</summary><p class="small">${api.configured ? 'Connected: ' + esc(api.provider === 'gupshup' ? 'Gupshup' : 'Meta Cloud API') + ', template ' + esc(api.template || '') + '. Used only when your own number is not linked.' : 'Not set up. For campaigns to many people at once, the official WhatsApp Business API (Meta Cloud API or Gupshup) is required. Meta charges per conversation and needs approved templates. Your administrator sets CLINIC_WA_PROVIDER and its keys on the server.'}</p></details></div>
+  const api = state.whatsapp || {};
+  let body, btn = '';
+  if (state.waConnected) {
+    body = `<span class="pill approved">Connected · number id ending ${esc(state.waHint || '')}</span><p class="small">Customer messages land in Front Desk › Enquiries. Approved replies, reminders and campaigns go out from this number. Messages to people who have not written to you in the last 24 hours must use a template approved by WhatsApp.</p>`;
+    btn = `<button class="btn-danger" type="button" data-act="wa-off">Disconnect</button>`;
+  } else body = `<span class="pill pending">Not connected</span><p class="small">Paste the details from your Meta app (WhatsApp › API setup). Messages go out through the official WhatsApp Cloud API from your own business number.</p>
+      <form class="stack" data-act="wa-save" novalidate>
+        <label class="small">Phone number ID<input name="phone_number_id" inputmode="numeric" autocomplete="off" required></label>
+        <label class="small">WhatsApp Business Account ID<input name="waba_id" inputmode="numeric" autocomplete="off"></label>
+        <label class="small">Access token (permanent)<input name="access_token" type="password" autocomplete="off" required></label>
+        <label class="small">App secret<input name="app_secret" type="password" autocomplete="off" required></label>
+        <div class="err" data-form-err></div><button class="btn" type="submit">Connect WhatsApp</button>
+      </form>`;
+  return `<div class="draft conn wa-card"><div><b>WhatsApp (your business number)</b> <span class="pill">Cloud API</span>${body}
+      <details><summary class="small">Platform-wide template sender</summary><p class="small">${api.configured ? 'Configured: ' + esc(api.provider === 'gupshup' ? 'Gupshup' : 'Meta Cloud API') + ', template ' + esc(api.template || '') + '. Used only if your own number is not connected.' : 'Not set up. Your administrator can set CLINIC_WA_PROVIDER and its keys on the server.'}</p></details></div>
     <div class="actions">${btn}</div></div>`;
 }
 function connState(c) {
@@ -1704,7 +1704,7 @@ function inboxPage() {
   const intents = Object.keys(IX_INTENT).filter((k) => all.some((t) => t.intent === k));
   const rows = list.map((t) => { const st = IX_STATE[t.state] || ['', ''];
     return `<button type="button" class="ix-row" data-act="inbox-open" data-key="${esc(t.key)}" aria-current="${sel && sel.key === t.key}"><div class="row-head"><b>${esc(t.name)}</b> <span class="pill">${esc(t.network)}</span></div><div class="small">${esc(t.lastText || '')}</div><div class="small"><span class="pill ${st[1]}">${esc(st[0])}</span>${t.overdue ? ' <span class="pill overdue">Overdue</span>' : ''}${t.intent && IX_INTENT[t.intent] ? ' · ' + esc(IX_INTENT[t.intent]) : ''}${t.state === 'waiting_on_us' && t.waitingMs ? ' · ' + esc(ixAge(t.waitingMs)) : ''}</div></button>`; }).join('');
-  const none = all.length ? `<p class="small">Nothing here. ${inboxFilter === 'us' ? 'Every conversation has been answered.' : 'Try another filter.'}</p>` : `<div class="callout"><b>No customer conversations yet</b><p class="small">${state.waqrLinked ? 'New WhatsApp messages and comments on your posts appear here.' : 'Connect WhatsApp (free, scan a QR code) and your social accounts, and messages and comments appear here.'}</p>${state.waqrLinked ? '' : '<button class="btn-ghost" type="button" data-act="go" data-screen="settings" data-tab="integrations">Connect accounts</button>'}</div>`;
+  const none = all.length ? `<p class="small">Nothing here. ${inboxFilter === 'us' ? 'Every conversation has been answered.' : 'Try another filter.'}</p>` : `<div class="callout"><b>No customer conversations yet</b><p class="small">${state.waConnected ? 'New WhatsApp messages and comments on your posts appear here.' : 'Connect WhatsApp and your social accounts, and messages and comments appear here.'}</p>${state.waConnected ? '' : '<button class="btn-ghost" type="button" data-act="go" data-screen="settings" data-tab="integrations">Connect accounts</button>'}</div>`;
   return `<p class="small">Comments, mentions and WhatsApp messages from your ${esc(plural(Lb().whoSingular || 'customer'))}, with what each one wants. Replies wait for your approval. Nothing is sent without it.</p>${bar}
     ${intents.length ? `<label class="small">Show <select data-change="inbox-intent" aria-label="Filter by what they want"><option value="">Everything</option>${intents.map((k) => `<option value="${k}" ${inboxIntent === k ? 'selected' : ''}>${esc(IX_INTENT[k])}</option>`).join('')}</select></label>` : ''}
     <div class="ix"><div class="ix-list" role="list" aria-label="Conversations">${rows || none}</div><div>${sel ? inboxThread(sel) : ''}</div></div>
@@ -1972,7 +1972,7 @@ function marketingGuide() {
   const svc = R.split((state.profile || {}).services)[0] || 'SEO';
   const S = [
     ['Lead generation', now, 'Front Desk › Pipeline',
-      ['Press <b>+ New enquiry</b> for a call, referral or a message. Pick the channel (Website, WhatsApp, LinkedIn, Meta Ads, Instagram, Referral).', 'Connect WhatsApp in Settings › Integrations (free, by QR). New messages show on top of the Pipeline: press <b>Accept</b> to make the sender a lead.', state.formPath ? 'Put your booking form link on your website. Entries arrive in the Pipeline by themselves.' : 'Your website booking form sends entries straight into the Pipeline.', 'An existing client who enquires again is added to their own record, not as a duplicate.'],
+      ['Press <b>+ New enquiry</b> for a call, referral or a message. Pick the channel (Website, WhatsApp, LinkedIn, Meta Ads, Instagram, Referral).', 'Connect WhatsApp in Settings › Integrations. New messages show on top of the Pipeline: press <b>Accept</b> to make the sender a lead.', state.formPath ? 'Put your booking form link on your website. Entries arrive in the Pipeline by themselves.' : 'Your website booking form sends entries straight into the Pipeline.', 'An existing client who enquires again is added to their own record, not as a duplicate.'],
       'A bakery owner in Pune messages on WhatsApp: “Need Instagram marketing for Diwali orders.” Press Accept.',
       'Every lead is in one list with name, phone, channel, what they want, score and stage.',
       'No lead stays on “New enquiry” for more than a day. Ask Chief: “pipeline”.'],
@@ -2037,7 +2037,7 @@ function marketingGuide() {
     <h2>A normal day</h2>
     <ol class="guide small-gap"><li>Morning: Dashboard. Then Front Desk › Pipeline: work the Hot leads and everything marked “Follow-up due”.</li><li>Approvals: approve or reject what the team drafted overnight.</li><li>Social Media: check this week’s calendar; draft what is missing.</li><li>Afternoon: strategy calls. Mark each one completed and create the invoice.</li><li>Evening: Billing: mark payments, queue reminders. Ask Chief: “What should I do tomorrow?”</li></ol>
     <h2>First week checklist</h2>
-    <ol class="guide small-gap"><li>Settings › Integrations: connect WhatsApp by QR (free), then Gmail and your social pages.</li><li>Import your clients (Settings › Privacy & data › Import a CSV).</li><li>Add two Skills so messages sound like your agency.</li><li>Draft this month’s festival posts in Social Media.</li></ol>`;
+    <ol class="guide small-gap"><li>Settings › Integrations: connect your WhatsApp number, then Gmail and your social pages.</li><li>Import your clients (Settings › Privacy & data › Import a CSV).</li><li>Add two Skills so messages sound like your agency.</li><li>Draft this month’s festival posts in Social Media.</li></ol>`;
 }
 // Guide: the workflow of this business, in its own words.
 function guidePage() {
@@ -2085,10 +2085,10 @@ function guidePage() {
       <tr><td><b>Billing & Invoicing</b></td><td>Invoices, payment links, reminders.</td></tr>
       <tr><td><b>Approvals</b></td><td>Nothing is sent or posted until you approve it here.</td></tr>
       <tr><td><b>Skills</b></td><td>Instructions your AI team follows in every draft.</td></tr>
-      <tr><td><b>Settings</b></td><td>Business profile, Integrations (WhatsApp by QR, Gmail, social), Usage, Privacy & data.</td></tr>
+      <tr><td><b>Settings</b></td><td>Business profile, Integrations (WhatsApp, Gmail, social), Usage, Privacy & data.</td></tr>
     </tbody></table></div>
     <h2>First week checklist</h2>
-    <ol class="guide small-gap"><li>Settings › Integrations: connect WhatsApp with the QR code (free), then Gmail and your social pages.</li><li>Add or import your ${esc(who)} (Settings › Privacy & data › Import a CSV).</li><li>Add two Skills so messages sound like you.</li><li>Ask Chief: “What should I do today?”</li></ol>`;
+    <ol class="guide small-gap"><li>Settings › Integrations: connect your WhatsApp number, then Gmail and your social pages.</li><li>Add or import your ${esc(who)} (Settings › Privacy & data › Import a CSV).</li><li>Add two Skills so messages sound like you.</li><li>Ask Chief: “What should I do today?”</li></ol>`;
 }
 // Usage: counted from every AI call this account made, plus what the provider itself reports for the key.
 let usageLive = null, usageBusy = false;
@@ -2548,37 +2548,17 @@ async function act(name, el) {
       if (name === 'cat-fill-save') { const lines = Object.entries(f).filter(([k, v]) => k.startsWith('p_') && num(v)).map(([k, v]) => modal.list[Number(k.slice(2))].replace(/,/g, ' ') + ', , ' + num(v)); if (!lines.length) throw new Error('Enter a price for at least one service.'); const r = await api('/api/clinic/catalogue/import', { csv: lines.join('\n') }); modal = null; told(r, r.added + ' added to the catalogue.'); return; }
       if (name === 'cat-add') { if (R.clean(f.title).length < 3) throw new Error('Give the ' + FW().item + ' a name.'); if (!num(f.price)) throw new Error('Enter the price as a number in rupees, for example ' + FW().priceEx + '.'); const r = await api('/api/clinic/catalogue', { title: f.title, location: f.location, bhk: f.bhk, price: num(f.price), size: num(f.size) }); told(r, cap(FW().item) + ' added.'); return; }
       if (name === 'cat-import') { const r = await api('/api/clinic/catalogue/import', { csv: f.csv }); told(r, r.added + ' ' + (r.added === 1 ? FW().item : FW().items) + ' added.' + (r.errors.length ? ' ' + r.errors.length + ' line(s) skipped: ' + r.errors[0] : '')); return; }
+      if (name === 'wa-save') { await api('/api/channels/whatsapp', { phone_number_id: f.phone_number_id, waba_id: f.waba_id, access_token: f.access_token, app_secret: f.app_secret }); flash('WhatsApp connected.'); await reload(); return; }
       if (name === 'cat-del') { if (!confirm('Delete this ' + FW().item + ' from the catalogue?')) return; const r = await api('/api/clinic/catalogue/update', { id: Number(el.dataset.id), delete: true }); told(r, 'Deleted.'); return; }
       if (name === 'cat-status') { const r = await api('/api/clinic/catalogue/update', { id: Number(el.dataset.id), status: el.value }); told(r, 'Status updated.'); return; }
     }
     if (name === 'tour') { const st = Number(el.dataset.step); if (!st || tourAt + st >= TOUR.length) tourEnd(); else tourAt = Math.max(0, tourAt + st); render(); return; }
     if (name === 'ch-skip') { await answerChannels(); return; }
     if (name === 'ch-gmail') { if (await answerChannels()) go('settings', 'integrations'); return; } // Gmail is connected from Settings, where its sign-in works
-    if (name === 'ch-wa') {
-      const r = await api('/api/channels/whatsapp-qr/start', {}); waq = r.whatsapp_qr || waq; render();
-      clearInterval(waqPoll); let n = 0;
-      waqPoll = setInterval(async () => {
-        n++;
-        if (n > 60 || !channelsDue() || !token) { clearInterval(waqPoll); return; }
-        await loadWaq(); render();
-        if (waq.linked) { clearInterval(waqPoll); await reload(); await answerChannels(); flash('WhatsApp connected.'); }
-      }, 3000);
-      return;
-    }
-    if (name === 'wa-start') {
-      const r = await api('/api/channels/whatsapp-qr/start', {}); waq = r.whatsapp_qr || waq; render();
-      clearInterval(waqPoll); let n = 0;
-      waqPoll = setInterval(async () => {
-        n++;
-        if (n > 60 || !(screen === 'settings' && tabs.settings === 'integrations') || !token) { clearInterval(waqPoll); return; }
-        await loadWaq(); render();
-        if (waq.linked) { clearInterval(waqPoll); flash('WhatsApp connected.'); await reload(); }
-      }, 3000);
-      return;
-    }
+    if (name === 'ch-wa') { if (await answerChannels()) go('settings', 'integrations'); return; } // the Cloud API form lives in Settings › Integrations
     if (name === 'wa-off') {
       if (!confirm('Disconnect WhatsApp? Messages stop being read and sent on this number.')) return;
-      await api('/api/channels/disconnect', { which: 'whatsapp_qr' }); await loadWaq(); flash('WhatsApp disconnected.'); await reload(); return;
+      await api('/api/channels/disconnect', { which: 'whatsapp' }); flash('WhatsApp disconnected.'); await reload(); return;
     }
     if (name === 'wa-triage') { state = await api('/api/clinic/wa/triage', { id: el.dataset.id, decision: el.dataset.decision }); flash(el.dataset.decision === 'accept' ? 'Added as a lead.' : 'Declined. Messages from this number are ignored from now on.'); render(); return; }
     if (name === 'usage-refresh') { usageLive = null; render(); return; }

@@ -1,4 +1,4 @@
-// WA-1..5: an approved message is sent from the app (the linked WhatsApp QR), never by handing the owner a wa.me
+// WA-1..5: an approved message is sent from the app (the owner's WhatsApp Cloud API number), never by handing the owner a wa.me
 // link to press send. The link is only a backup after the app could not send, and bulk approval really delivers.
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -6,7 +6,7 @@ import fs from 'node:fs';
 import { startServer, ROOT } from './helpers.mjs';
 
 const PW = 'Tr1ckyHorse#Blue92';
-const MOCK = { RATE_LIMIT: 'off', AI_PROVIDER: 'mock', AI_MOCK: 'on', CHANNELS_MOCK: 'on', WHATSAPP_QR: 'on' };
+const MOCK = { RATE_LIMIT: 'off', AI_PROVIDER: 'mock', AI_MOCK: 'on', CHANNELS_MOCK: 'on' };
 async function req(s, method, p, body, token) {
   const r = await fetch(s.base + p, { method, headers: { 'content-type': 'application/json', ...(token ? { authorization: 'Bearer ' + token } : {}) }, body: body === undefined ? undefined : JSON.stringify(body) });
   let d = null; try { d = await r.json(); } catch { /* not json */ }
@@ -16,9 +16,9 @@ async function owner(s, email, link) {
   const A = (await req(s, 'POST', '/api/auth/signup', { email, name: 'Owner', password: PW })).d.token;
   assert.equal((await req(s, 'POST', '/api/clinic/profile', { biz: 'Pixel Growth', locations: ['Hyderabad'], services: ['SEO'], audience: ['Local business owners'], final: true }, A)).status, 200);
   assert.equal((await req(s, 'POST', '/api/clinic/role', { role: 'marketing' }, A)).status, 200);
-  if (link) assert.equal((await req(s, 'POST', '/api/channels/whatsapp-qr/mock', { action: 'link', owner: '919800011199' }, A)).status, 200);
+  if (link) assert.equal((await req(s, 'POST', '/api/channels/whatsapp/mock', { action: 'link', owner: '919800011199' }, A)).status, 200);
   // a known customer: an inbound WhatsApp card, accepted into an enquiry
-  await req(s, 'POST', '/api/channels/whatsapp-qr/mock', { action: 'inbound', from: '919000011111', name: 'Kiran', body: 'What does SEO cost?', id: 'm1' }, A);
+  await req(s, 'POST', '/api/channels/whatsapp/mock', { action: 'inbound', from: '919000011111', name: 'Kiran', body: 'What does SEO cost?', id: 'm1' }, A);
   const st = (await req(s, 'GET', '/api/clinic', undefined, A)).d;
   const card = st.waInbox.triage[0];
   assert.equal((await req(s, 'POST', '/api/clinic/wa/triage', { id: card.id, decision: 'accept' }, A)).status, 200);
@@ -37,7 +37,7 @@ test('WA-4: approving a clinic draft in a batch really sends it over the linked 
     assert.match(b.d.results[0].result, /^Sent on WhatsApp to .+ from your own number\.$/);
     const d = (await req(s, 'GET', '/api/clinic', undefined, A)).d.drafts.find((x) => x.id === rep.d.draft.id);
     assert.equal(d.status, 'approved', 'the draft is not left pending');
-    assert.equal(d.waStatus, 'sent'); assert.equal(d.waProvider, 'qr');
+    assert.equal(d.waStatus, 'sent'); assert.equal(d.waProvider, 'cloud');
     assert.equal(d.delivery.status, 'sent');
   } finally { await s.stop(); }
 });

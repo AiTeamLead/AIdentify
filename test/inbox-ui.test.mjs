@@ -27,7 +27,7 @@ test('the page still parses and the Inbox tab is wired: tab, filters, actions, n
 });
 
 test('the Inbox tab in a real browser: list, an escaped customer message, approve sends once, Contacts still works', { skip: (!EXE || !pw) && 'no browser', timeout: 180000 }, async () => {
-  const s = await startServer({ RATE_LIMIT: 'off', CHANNELS_MOCK: 'on', WHATSAPP_QR: 'on', SAMPLE_DATA: 'off', AI_PROVIDER: 'mock', AI_MOCK: 'on' });
+  const s = await startServer({ RATE_LIMIT: 'off', CHANNELS_MOCK: 'on', SAMPLE_DATA: 'off', AI_PROVIDER: 'mock', AI_MOCK: 'on' });
   const browser = await pw.chromium.launch({ executablePath: EXE });
   try {
     const A = (await req(s, 'POST', '/api/auth/signup', { email: 'inbox-ui@example.com', name: 'Owner', password: PW })).d.token;
@@ -35,9 +35,9 @@ test('the Inbox tab in a real browser: list, an escaped customer message, approv
     assert.equal((await req(s, 'POST', '/api/clinic/role', { role: 'marketing' }, A)).status, 200);
     await req(s, 'POST', '/api/ai/key', { provider: 'openrouter', key: 'sk-or-mock-key-000000000000', model: '' }, A);
     assert.equal((await req(s, 'POST', '/api/clinic/catalogue/import', { csv: 'SEO audit, Search, 8000' }, A)).status, 200);
-    await req(s, 'POST', '/api/channels/whatsapp-qr/mock', { action: 'link', owner: '919800011199' }, A);
+    await req(s, 'POST', '/api/channels/whatsapp/mock', { action: 'link', owner: '919800011199' }, A);
     for (const [nm, ph] of [['Asha Rao', '+91 98765 11111'], ['Kiran', '+91 98765 22222']]) await req(s, 'POST', '/api/clinic/enquiries', { name: nm, phone: ph, channel: 'Instagram', message: 'hello' }, A);
-    const inbound = (from, body, id, name) => req(s, 'POST', '/api/channels/whatsapp-qr/mock', { action: 'inbound', from, name, body, id }, A);
+    const inbound = (from, body, id, name) => req(s, 'POST', '/api/channels/whatsapp/mock', { action: 'inbound', from, name, body, id }, A);
     await inbound('919876511111', 'How much is the SEO audit?', 'u1', 'Asha Rao');
     await inbound('919876522222', '<img src=x onerror="window.__xss=1"> what is the price?', 'u2', 'Kiran');
     const ctx = await browser.newContext();

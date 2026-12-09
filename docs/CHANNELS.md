@@ -121,9 +121,7 @@ The widget ignores any autonomy, FAQ, or settings fields in the message body. On
 | POST | `/api/channels/sms` | Save SMS credentials. |
 | POST | `/api/channels/telegram` | Save a BotFather token. Optional `owner_user_id` and `customers`. |
 | POST | `/api/channels/slack` | Save a bot token and signing secret. Optional `owner_user_id` and `customers`. |
-| GET | `/api/channels/whatsapp-qr` | Beta status and the warning. No session and no QR secret in logs. |
-| POST | `/api/channels/whatsapp-qr/start` | Start a QR session. Refused unless `WHATSAPP_QR=on` on a persistent server. |
-| POST | `/api/channels/disconnect` | `{ "which": "whatsapp" }`, `"sms"`, `"telegram"`, `"slack"`, or `"whatsapp_qr"`. |
+| POST | `/api/channels/disconnect` | `{ "which": "whatsapp" }`, `"sms"`, `"telegram"`, `"slack"`. |
 | POST | `/api/channels/email/sync` | Pull recent Gmail. |
 | GET | `/api/channels/conversations/:id` | One thread. |
 | POST | `/api/channels/send` | Queue a reply. `"confirm": true` sends it now (your click is the approval). |
@@ -183,19 +181,17 @@ This is separate from the server-wide Socket Mode bot in `docs/slack.md`.
 
 The host must see the raw request body. The Node server does. If a host parses the JSON first and rebuilds it, the signature will not match and the event is refused.
 
-### WhatsApp QR (beta)
+### WhatsApp (official Cloud API)
 
-This is not the Meta Cloud API. It uses a QR scan (Baileys). It is **on** by default on a server that stays running; `WHATSAPP_QR=off` turns it off.
+Baileys / the QR link was removed. Every WhatsApp message goes through the Meta WhatsApp Cloud API (`lib/whatsapp-cloud.js`), from the number the owner connects in Settings › Integrations (phone number id, access token, app secret, optional business account id).
 
-- The Inbox page shows a warning: the connection is unofficial, and WhatsApp can restrict or ban the number.
-- The number that scanned the QR can talk to Chief: message your own number (Message yourself).
-- A customer's 1:1 message goes to the Front Desk inbox: a known person to their thread and their CRM record, an unknown number to an Accept / Decline card. Groups and broadcasts are ignored.
-- **Customers are messaged only after the owner approves that exact message**, one person at a time, from the owner's own number, at most 20 an hour and 100 a day (`WAQR_LIMITS`). Opted-out people are skipped. Delivery order on approval: this QR link, then the paid API (if configured), then the owner's email. The `wa.me` link is only a backup shown when the app could not send. Outreach campaigns send in bulk through the same link after one approval.
-- Everything sent, not sent (and why), received (replies, STOP) and every social comment is written to the customer record (`lib/customer-activity.js`): the CRM shows it per person and Chief reads it (`customer_activity`, `recent_activity`, `outreach_rows`).
-- It needs a process that stays running. On Vercel (or any other serverless host) it does not open a socket. The page and the API say so, and the rest of the app keeps working.
-- The session is encrypted in this account's channel credentials. It is not written to the log.
+- A customer's message arrives on `/api/channels/whatsapp/webhook` (signature-checked with that account's app secret). Owner-app accounts get it in the WhatsApp inbox (known person to their thread, unknown number to an Accept / Decline card). Other accounts get it in the Front Desk inbox.
+- **Customers are messaged only after the owner approves**: an approved reply or draft, or a whole campaign approved once. Opted-out people (STOP) are skipped.
+- Meta only delivers free text within 24 hours of the customer writing. Anyone else needs a template approved by WhatsApp.
+- Campaign caps: `WA_OUT_PER_HOUR` (60), `WA_OUT_PER_DAY` (250), `WA_OUT_GAP_MS` (1500). Raise them as Meta raises your messaging tier.
+- Everything sent, not sent (and why), received (replies, STOP) and every social comment is written to the customer record (`lib/customer-activity.js`).
 
-`CHANNELS_MOCK=on` together with `AI_MOCK=on` lets tests link a number and post an inbound message without a real WhatsApp connection. That route does not exist unless both switches are on, and it still requires `WHATSAPP_QR=on`.
+`CHANNELS_MOCK=on` together with `AI_MOCK=on` enables `POST /api/channels/whatsapp/mock` (`{action:"link"}` connects a mock number, `{action:"inbound",from,body}` posts a customer message) and `mock_` tokens, so tests need no real WhatsApp connection.
 
 ## Social Inbox (CRM › Inbox)
 

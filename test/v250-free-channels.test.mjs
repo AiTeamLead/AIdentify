@@ -1,11 +1,10 @@
-// v2.5 free channels. Routing, Slack signatures, and WhatsApp QR owner-only rules.
+// v2.5 free channels. Routing and Slack signatures. WhatsApp itself is the Cloud API (see wa-cloud-send.test.mjs).
 // Mock tokens only. Nothing here calls Telegram, Slack or WhatsApp.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { startServer } from './helpers.mjs';
 import { redactSecrets } from '../lib/channels.js';
 import { routeFreeInbound, slackSignature, slackSignatureOk, freeHints } from '../lib/freech.js';
-import { waqrMaySend, waqrMaySendCustomer } from '../lib/waqr.js';
 
 const PW = 'Channels-pass-123!';
 const MOCK = { RATE_LIMIT: 'off', AI_PROVIDER: 'mock', AI_MOCK: 'on', CHANNELS_MOCK: 'on' };
@@ -22,27 +21,13 @@ async function raw(s, method, p, body, headers = {}) {
   return { status: r.status, d, text };
 }
 
-test('routing, signatures and WhatsApp QR send rules are pure', () => {
+test('routing and signatures are pure', () => {
   assert.equal(routeFreeInbound({ channel: 'telegram', sender: '42', owner: '42', customers: false }), 'chief');
   assert.equal(routeFreeInbound({ channel: 'telegram', sender: '99', owner: '42', customers: false }), 'drop');
   assert.equal(routeFreeInbound({ channel: 'telegram', sender: '99', owner: '42', customers: true }), 'desk');
   assert.equal(routeFreeInbound({ channel: 'slack', sender: 'UOWNER', owner: 'UOWNER', customers: true }), 'chief');
   assert.equal(routeFreeInbound({ channel: 'slack', sender: 'UOTHER', owner: 'UOWNER', customers: true }), 'desk');
   assert.equal(routeFreeInbound({ channel: 'slack', sender: 'UOTHER', owner: 'UOWNER', customers: false }), 'drop');
-  assert.equal(routeFreeInbound({ channel: 'whatsapp_qr', sender: '919800011199', owner: '919800011199', customers: true }), 'chief');
-  // v2.9: a customer's 1:1 message goes to the Front Desk inbox; groups and broadcasts are still dropped
-  assert.equal(routeFreeInbound({ channel: 'whatsapp_qr', sender: '919800022288', owner: '919800011199', customers: true }), 'customer');
-  assert.equal(routeFreeInbound({ channel: 'whatsapp_qr', sender: '919800022288@g.us', owner: '919800011199', customers: true }), 'drop');
-  assert.equal(waqrMaySendCustomer('919800022288'), true);
-  assert.equal(waqrMaySendCustomer('919800022288@g.us'), false);
-  assert.equal(waqrMaySendCustomer('status@broadcast'), false);
-  assert.equal(waqrMaySendCustomer('12345'), false);
-  assert.equal(waqrMaySend('919800011199', '919800011199'), true);
-  assert.equal(waqrMaySend('+91 98000 11199', '919800011199'), true);
-  assert.equal(waqrMaySend('919800022288', '919800011199'), false);
-  assert.equal(waqrMaySend('919800011199@g.us', '919800011199'), false);
-  assert.equal(waqrMaySend('status@broadcast', '919800011199'), false);
-  assert.equal(waqrMaySend('', '919800011199'), false);
   const rawBody = '{"type":"url_verification","challenge":"abc"}';
   const now = 1_700_000_000_000;
   const ts = String(Math.floor(now / 1000));
@@ -55,7 +40,6 @@ test('routing, signatures and WhatsApp QR send rules are pure', () => {
   const hints = freeHints({
     telegram: { token: '123456:ABCDEFghijklMNOPQRstuvwxYZ012345', secret_token: 'sekret-token-value', link_code: 'linkcode12', bot_id: '9', hook_id: 'ab'.repeat(16), owner_user_id: '42' },
     slack: { bot_token: 'xoxb-secret-token-value', signing_secret: 'signing-secret-value', hook_id: 'cd'.repeat(16), team_id: 'T123' },
-    waqr: { owner_phone: '919800011199', session: 'SUPERSECRETSESSION', status: 'linked' },
   });
   const blob = JSON.stringify(hints);
   assert.equal(blob.includes('sekret-token-value'), false);
@@ -64,14 +48,10 @@ test('routing, signatures and WhatsApp QR send rules are pure', () => {
   assert.equal(blob.includes('signing-secret-value'), false);
   assert.equal(blob.includes('SUPERSECRETSESSION'), false);
   assert.equal(blob.includes('linkcode12'), false);
-  assert.equal(hints.whatsapp_qr.free, true);
-  assert.equal(hints.whatsapp_qr.beta, true);
-  assert.match(hints.whatsapp_qr.warning, /unofficial/i);
-  assert.match(hints.whatsapp_qr.warning, /restrict|ban/i);
 });
 
 test('telegram and slack route the owner to the chief and customers to a draft', { timeout: 120000 }, async () => {
-  const s = await startServer({ ...MOCK, WHATSAPP_QR: 'off' });
+  const s = await startServer({ ...MOCK });
   try {
     const A = (await req(s, 'POST', '/api/auth/signup', { email: 'tg-a@example.com', name: 'North', password: PW })).d.token;
     const B = (await req(s, 'POST', '/api/auth/signup', { email: 'tg-b@example.com', name: 'Other', password: PW })).d.token;
@@ -89,8 +69,6 @@ test('telegram and slack route the owner to the chief and customers to a draft',
     assert.equal(viewText.includes(saved.d.telegram.link_code), false);
     assert.equal(view.d.channels.telegram.connected, true);
     assert.equal(view.d.channels.telegram.customers, false);
-    assert.match(view.d.channels.whatsapp_qr.warning, /unofficial/i);
-    assert.equal(view.d.channels.whatsapp_qr.enabled, false);
     const taken = await req(s, 'POST', '/api/channels/telegram', { bot_token: tgToken, owner_user_id: '111111' }, B);
     assert.equal(taken.status, 409);
 
@@ -172,8 +150,6 @@ test('telegram and slack route the owner to the chief and customers to a draft',
     assert.ok(custThread);
     assert.equal(custThread.messages.some((m) => m.status === 'sent'), false);
     assert.ok(custThread.messages.some((m) => m.status === 'draft'));
-    assert.equal((await req(s, 'POST', '/api/channels/send', { channel: 'whatsapp_qr', to: '919800022288', body: 'hello customer' }, A)).status, 400);
-    assert.equal((await req(s, 'POST', '/api/channels/whatsapp-qr/start', {}, A)).status, 403);
     const log = s.log();
     assert.equal(log.includes(tgToken), false);
     assert.equal(log.includes(secret), false);
@@ -201,53 +177,25 @@ test('mock telegram and slack tokens are rejected unless CHANNELS_MOCK is on', {
   } finally { await s.stop(); }
 });
 
-test('whatsapp qr: owner talks to Chief, customers go to the inbox, groups never; serverless refused', { timeout: 120000 }, async () => {
-  const on = await startServer({ ...MOCK, WHATSAPP_QR: 'on' });
-  const offHost = await startServer({ ...MOCK, WHATSAPP_QR: 'on', VERCEL: '1', ALLOW_FILE_STORE: '1' });
+test('whatsapp cloud api: an inbound customer message lands in the front desk inbox; the mock link is per account', { timeout: 120000 }, async () => {
+  const on = await startServer({ ...MOCK });
   try {
-    const A = (await req(on, 'POST', '/api/auth/signup', { email: 'qr-a@example.com', name: 'Owner', password: PW })).d.token;
-    const link = await req(on, 'POST', '/api/channels/whatsapp-qr/mock', { action: 'link', owner: '919800011199' }, A);
+    const A = (await req(on, 'POST', '/api/auth/signup', { email: 'wa-a@example.com', name: 'Owner', password: PW })).d.token;
+    const link = await req(on, 'POST', '/api/channels/whatsapp/mock', { action: 'link' }, A);
     assert.equal(link.status, 200, JSON.stringify(link.d));
-    assert.match(link.d.warning, /unofficial/i);
-    assert.match(link.d.warning, /never sends to groups and never broadcasts/i);
-    // no business team yet: a customer message is not filed anywhere
-    const other = await req(on, 'POST', '/api/channels/whatsapp-qr/mock', { action: 'inbound', from: '919800022288', body: 'I am a customer', id: 'c1' }, A);
-    assert.equal(other.status, 200, JSON.stringify(other.d));
-    assert.equal(other.d.route, 'customer');
-    assert.equal(other.d.filed, 'ignored');
-    assert.equal((await req(on, 'GET', '/api/leads?limit=20', undefined, A)).d.leads.length, 0);
-    assert.equal((await req(on, 'GET', '/api/channels', undefined, A)).d.conversations.length, 0);
-    const grp = await req(on, 'POST', '/api/channels/whatsapp-qr/mock', { action: 'inbound', from: '919800022288@g.us', body: 'group chatter', id: 'g1' }, A);
-    assert.equal(grp.d.route, 'drop');
-    const self = await req(on, 'POST', '/api/channels/whatsapp-qr/mock', { action: 'inbound', from: '919800011199', body: 'Chief, what should I do today?', id: 'o1' }, A);
-    assert.equal(self.status, 200, JSON.stringify(self.d));
-    assert.equal(self.d.route, 'chief');
+    const view = (await req(on, 'GET', '/api/channels', undefined, A)).d;
+    assert.equal(view.channels.whatsapp.connected, true);
+    assert.equal(view.channels.whatsapp.mock, true);
+    assert.equal(JSON.stringify(view).includes('mock_'), false, 'the access token is never returned');
+    const inbound = await req(on, 'POST', '/api/channels/whatsapp/mock', { action: 'inbound', from: '919800022288', name: 'Meera', body: 'Do you do SEO in Pune?', id: 'c1' }, A);
+    assert.equal(inbound.status, 200, JSON.stringify(inbound.d));
     const threads = (await req(on, 'GET', '/api/channels', undefined, A)).d.conversations;
     assert.equal(threads.length, 1);
-    assert.equal(threads[0].channel, 'whatsapp_qr');
-    assert.equal(threads[0].peer, '919800011199');
-    assert.ok(threads[0].messages.some((m) => m.dir === 'out' && m.status === 'sent'));
-    const blast = await req(on, 'POST', '/api/channels/whatsapp-qr/mock', { action: 'send', to: '919800022288', body: 'unapproved' }, A);
-    assert.equal(blast.status, 400);
-    assert.equal(blast.d.error, 'approval_required');
-    const group = await req(on, 'POST', '/api/channels/whatsapp-qr/mock', { action: 'send', to: '919800011199@g.us', body: 'group' }, A);
-    assert.equal(group.status, 400);
-    assert.equal(group.d.error, 'no_groups');
-    assert.equal((await req(on, 'GET', '/api/channels', undefined, A)).d.conversations.length, 1);
-    const hinted = (await req(on, 'GET', '/api/channels', undefined, A)).d;
-    assert.equal(JSON.stringify(hinted).includes('SUPERSECRET'), false);
-    assert.equal(hinted.channels.whatsapp_qr.free, true);
-    assert.equal(hinted.channels.whatsapp_qr.linked, true);
-    assert.match(hinted.channels.whatsapp_qr.warning, /Vercel|serverless|persistent/i);
-
-    const B = (await req(offHost, 'POST', '/api/auth/signup', { email: 'qr-b@example.com', name: 'Hosted', password: PW })).d.token;
-    const start = await req(offHost, 'POST', '/api/channels/whatsapp-qr/start', {}, B);
-    assert.equal(start.status, 503, JSON.stringify(start.d));
-    assert.match(start.d.message, /Vercel|serverless|persistent/i);
-    assert.equal((await req(offHost, 'GET', '/api/health')).status, 200);
-    assert.equal(offHost.log().includes('wss://web.whatsapp.com'), false);
+    assert.equal(threads[0].channel, 'whatsapp');
+    assert.equal(threads[0].peer, '919800022288');
+    const old = await req(on, 'POST', '/api/channels/whatsapp-qr/start', {}, A);
+    assert.notEqual(old.status, 200, 'the QR start route no longer exists');
   } finally {
     await on.stop();
-    await offHost.stop();
   }
 });

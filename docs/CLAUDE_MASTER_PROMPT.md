@@ -47,9 +47,7 @@ Your job is the remaining phases in §4. Do not redo finished work; extend it.
   reported as the post, or publish ran before `FINISHED`.
 - **Google OAuth:** a raw IP redirect (`http://54.81.208.96:3000`) is rejected. Live sign-in needs a real domain
   with HTTPS and the callback registered in Google Cloud Console and in Composio. `deploy/https/` has the setup script.
-- **WhatsApp QR mode** (Baileys, `lib/waqr.js`) is unofficial and numbers can be restricted. Keep it behind the
-  provider interface so the official Cloud API (`lib/clinic-whatsapp.js`) can replace it; show the risk line at
-  connect time; rate-limit sends.
+- **WhatsApp** is the official Cloud API only (`lib/whatsapp-cloud.js`). Baileys / QR mode was removed because it is unofficial and numbers get restricted. Rate-limit sends (`WA_OUT_*`).
 
 ## 3. Already done in v2.8 (do not rebuild; tests guard these)
 
@@ -68,7 +66,6 @@ Your job is the remaining phases in §4. Do not redo finished work; extend it.
 WhatsApp by QR is the primary channel (free, owner's own number); customer messages go to Front Desk › Enquiries with
 Accept / Decline; approved 1:1 sends with a 20/hour, 100/day cap; the paid API is "Bulk marketing" only; Bot Mode no
 longer shows CRM, Owner Insights, Skills or Plugins; Instagram stops with a clear reason when JPEG conversion is missing.
-Tests: `test/whatsapp-qr-v290.test.mjs`.
 
 ### Phase 2 — Starter credit and key security (ONB-6.3, ONB-6.4)
 - **ONB-6.3** Skip → run on the platform key with a hard **$1.00 cap per account**, metered server-side per request

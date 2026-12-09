@@ -37,13 +37,13 @@ test('Chief: customer_activity, recent_activity and outreach_rows answer from th
     if (n === 3) return { tool: { name: 'outreach_rows', args: {} } };
     return { text: 'Done.' };
   });
-  const s = await startServer({ RATE_LIMIT: 'off', AI_PROVIDER: 'ollama', OLLAMA_BASE_URL: llm.url, OLLAMA_MODEL: 'mock', SAMPLE_DATA: 'off', CHANNELS_MOCK: 'on', AI_MOCK: 'on', WHATSAPP_QR: 'on' });
+  const s = await startServer({ RATE_LIMIT: 'off', AI_PROVIDER: 'ollama', OLLAMA_BASE_URL: llm.url, OLLAMA_MODEL: 'mock', SAMPLE_DATA: 'off', CHANNELS_MOCK: 'on', AI_MOCK: 'on' });
   try {
     const A = (await req(s, 'POST', '/api/auth/signup', { email: 'act-chief@example.com', name: 'Owner', password: PW })).d.token;
     await req(s, 'POST', '/api/clinic/profile', { biz: 'Bright Smile', locations: ['Hyderabad'], services: ['Teeth whitening'], audience: ['Families'], final: true, role: 'marketing' }, A);
     await req(s, 'POST', '/api/clinic/role', { role: 'marketing' }, A);
-    assert.equal((await req(s, 'POST', '/api/channels/whatsapp-qr/mock', { action: 'link', owner: '919800011199' }, A)).status, 200);
-    await req(s, 'POST', '/api/channels/whatsapp-qr/mock', { action: 'inbound', from: '919000011111', name: 'Kiran', body: 'What does it cost?', id: 'k1' }, A);
+    assert.equal((await req(s, 'POST', '/api/channels/whatsapp/mock', { action: 'link', owner: '919800011199' }, A)).status, 200);
+    await req(s, 'POST', '/api/channels/whatsapp/mock', { action: 'inbound', from: '919000011111', name: 'Kiran', body: 'What does it cost?', id: 'k1' }, A);
     const card = (await req(s, 'GET', '/api/clinic', undefined, A)).d.waInbox.triage[0];
     await req(s, 'POST', '/api/clinic/wa/triage', { id: card.id, decision: 'accept' }, A);
     const rep = await req(s, 'POST', '/api/clinic/wa/reply', { phone: '919000011111', text: 'Hi Kiran, whitening is ₹6,000. Shall we book you in?' }, A);

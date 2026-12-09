@@ -1,5 +1,5 @@
-// WAQR-1: an unhandled promise rejection (the WhatsApp library starts some work it never catches) must not stop the server.
-// Every test runs a real child process, so it proves what Node does, not what we think it does. No WhatsApp is involved.
+// CRASH-1: an unhandled promise rejection (a library starts some work it never catches) must not stop the server.
+// Every test runs a real child process, so it proves what Node does, not what we think it does.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
@@ -35,26 +35,11 @@ test('with the guard the process survives and logs one line', () => {
   assert.match(r.err, /bad-request/);
 });
 
-test('the Baileys pattern (fire-and-forget inside a mutex) is survived and tagged', () => {
-  // The stack has to look like the library's: a frame under node_modules/@whiskeysockets/baileys.
-  const r = run('baileys', `
-    const fake = new Error('bad-request');
-    fake.data = 400;
-    fake.stack = 'Error: bad-request\\n    at assertNodeErrorFree (file:///x/node_modules/@whiskeysockets/baileys/lib/WABinary/generic-utils.js:46:15)';
-    const mutex = async (fn) => fn();
-    mutex(async () => { await Promise.resolve(); throw fake; }); // nobody awaits or catches it
-  ` + waitThenAlive);
-  assert.equal(r.code, 0, r.err);
-  assert.match(r.out, /alive/);
-  assert.match(r.err, /Unhandled rejection \(WhatsApp \/ Baileys\): bad-request \(code 400\)/);
-});
-
-test('a rejection that is not from Baileys is logged as a plain one, with where it came from', () => {
+test('a rejection is logged as a plain one, with where it came from', () => {
   const r = run('plain', `async function boom() { throw new Error('disk on fire'); }\nboom();\n` + waitThenAlive);
   assert.equal(r.code, 0, r.err);
   const l = lines(r.err, /Unhandled rejection/);
   assert.equal(l.length, 1);
-  assert.ok(!/Baileys/.test(l[0]));
   assert.match(l[0], /disk on fire/);
   assert.match(l[0], /at /, 'the first stack frame is kept so a real bug can be found');
 });

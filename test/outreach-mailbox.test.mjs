@@ -71,7 +71,7 @@ test('with two mailboxes, "Send from" picks which one sends; an unconnected choi
 });
 
 test('a paused WhatsApp campaign resumes without any email account connected', async () => {
-  ok(await srv.api('/api/channels/whatsapp-qr/mock', { action: 'link', owner: '9198765 43210' }, waTok));
+  ok(await srv.api('/api/channels/whatsapp/mock', { action: 'link', owner: '9198765 43210' }, waTok));
   const c = ok(await srv.api('/api/outreach/campaigns', { name: 'WA push', goal: 'demo', channel: 'whatsapp', body: WA_BODY, csv: 'Business,Phone\nAcme,98765 11111\nBeta,98765 22222' }, waTok));
   const ap = ok(await srv.api(`/api/outreach/campaigns/${c.id}/submit`, {}, waTok)).approval;
   ok(await srv.api('/api/agents/approval', { id: ap.id, decision: 'approve' }, waTok));

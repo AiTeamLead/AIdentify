@@ -5,6 +5,9 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+- **WA-REM: Baileys / WhatsApp QR removed.** WhatsApp now goes only through the official Cloud API (`lib/whatsapp-cloud.js`). Campaigns, approved replies and the owner app's approved drafts send from the number the account connects in Settings › Integrations. Caps are `WA_OUT_PER_HOUR`, `WA_OUT_PER_DAY`, `WA_OUT_GAP_MS`. `WHATSAPP_QR`, `/api/channels/whatsapp-qr*` and the owner-chats-Chief-on-WhatsApp feature are gone.
+
 ### Security
 - **Tenant isolation, enforced twice (TEN-1).** Every row now belongs to an account (`tenant_id`), and one account can
   no longer read or change another's rows, even through a bug: the app scopes every request, webhook and background

@@ -81,12 +81,10 @@ test('Slack: token and signing secret checked, replies sent, signatures verified
   assert.notEqual(routeFreeInbound({ channel: 'slack', sender: 'U0OTHER1', owner: 'U0OWNER2', customers: false }), 'chief');
   assert.deepEqual(await disconnectFree(st, email, secret, 'slack'), { ok: true });
   await assert.rejects(disconnectFree(st, email, secret, 'pigeon'), /which channel/);
-  assert.deepEqual(await disconnectFree(st, email, secret, 'whatsapp_qr'), { ok: true });
 });
 
-test('customer replies: refusals for unlinked channels and WhatsApp QR', async () => {
+test('customer replies: refusals for unlinked channels', async () => {
   process.env.CHANNELS_MOCK = 'on';
-  await assert.rejects(sendCustomerReply({}, { channel: 'whatsapp_qr', to: '1', body: 'x' }), (e) => e.code === 'approval_required');
   await assert.rejects(sendCustomerReply({}, { channel: 'telegram', to: '1', body: 'x' }), (e) => e.code === 'not_connected');
   await assert.rejects(sendCustomerReply({}, { channel: 'slack', to: '1', body: 'x' }), (e) => e.code === 'not_connected');
   await assert.rejects(sendCustomerReply({}, { channel: 'fax', to: '1', body: 'x' }), (e) => e.code === 'bad_channel');

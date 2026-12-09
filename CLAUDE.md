@@ -27,7 +27,7 @@ Current status of every issue is `docs/FIX-REPORT.md`.
 6. **Same layout for every industry.** New wording goes into the pack, not into an `if (role === …)`.
 7. **Nothing leaves the business without approval.** Any new outbound action goes through the approval queue and writes an audit entry.
 8. **`node_modules` is per machine.** `sharp` (JPEG for Instagram) ships one binary per OS. Run `npm install` on the machine that runs the app; never copy `node_modules` between Windows and Linux.
-9. **WhatsApp:** QR (free, `lib/waqr.js`) is the primary channel; the paid API (`lib/clinic-whatsapp.js`) is for bulk marketing only. Customer sends happen only after approval, 1:1, under the cap in `WAQR_LIMITS`.
+9. **WhatsApp:** the official Cloud API only (`lib/whatsapp-cloud.js`; Baileys / QR was removed). Each account connects its own number. Customer sends happen only after approval, under the caps `WA_OUT_PER_HOUR` / `WA_OUT_PER_DAY`. Cold contacts need a WhatsApp-approved template.
 
 10. **Deploys must keep `data/`** (or use `DATABASE_URL`). Never ship a `data/` folder in a release zip: it replaces live accounts.
 11. **Sample data is off for real accounts.** Tests turn it on with `SAMPLE_DATA=on` (set in `test/helpers.mjs`).

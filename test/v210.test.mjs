@@ -139,5 +139,5 @@ test('pages: sign-in is remembered, dashboard and settings follow the team’s l
   assert.match(app, /function guidePage\(\)/);
   assert.match(app, /data-net-all/); assert.doesNotMatch(app, /data-loc-other/, 'the city picker went with the old form: Chief reads places typed in the chat (ONB-7.3)');
   const idx = fs.readFileSync(ROOT + '/index.html', 'utf8');
-  assert.match(idx, /Here is your WhatsApp QR code/);
+  assert.match(idx, /I opened the WhatsApp window/);
 });

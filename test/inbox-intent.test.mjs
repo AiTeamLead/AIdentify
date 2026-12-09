@@ -92,14 +92,14 @@ test('complete() takes the model of the tier asked: cheap to classify, strong to
 });
 
 test('WhatsApp (QR): the rules fill the inbox for free; a real question is classified after the lock and saved', { timeout: 120000 }, async () => {
-  const s = await startServer({ RATE_LIMIT: 'off', CHANNELS_MOCK: 'on', WHATSAPP_QR: 'on', SAMPLE_DATA: 'off', AI_PROVIDER: 'mock', AI_MOCK: 'on' });
+  const s = await startServer({ RATE_LIMIT: 'off', CHANNELS_MOCK: 'on', SAMPLE_DATA: 'off', AI_PROVIDER: 'mock', AI_MOCK: 'on' });
   try {
     const A = (await req(s, 'POST', '/api/auth/signup', { email: 'wa-intent@example.com', name: 'Owner', password: PW })).d.token;
     await req(s, 'POST', '/api/clinic/profile', { biz: 'Pixel Growth', locations: ['Hyderabad'], services: ['SEO'], audience: ['Local business owners'], final: true }, A);
     assert.equal((await req(s, 'POST', '/api/clinic/role', { role: 'marketing' }, A)).status, 200);
     await req(s, 'POST', '/api/ai/key', { provider: 'openrouter', key: 'sk-or-mock-key-000000000000', model: '' }, A);
-    await req(s, 'POST', '/api/channels/whatsapp-qr/mock', { action: 'link', owner: '919800011199' }, A);
-    const inbound = (from, body, id) => req(s, 'POST', '/api/channels/whatsapp-qr/mock', { action: 'inbound', from, name: 'Kiran', body, id }, A);
+    await req(s, 'POST', '/api/channels/whatsapp/mock', { action: 'link', owner: '919800011199' }, A);
+    const inbound = (from, body, id) => req(s, 'POST', '/api/channels/whatsapp/mock', { action: 'inbound', from, name: 'Kiran', body, id }, A);
     const inbox = async () => (await req(s, 'GET', '/api/clinic', undefined, A)).d.inbox;
     let r = await inbound('919000011111', 'What does SEO cost?', 'm1');
     assert.equal(r.d.filed, 'triage', JSON.stringify(r));

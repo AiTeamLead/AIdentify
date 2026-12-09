@@ -78,15 +78,15 @@ test('nudge: never for closed, unplaced, not-a-question or unknown-number thread
 
 test('timer: a silent customer gets one nudge queued for approval; nothing is sent; an opted-out one gets none; settings round-trip', { timeout: 120000 }, async () => {
   const CRON = 'c'.repeat(32);
-  const s = await startServer({ RATE_LIMIT: 'off', CHANNELS_MOCK: 'on', WHATSAPP_QR: 'on', SAMPLE_DATA: 'off', AI_PROVIDER: 'mock', AI_MOCK: 'on', CRON_SECRET: CRON });
+  const s = await startServer({ RATE_LIMIT: 'off', CHANNELS_MOCK: 'on', SAMPLE_DATA: 'off', AI_PROVIDER: 'mock', AI_MOCK: 'on', CRON_SECRET: CRON });
   try {
     const A = (await req(s, 'POST', '/api/auth/signup', { email: 'inbox-follow@example.com', name: 'Owner', password: PW })).d.token;
     await req(s, 'POST', '/api/clinic/profile', { biz: 'Pixel Growth', locations: ['Hyderabad'], services: ['SEO'], audience: ['Local business owners'], final: true }, A);
     assert.equal((await req(s, 'POST', '/api/clinic/role', { role: 'marketing' }, A)).status, 200);
     await req(s, 'POST', '/api/ai/key', { provider: 'openrouter', key: 'sk-or-mock-key-000000000000', model: '' }, A);
     assert.equal((await req(s, 'POST', '/api/clinic/catalogue/import', { csv: 'SEO audit, Search, 8000' }, A)).status, 200);
-    await req(s, 'POST', '/api/channels/whatsapp-qr/mock', { action: 'link', owner: '919800011199' }, A);
-    const inbound = (from, body, id, name) => req(s, 'POST', '/api/channels/whatsapp-qr/mock', { action: 'inbound', from, name, body, id }, A);
+    await req(s, 'POST', '/api/channels/whatsapp/mock', { action: 'link', owner: '919800011199' }, A);
+    const inbound = (from, body, id, name) => req(s, 'POST', '/api/channels/whatsapp/mock', { action: 'inbound', from, name, body, id }, A);
     const state = async () => (await req(s, 'GET', '/api/clinic', undefined, A)).d;
     const tick = (now) => req(s, 'POST', '/api/cron/tick', {}, null, { authorization: 'Bearer ' + CRON, 'x-test-now': String(now) });
     const nudges = async () => (await state()).drafts.filter((d) => d.source === 'inbox' && d.nudge);

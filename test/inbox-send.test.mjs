@@ -14,8 +14,8 @@ async function setup(s, email, { catalogue = true } = {}) {
   assert.equal((await req(s, 'POST', '/api/clinic/role', { role: 'marketing' }, A)).status, 200);
   await req(s, 'POST', '/api/ai/key', { provider: 'openrouter', key: 'sk-or-mock-key-000000000000', model: '' }, A);
   if (catalogue) assert.equal((await req(s, 'POST', '/api/clinic/catalogue/import', { csv: 'SEO audit, Search, 8000\nLogo design, Branding, 3000' }, A)).status, 200);
-  await req(s, 'POST', '/api/channels/whatsapp-qr/mock', { action: 'link', owner: '919800011199' }, A);
-  const inbound = (from, body, id, name = 'Asha Rao') => req(s, 'POST', '/api/channels/whatsapp-qr/mock', { action: 'inbound', from, name, body, id }, A);
+  await req(s, 'POST', '/api/channels/whatsapp/mock', { action: 'link', owner: '919800011199' }, A);
+  const inbound = (from, body, id, name = 'Asha Rao') => req(s, 'POST', '/api/channels/whatsapp/mock', { action: 'inbound', from, name, body, id }, A);
   const state = async () => (await req(s, 'GET', '/api/clinic', undefined, A)).d;
   const thread = async (k) => (await state()).inbox.threads.find((t) => t.key === k);
   const audit = async () => (await state()).inbox.audit;
@@ -23,7 +23,7 @@ async function setup(s, email, { catalogue = true } = {}) {
 }
 
 test('WhatsApp: a known contact asks the price: a reply from the catalogue is queued, nothing is sent until approved, every step is audited', { timeout: 120000 }, async () => {
-  const s = await startServer({ RATE_LIMIT: 'off', CHANNELS_MOCK: 'on', WHATSAPP_QR: 'on', SAMPLE_DATA: 'off', AI_PROVIDER: 'mock', AI_MOCK: 'on' });
+  const s = await startServer({ RATE_LIMIT: 'off', CHANNELS_MOCK: 'on', SAMPLE_DATA: 'off', AI_PROVIDER: 'mock', AI_MOCK: 'on' });
   try {
     const { A, inbound, state, thread, audit } = await setup(s, 'inbox-send1@example.com');
     assert.equal((await req(s, 'POST', '/api/clinic/enquiries', { name: 'Asha Rao', phone: '+91 98765 11111', channel: 'Instagram', message: 'hello' }, A)).status, 200);
@@ -52,7 +52,7 @@ test('WhatsApp: a known contact asks the price: a reply from the catalogue is qu
 });
 
 test('WhatsApp: declining sends nothing; no catalogue means a hand-off with no price; an opted-out person is never drafted for', { timeout: 120000 }, async () => {
-  const s = await startServer({ RATE_LIMIT: 'off', CHANNELS_MOCK: 'on', WHATSAPP_QR: 'on', SAMPLE_DATA: 'off', AI_PROVIDER: 'mock', AI_MOCK: 'on' });
+  const s = await startServer({ RATE_LIMIT: 'off', CHANNELS_MOCK: 'on', SAMPLE_DATA: 'off', AI_PROVIDER: 'mock', AI_MOCK: 'on' });
   try {
     const { A, inbound, state, thread, audit } = await setup(s, 'inbox-send2@example.com');
     await req(s, 'POST', '/api/clinic/enquiries', { name: 'Asha Rao', phone: '+91 98765 11111', channel: 'Instagram', message: 'hello' }, A);
@@ -67,7 +67,7 @@ test('WhatsApp: declining sends nothing; no catalogue means a hand-off with no p
     assert.equal((await state()).drafts.filter((d) => d.source === 'inbox' && d.status === 'pending').length, 0, 'no reply is queued for someone who opted out');
     assert.ok((await audit()).some((a) => a.action === 'no_draft' && /opted out|not to be contacted/.test(a.note)));
   } finally { await s.stop(); }
-  const s2 = await startServer({ RATE_LIMIT: 'off', CHANNELS_MOCK: 'on', WHATSAPP_QR: 'on', SAMPLE_DATA: 'off', AI_PROVIDER: 'mock', AI_MOCK: 'on' });
+  const s2 = await startServer({ RATE_LIMIT: 'off', CHANNELS_MOCK: 'on', SAMPLE_DATA: 'off', AI_PROVIDER: 'mock', AI_MOCK: 'on' });
   try {
     const { A, inbound, state, thread, audit } = await setup(s2, 'inbox-send3@example.com', { catalogue: false });
     await req(s2, 'POST', '/api/clinic/enquiries', { name: 'Kiran', phone: '+91 98765 22222', channel: 'Instagram', message: 'hello' }, A);
@@ -80,7 +80,7 @@ test('WhatsApp: declining sends nothing; no catalogue means a hand-off with no p
 });
 
 test('owner endpoint: the answer (or the owner\'s own words) becomes one queued WhatsApp reply; bad requests are refused', { timeout: 120000 }, async () => {
-  const s = await startServer({ RATE_LIMIT: 'off', CHANNELS_MOCK: 'on', WHATSAPP_QR: 'on', SAMPLE_DATA: 'off', AI_PROVIDER: 'mock', AI_MOCK: 'on' });
+  const s = await startServer({ RATE_LIMIT: 'off', CHANNELS_MOCK: 'on', SAMPLE_DATA: 'off', AI_PROVIDER: 'mock', AI_MOCK: 'on' });
   try {
     const { A, inbound, state, thread, audit } = await setup(s, 'inbox-send4@example.com');
     await req(s, 'POST', '/api/clinic/enquiries', { name: 'Asha Rao', phone: '+91 98765 11111', channel: 'Instagram', message: 'hello' }, A);

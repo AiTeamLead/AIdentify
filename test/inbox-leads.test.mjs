@@ -70,13 +70,13 @@ test('recordAsk ignores intents that are not asks, and the old "enquired again" 
 });
 
 test('WhatsApp (QR): a known contact asking the price is written on their lead; an unknown number starts warm once accepted', { timeout: 120000 }, async () => {
-  const s = await startServer({ RATE_LIMIT: 'off', CHANNELS_MOCK: 'on', WHATSAPP_QR: 'on', SAMPLE_DATA: 'off', AI_PROVIDER: 'mock', AI_MOCK: 'on' });
+  const s = await startServer({ RATE_LIMIT: 'off', CHANNELS_MOCK: 'on', SAMPLE_DATA: 'off', AI_PROVIDER: 'mock', AI_MOCK: 'on' });
   try {
     const A = (await req(s, 'POST', '/api/auth/signup', { email: 'wa-leads@example.com', name: 'Owner', password: PW })).d.token;
     await req(s, 'POST', '/api/clinic/profile', { biz: 'Pixel Growth', locations: ['Hyderabad'], services: ['SEO'], audience: ['Local business owners'], final: true }, A);
     assert.equal((await req(s, 'POST', '/api/clinic/role', { role: 'marketing' }, A)).status, 200);
-    await req(s, 'POST', '/api/channels/whatsapp-qr/mock', { action: 'link', owner: '919800011199' }, A);
-    const inbound = (from, body, id) => req(s, 'POST', '/api/channels/whatsapp-qr/mock', { action: 'inbound', from, name: 'Someone', body, id }, A);
+    await req(s, 'POST', '/api/channels/whatsapp/mock', { action: 'link', owner: '919800011199' }, A);
+    const inbound = (from, body, id) => req(s, 'POST', '/api/channels/whatsapp/mock', { action: 'inbound', from, name: 'Someone', body, id }, A);
     const state = async () => (await req(s, 'GET', '/api/clinic', undefined, A)).d;
     // a known contact: an enquiry with a lead already exists
     assert.equal((await req(s, 'POST', '/api/clinic/enquiries', { name: 'Asha Rao', phone: '+91 98765 11111', channel: 'Instagram', message: 'hello' }, A)).status, 200);
