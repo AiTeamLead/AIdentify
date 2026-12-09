@@ -20,6 +20,7 @@ test('CRM -> Outreach: upload, tick, one prompt box, draft, consent, a campaign 
     await post('/api/clinic/profile', { biz: 'Pixel Growth', locations: ['Hyderabad'], services: ['SEO'], audience: ['Local business owners'], final: true }, A);
     await post('/api/clinic/role', { role: 'marketing' }, A);
     await post('/api/channels/whatsapp/mock', { action: 'link', owner: '919800011199' }, A);
+    await post('/api/clinic/setup/finish', { tone: 'Short', phone: '919876543210', ack: true, demoKey: true }, A); // the owner's own mobile, where the test message goes
     const ctx = await browser.newContext({ viewport: { width: 1360, height: 900 } });
     await ctx.addInitScript(([tok, m]) => { try { localStorage.setItem('aaas_clinic_token', tok); localStorage.setItem('aaas_tour:' + m, 'done'); localStorage.setItem('aaas_chief_tip:' + m, 'done'); localStorage.setItem('as_theme', 'light'); sessionStorage.setItem('aaas_view', 'crm'); } catch (e) { /* storage blocked */ } }, [A, mail]);
     const page = await ctx.newPage(), errors = [];
@@ -71,7 +72,8 @@ test('CRM -> Outreach: upload, tick, one prompt box, draft, consent, a campaign 
     assert.match(await picker.locator('option:checked').innerText(), /Waiting for your approval/, 'the new campaign waits for one approval');
     await page.getByText(/Scheduled: sending starts/).waitFor();
     // OUT-TEST: a test to the owner's own number before anything is approved
-    await page.locator('[data-out-in="misc.testto"]').fill('98765 43210');
+    await page.getByText(/The test goes to your own WhatsApp, •+210/).waitFor();
+    assert.equal(await page.locator('[data-out-in="misc.testto"]').count(), 0, 'no number is typed: it only goes to the owner');
     await page.getByRole('button', { name: 'Send me a test' }).click();
     await page.getByText(/Test sent to 919876543210/).waitFor();
     await page.getByText('1 test sent').waitFor();

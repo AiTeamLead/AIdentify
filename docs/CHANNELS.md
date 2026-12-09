@@ -229,9 +229,9 @@ One flow, same for every industry:
 
 **Merge fields.** `{{name}}` (the person or business in the row; `{{business_name}}` means the same) and `{{sender_name}}` (the business). In a WhatsApp template `{{name}}` is the variable `{{1}}`.
 
-**Start later.** In the wizard the owner picks “As soon as I approve it” or “Later” with a date and time (at most 60 days ahead). The campaign is approved as usual, shows “Scheduled”, and sends nothing before its time (`startAt`; the API takes `startAt` on `/submit`, Chief takes `send_at`). Times in the page are the browser's local time.
+**Start later.** In the wizard the owner picks “As soon as I approve it” or “Later” with a date and time (at most 60 days ahead). The campaign is approved as usual, shows “Scheduled”, and sends nothing before its time (`startAt`; the API takes `startAt` on `/submit`, Chief takes `send_at`). The date picker uses the browser's local time; times are shown in India time.
 
-**Test message.** On the review step (before approving) “Send me a test” sends the real message to the owner only: email goes to the owner's own account address (never to a typed address), WhatsApp goes to the number the owner types, as the approved template when WhatsApp has approved it, otherwise as plain text, which WhatsApp delivers only if that number wrote to the business in the last 24 hours (the page says so). Five tests per campaign, each written to the campaign's audit trail with the destination masked; a test never counts as a send. `POST /api/outreach/campaigns/:id/test`.
+**Test message.** On the review step (before approving) “Send me a test” sends the real message to the owner only: email goes to the owner's own account address (never to a typed address), WhatsApp goes to the owner's own mobile number on file (Settings; a typed number is refused, and so is a number that replied STOP; without one the test is off), as the approved template when WhatsApp has approved it, otherwise as plain text, which WhatsApp delivers only if that number wrote to the business in the last 24 hours (the page says so). Five tests per campaign, each written to the campaign's audit trail with the destination masked; a test never counts as a send. `POST /api/outreach/campaigns/:id/test`.
 
 ## What this is not
 

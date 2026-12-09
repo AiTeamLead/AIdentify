@@ -6,7 +6,7 @@ and the project uses [Semantic Versioning](https://semver.org/).
 ## OUT-NAME / OUT-SCHED / OUT-TEST: {{name}}, start later, test message
 - `{{name}}` works as a merge field in email and WhatsApp wording (same value as `{{business_name}}`; one variable `{{1}}` in the WhatsApp template).
 - A campaign can start later: `startAt` on submit (the wizard has “As soon as I approve it / Later”; Chief's `outreach_start` takes `send_at`). Approval works as before; nothing is claimed or sent before the time; the list shows “Scheduled”.
-- “Send me a test” on the review step: one real message to the owner only (own address / typed WhatsApp number), max 5 per campaign, audited with the destination masked. UNVERIFIED with real Meta: a test to a number outside the 24-hour window goes as plain text and fails until WhatsApp approves the template.
+- “Send me a test” on the review step: one real message to the owner only (own address / own mobile on file, never a typed number or an opted-out one), max 5 per campaign, audited with the destination masked. UNVERIFIED with real Meta: a test to a number outside the 24-hour window goes as plain text and fails until WhatsApp approves the template.
 - `test/outreach-extras.test.mjs`, browser steps added to `test/crm-outreach-ui.test.mjs`, a Chief `send_at` test.
 
 ## BOT-FLOW: CRM upload and outreach by conversation with Chief

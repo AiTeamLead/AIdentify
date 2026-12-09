@@ -75,7 +75,7 @@ test('a scheduled campaign is approved now but sends nothing until its time; the
   const c = await make({ ...EMAIL, name: 'Later push', csv: 'Business,Email\nLate One,late1@acme.example\nLate Two,late2@zen.example' });
   const bad = await submit(c.id, { startAt: Date.now() - 86400e3 }); assert.equal(bad.status, 400); assert.match(bad.d.message, /future/);
   const sub = await submit(c.id, { startAt }); assert.equal(sub.status, 200, JSON.stringify(sub.d));
-  assert.equal(sub.d.startAt, startAt); assert.match(sub.d.approval.summary, /starting /);
+  assert.equal(sub.d.startAt, startAt); assert.match(sub.d.approval.summary, /starting .* IST/);
   const ap = await approve(sub.d.approval.id); assert.equal(ap.status, 200, JSON.stringify(ap.d));
   assert.match(ap.d.approval.result, /scheduled for/);
   const d1 = await get(c.id); assert.equal(d1.status, 'running'); assert.equal(d1.startAt, startAt);
@@ -114,15 +114,27 @@ test('Send me a test (email): one real mail to the owner only, marked [Test], th
   const late = await srv.api(`/api/outreach/campaigns/${c.id}/test`, {}, tok); assert.equal(late.status, 400); assert.match(late.d.message, /before the campaign starts/);
 });
 
-test('Send me a test (WhatsApp): needs the owner’s own number, goes to that number only, nobody in the file is messaged', async () => {
+test('Send me a test (WhatsApp): only to the owner’s own mobile on file, never a typed number, never an opted-out one; nobody in the file is messaged', async () => {
   const c = await make({ ...WA, name: 'WA tested' });
   const sub = await submit(c.id, { consent: true }); assert.equal(sub.status, 200, JSON.stringify(sub.d));
-  const none = await srv.api(`/api/outreach/campaigns/${c.id}/test`, {}, tok); assert.equal(none.status, 400); assert.match(none.d.message, /your own WhatsApp number/);
-  const r = await srv.api(`/api/outreach/campaigns/${c.id}/test`, { to: '98765 43210' }, tok);
-  assert.equal(r.status, 200, JSON.stringify(r.d)); assert.equal(r.d.to, '919876543210'); assert.equal(r.d.via, 'template', 'the template is approved (mock), so it goes as the real template');
+  const T1 = (b) => srv.api(`/api/outreach/campaigns/${c.id}/test`, b, tok);
+  const none = await T1({}); assert.equal(none.status, 400); assert.match(none.d.message, /Add your own mobile number in Settings/);
+  const stranger = await T1({ to: '98111 22233' }); assert.equal(stranger.status, 400, 'no mobile on file: a typed number is not used either');
+  // the owner's mobile goes on file with the setup (Settings)
+  await srv.api('/api/clinic/profile', { biz: 'Pixel Growth', city: 'Pune', services: 'SEO', prices: '1000', audience: 'Owners', offer: 'Thursday' }, tok);
+  assert.equal((await srv.api('/api/clinic/role', { role: 'marketing' }, tok)).status, 200);
+  const fin = await srv.api('/api/clinic/setup/finish', { tone: 'Short', phone: '919876543210', ack: true, demoKey: true }, tok); assert.equal(fin.status, 200, JSON.stringify(fin.d));
+  assert.match((await srv.api('/api/outreach/status', undefined, tok)).d.ownerMobile, /^•+210$/, 'the page is shown only the masked number');
+  const other = await T1({ to: '98111 22233' }); assert.equal(other.status, 400); assert.match(other.d.message, /only goes to your own mobile number/);
+  assert.equal((await get(c.id)).tests || 0, 0, 'a refused test is not counted');
+  const r = await T1({}); assert.equal(r.status, 200, JSON.stringify(r.d)); assert.equal(r.d.to, '919876543210'); assert.equal(r.d.via, 'template', 'the template is approved (mock), so it goes as the real template');
+  const same = await T1({ to: '98765 43210' }); assert.equal(same.status, 200, 'typing your own number is fine');
   const d = await get(c.id);
-  assert.equal(d.counts.sent, 0); assert.equal(d.tests, 1);
+  assert.equal(d.counts.sent, 0); assert.equal(d.tests, 2);
   const ev = d.audit.find((a) => a.ev === 'test_sent'); assert.equal(ev.channel, 'whatsapp'); assert.ok(!/9876543210/.test(ev.to), 'the number is masked in the audit entry'); assert.match(ev.to, /210$/);
+  // a STOP from the owner's own number turns it off
+  assert.equal((await srv.api('/api/outreach/optout', { phone: '98765 43210' }, tok)).status, 200);
+  const off = await T1({}); assert.equal(off.status, 400); assert.match(off.d.message, /replied STOP/);
 });
 
 test('the other account cannot test or schedule my campaign', async () => {

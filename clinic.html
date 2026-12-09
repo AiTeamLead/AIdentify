@@ -1834,7 +1834,7 @@ function outList() {
       ${d.startAt > Date.now() ? `<p class="small"><b>Scheduled:</b> sending starts ${esc(when(new Date(d.startAt).toISOString()))}, after you approve.</p>` : ''}
       ${samples.map((s) => `<article class="draft"><div class="small">To: ${esc(s.to)}</div><b>${esc(s.subject)}</b><p style="white-space:pre-wrap">${esc(s.body)}</p></article>`).join('')}
       <div class="stack" style="margin:10px 0"><b class="small">Try it on yourself first</b>
-        ${d.channel === 'whatsapp' ? `<label class="small">Your own WhatsApp number<input data-out-in="misc.testto" value="${esc(OUT.misc.testto || '')}" inputmode="tel" autocomplete="tel" placeholder="e.g. 98765 43210"></label>` : `<p class="small" style="margin:0">The test email goes to your own address, from ${esc(outBoxName())}.</p>`}
+        ${d.channel === 'whatsapp' ? ((OUT.status || {}).ownerMobile ? `<p class="small" style="margin:0">The test goes to your own WhatsApp, ${esc(OUT.status.ownerMobile)} (your mobile number in Settings), and to nobody else.</p>` : `<p class="small" style="margin:0">Add your own mobile number in Settings to get a WhatsApp test.</p>`) : `<p class="small" style="margin:0">The test email goes to your own address, from ${esc(outBoxName())}.</p>`}
         <div><button class="btn-ghost" type="button" data-out="test">Send me a test</button> ${d.tests ? `<span class="small">${d.tests} test${d.tests === 1 ? '' : 's'} sent</span>` : ''}</div></div>
       <div class="row-actions"><button class="btn" type="button" data-out="approve" ${OUT.ap ? '' : 'disabled'}>Approve &amp; start sending</button><button class="btn-ghost" type="button" data-out="decline">Decline</button></div></section>`;
   } else if (d.status === 'draft') {
@@ -1943,7 +1943,7 @@ async function outDo(a, b) {
   if (a === 'submit') { const wa = OUT.d && OUT.d.channel === 'whatsapp'; if (wa && !confirm('Confirm: these people agreed to receive WhatsApp messages from your business.')) return; await api(base + '/submit', wa ? { consent: true } : {}); flash('Review the samples, then approve.'); await outLoad(); return; }
   if (a === 'test') {
     const wa = OUT.d && OUT.d.channel === 'whatsapp';
-    const r = await api(base + '/test', wa ? { to: (OUT.misc.testto || '').trim() } : {});
+    const r = await api(base + '/test', {});
     flash('Test sent to ' + r.to + '. ' + (r.left > 0 ? r.left + ' more test' + (r.left === 1 ? '' : 's') + ' allowed for this campaign.' : 'That was the last test for this campaign.')); await outLoad(); return;
   }
   if (a === 'approve') {
