@@ -675,6 +675,7 @@ let toast = '';
 let advanced = true; // the dashboard is home; the full-page Chief opens only when asked for
 let chiefTipNow = false;
 let botMode = false;
+let freshSignIn = false; // UX-1: set when someone signs in (not on a page reload); applyBot() then opens Bot Mode
 // Domain-specific URL: the page is served at every industry path (/clinic, /Realestate, …).
 const START_PATH = (((p) => { let i = p.length; while (i > 0 && p[i - 1] === '/') i--; return p.slice(0, i); })(location.pathname.replace(/\.html$/i, '')).replace(/^\/index$/, '') || '/clinic');
 // "/" lists every industry; each industry path (/clinic, /Realestate, …) has its own sign-in for that industry.
@@ -906,7 +907,7 @@ function cbLeave(clinic) {
   }, 1100);
 }
 function cbFinish(clinic) {
-  state = clinic; syncPath(); cb = null;
+  state = clinic; syncPath(); cb = null; freshSignIn = false;
   advanced = true; botMode = false; screen = 'dash'; setView('advanced'); chiefTipNow = true; tourAt = 0;
   flash((state.roleTitle || 'Team') + ' team is ready.'); render();
 }
@@ -2555,7 +2556,9 @@ function chiefTip() {
   </div>`;
 }
 function applyBot() {
-  const h = viewHint();
+  const fresh = freshSignIn; freshSignIn = false;
+  if (fresh) { try { sessionStorage.removeItem('aaas_view'); } catch (e) {} writeBot(true); } // UX-1: every sign-in opens Bot Mode
+  const h = fresh ? 'bot' : viewHint();
   botMode = h === 'bot' || (h === '' && readBot());
   if (botMode && state && state.role) { setView('bot'); return; }
   if (h === 'chat') advanced = false;
@@ -2884,12 +2887,12 @@ async function act(name, el) {
         render(); const pw = document.getElementById('auth-password'); if (pw) pw.focus(); return;
       }
       const d = await api('/api/auth/login', { email: f.email, password: f.password });
-      token = d.token; localStorage.setItem('aaas_clinic_token', token); err = ''; notice = ''; authEmail = ''; skipProfile = false; cbReset();
+      token = d.token; localStorage.setItem('aaas_clinic_token', token); freshSignIn = true; err = ''; notice = ''; authEmail = ''; skipProfile = false; cbReset();
       await reload(); if (state && state.role) { screen = 'dash'; applyBot(); if (tourDue()) tourAt = 0; render(); } return;
     }
     if (name === 'demo') {
       const d = await api('/api/clinic/demo', {});
-      token = d.token; localStorage.setItem('aaas_clinic_token', token);
+      token = d.token; localStorage.setItem('aaas_clinic_token', token); freshSignIn = true;
       skipProfile = true; await reload(); if (state && state.role) { screen = 'dash'; applyBot(); render(); } return;
     }
     if (name === 'setup-details') {
@@ -3223,7 +3226,7 @@ root.addEventListener('change', (e) => { const t = e.target; if (t && t.matches 
 root.addEventListener('input', (e) => { const t = e.target; if (t && t.matches && t.matches('[data-digits10]')) { let d = t.value.replace(/\D/g, ''); if (d.length === 12 && d.startsWith('91')) d = d.slice(2); else if (d.length === 11 && d.startsWith('0')) d = d.slice(1); d = d.slice(0, 10); if (d !== t.value) t.value = d; } });
 (async () => {
   const hash = new URLSearchParams(location.hash.replace(/^#/, ''));
-  if (hash.get('as_auth')) { token = hash.get('as_auth'); localStorage.setItem('aaas_clinic_token', token); history.replaceState(null, '', location.pathname); }
+  if (hash.get('as_auth')) { token = hash.get('as_auth'); localStorage.setItem('aaas_clinic_token', token); freshSignIn = true; history.replaceState(null, '', location.pathname); }
   if (hash.get('as_autherr')) { err = hash.get('as_autherr'); toast = err; history.replaceState(null, '', location.pathname); }
   if (location.hash === '#signup') {
     mode = 'create'; history.replaceState(null, '', location.pathname);
