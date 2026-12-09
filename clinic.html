@@ -1769,7 +1769,7 @@ function crmContacts(bar) {
 // Every row ends up Sent, Pending or Invalid. All text typed here is kept in OUT.w / OUT.edit, so a re-render never wipes it.
 const OUT = { loaded: false, loading: false, status: null, list: [], sel: '', d: null, ap: null, view: 'list', filter: '', q: '', page: 1, w: null, edit: null, misc: { optemail: '' }, poll: null, busy: '' };
 const outWiz = () => ({ step: 1, channel: 'email', csv: '', file: '', preview: null, name: '', goal: 'marketing', note: '', subject: '', body: '', source: '', busy: '' });
-const OUT_STATE = { draft: 'Draft', awaiting_approval: 'Waiting for your approval', running: 'Sending', paused: 'Paused', done: 'Finished', cancelled: 'Cancelled' };
+const OUT_STATE = { draft: 'Draft', awaiting_approval: 'Waiting for your approval', awaiting_template: 'Waiting for WhatsApp to approve the message', running: 'Sending', paused: 'Paused', done: 'Finished', cancelled: 'Cancelled' };
 const outPill = (s) => s === 'sent' ? '<span class="pill approved">Sent</span>' : s === 'invalid' ? '<span class="pill rejected">Invalid</span>' : '<span class="pill pending">Pending</span>';
 async function outLoad() {
   OUT.loading = true;
@@ -1786,7 +1786,7 @@ async function outLoad() {
 }
 function outreachPage() {
   if (!OUT.loaded && !OUT.loading) outLoad();
-  if (!OUT.poll) OUT.poll = setInterval(() => { if (screen === 'outreach' && OUT.view === 'list' && !OUT.loading && !OUT.busy && OUT.d && ['running', 'awaiting_approval'].includes(OUT.d.status) && document.visibilityState === 'visible' && !(document.activeElement && document.activeElement.matches && document.activeElement.matches('input,textarea,select'))) outLoad(); }, 8000);
+  if (!OUT.poll) OUT.poll = setInterval(() => { if (screen === 'outreach' && OUT.view === 'list' && !OUT.loading && !OUT.busy && OUT.d && ['running', 'awaiting_approval', 'awaiting_template'].includes(OUT.d.status) && document.visibilityState === 'visible' && !(document.activeElement && document.activeElement.matches && document.activeElement.matches('input,textarea,select'))) outLoad(); }, 8000);
   const st = OUT.status, L = (st && st.limits) || {};
   const head = `<h1>Outreach</h1><p class="sub">Upload a CSV of businesses with their emails, or with their phone numbers for WhatsApp. Chief writes one message, you approve it once, and the agent sends it within safe daily limits. Every row shows whether it was sent, is still pending, or is invalid.</p>
     ${st && !st.mailbox && !(OUT.d && OUT.d.channel === 'whatsapp') ? '<div class="notice" role="alert" style="margin-bottom:14px"><b>No email account is connected.</b> Emails go out from your own mailbox: Gmail / Google Workspace, Outlook / Microsoft 365, or any business email. <button class="btn-ghost" type="button" data-act="go" data-screen="settings" data-tab="integrations">Connect your email</button></div>' : ''}

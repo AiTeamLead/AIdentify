@@ -3,6 +3,10 @@
 All notable changes to AaaS are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 and the project uses [Semantic Versioning](https://semver.org/).
 
+## WA-TPL: WhatsApp message templates
+- A WhatsApp campaign is registered with Meta as a template when it is submitted ({{business_name}} becomes {{1}}, STOP footer, marketing category). After the owner approves, sending starts only when Meta approves the template; a rejection pauses the campaign with Meta's reason. Rows go out as template messages, so cold contacts can receive them.
+- New: `lib/whatsapp-templates.js`, campaign state `awaiting_template`, env `WA_TEMPLATE_LANG`, `WA_TPL_CHECK_MS`. UNVERIFIED against real Meta (review times, rejection rules).
+
 ## [Unreleased]
 
 ### Added
