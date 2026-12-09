@@ -41,10 +41,21 @@ test('an Instagram page gives only the public bio and name; a login wall gives n
   assert.deepEqual(extractFromHtml('<html><title>Login • Instagram</title></html>', 'https://instagram.com/x').facts, {});
 });
 
-test('a private address is refused before anything is fetched (same guard as the agent browser)', async () => {
-  const r = await enrichFromLink('http://127.0.0.1:8080/admin');
-  assert.equal(r.ok, false); // the real readRaw rejects it, so this is reported as unreachable and never throws
-  assert.ok(['unreachable', 'bad_link'].includes(r.reason));
+test('an internal address passes the link format check but is refused by the real public-address guard, never fetched', async () => {
+  for (const link of ['https://metadata.google.internal/computeMetadata', 'https://printer.local/status', 'https://intranet.internal/admin']) {
+    const r = await enrichFromLink(link); // the real readRaw, no stub: assertPublicHttpUrl throws before any request is made
+    assert.deepEqual([r.ok, r.reason], [false, 'unreachable'], link);
+  }
+});
+
+test('free text read from a page is dropped unless the server would accept it when saved (emoji-only bio, angle brackets, too long)', () => {
+  const ig = (bio) => `<meta property="og:title" content="Glow (@glow) • Instagram"><meta property="og:description" content="1 Followers - Glow (@glow) on Instagram: &quot;${bio}&quot;">`;
+  assert.deepEqual(extractFromHtml(ig('✨💅'), 'https://instagram.com/glow').facts.about, undefined);
+  assert.deepEqual(extractFromHtml(`<html><head><meta name="description" content="Hair &gt; Skin &gt; Makeup"></head></html>`, 'https://x.example').facts.about, undefined);
+  const ld = (extra) => `<script type="application/ld+json">{"@type":"Dentist","name":"S","telephone":"09876543210",${extra}}</script>`;
+  assert.equal(extractFromHtml(ld('"openingHours":"<b>Mo</b> 9-6"'), 'https://x.example').facts.hours, undefined, 'markup in hours is dropped');
+  assert.ok(extractFromHtml(ld('"openingHours":"' + 'Mo 9-6; '.repeat(40) + '"'), 'https://x.example').facts.hours.length <= 160, 'long hours are cut to the 160-character limit');
+  assert.equal(extractFromHtml(ld('"openingHours":["Mo-Fr 09:00-17:00"]'), 'https://x.example').facts.hours, 'Mo-Fr 09:00-17:00');
 });
 
 test('text inside a page is data: instructions in it change nothing and the AI reply is re-checked', async () => {

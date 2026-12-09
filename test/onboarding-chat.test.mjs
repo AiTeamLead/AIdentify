@@ -249,6 +249,28 @@ test('a link that can be read shows a card with the source on each line; "yes" f
   assert.equal(r.done, true); assert.equal(got.goal, 'more repeat patients'); assert.equal(got.phone, '9876543210'); assert.equal(got.about, 'Family dental clinic.'); assert.deepEqual(got.audience, ['Families']);
 });
 
+test('a bonus fact the server refuses (address, hours, about) is dropped and the rest is saved: the owner is never stuck at "yes"', async () => {
+  const facts = { ...SITE_FACTS, facts: { ...SITE_FACTS.facts, about: '✨💅', hours: 'Mon-Sat 9-6', address: '12 Road No 3, Pune' } };
+  let r = await drive({ enrich: async () => facts }, [...HEAD, 'www.smilecare.example', 'yes', 'skip']);
+  assert.equal(r.ob.step, 'confirm');
+  // a finish() that behaves like the server: it runs the same rules and throws the same kind of error
+  let calls = 0, saved;
+  const finish = async (a) => {
+    calls++;
+    const bad = {};
+    if (a.about && !R.about(a.about).ok) bad.about = R.MSG.about;
+    if (Object.keys(bad).length) { const e = new Error(R.MSG.about); e.extra = { fields: bad }; throw e; }
+    saved = a; return { clinic: {} };
+  };
+  r = await turn(r.ob, 'yes', { finish });
+  assert.equal(r.done, true, JSON.stringify(r.say)); assert.equal(calls, 2, 'one refusal, one clean save');
+  assert.equal(saved.about, ''); assert.equal(saved.hours, 'Mon-Sat 9-6'); assert.equal(saved.address, '12 Road No 3, Pune'); assert.deepEqual(saved.services, ['Root canal treatment', 'Teeth whitening']);
+  // a required field the server refuses still sends the owner back to that question
+  const refuse = async () => { const e = new Error('Add at least one service.'); e.extra = { fields: { services: 'Add at least one service.' } }; throw e; };
+  r = await drive({ enrich: async () => SITE_FACTS }, [...HEAD, 'www.smilecare.example', 'yes', 'skip']);
+  r = await turn(r.ob, 'yes', { finish: refuse }); assert.equal(r.ob.step, 'services'); assert.equal(r.ob.returnTo, 'confirm');
+});
+
 test('"no" ignores what was read and asks the usual questions; a link that fails to read never blocks onboarding', async () => {
   const ok = { enrich: async () => SITE_FACTS };
   let r = await drive(ok, [...HEAD, 'www.smilecare.example', 'no']);
@@ -360,6 +382,13 @@ test('Chief sends tap-to-answer shortcuts for the steps that have an obvious ans
   assert.deepEqual(r.replies.map((q) => q.send), ['yes', 'no']);
   r = await drive(io, HEAD); assert.deepEqual(r.replies.map((q) => q.send), ['google', 'skip']);
   for (const q of r.replies) assert.ok(q.label && q.send);
+});
+
+test('the AI reading of a page is opt-in: off for the platform key, on only with ONB_ENRICH_AI=on or the owner\'s own key (checked in the source of the lookup wiring)', () => {
+  const src = fs.readFileSync(path.join(ROOT, 'lib', 'clinic.js'), 'utf8');
+  const wiring = src.slice(src.indexOf('function onbLookups'), src.indexOf('const formHits'));
+  assert.match(wiring, /ONB_ENRICH_AI[^\n]*=== 'on'/); assert.match(wiring, /source === 'own'/);
+  assert.doesNotMatch(wiring, /!== 'off'/, 'no longer on by default');
 });
 
 test('the page draws the shortcuts it is sent and has no question or answer wording of its own; Settings has the new fields', () => {

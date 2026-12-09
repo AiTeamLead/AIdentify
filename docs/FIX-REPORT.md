@@ -931,12 +931,12 @@ New order: role, business name, cities, **link**, a "here is what I found" card,
 | ONB-9.6 | Chief sees website, goal, hours, about, prices (`syncWorkspace` used to hard-code an empty website) | DONE |
 | ONB-9.7 | Tap-to-answer shortcuts (sent by Chief, drawn by the page); hours, prices, about, goal in Settings | DONE |
 
-Switches: `ONB_ENRICH=off` turns the link and Google reading off (the test helper sets it); `WEB_SEARCH=off` does too; `ONB_ENRICH_AI=off` keeps the deterministic reading but skips the AI pass. Lookups are limited to 8 per account per hour.
+Switches: `ONB_ENRICH=off` turns the link and Google reading off (the test helper sets it); `WEB_SEARCH=off` does too; The AI pass over a page is **opt-in**: it runs only for an account that uses its own AI key, or when the server sets `ONB_ENRICH_AI=on`. By default onboarding spends no platform credit and reads the page deterministically. Lookups are limited to 8 per account per hour. Free text read from a page or Google (about, hours, address) is checked with the same `OBRules` the server applies on save and dropped if it fails; if the server still refuses one at the final "yes", Chief drops that line and saves the rest.
 
 **UNVERIFIED, a human must run:**
 - Google lookup with a real `GOOGLE_PLACES_KEY` on one real business.
 - A real Instagram page. It usually shows a login wall to a server, so only the public bio is expected, and often nothing.
 - Two or three real business websites of different kinds, to see how much the deterministic reading finds.
-- The AI pass quality with the platform key. It runs only when AI is on, and spends the platform's credit, a few thousand characters per link.
+- The AI pass quality, with an owner's own key or `ONB_ENRICH_AI=on` (it is off by default; turning it on spends the platform's credit, a few thousand characters per link). Whether to switch it on for everyone is a cost decision for the team.
 
 **Known limits:** the setup wizard (`clinic.html` Business details step) still re-asks name, city, services, audience and offer after onboarding; the industry still locks after onboarding (`clinic.js` `industry_locked`); phone and city handling still assume India. None of these were part of ONB-9.

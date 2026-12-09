@@ -28,6 +28,14 @@ test('a hit becomes checked facts; the key goes in a header, never in the URL or
   } finally { delete process.env.GOOGLE_PLACES_KEY; }
 });
 
+test('Google text that the server would refuse is dropped, not shown', async () => {
+  process.env.GOOGLE_PLACES_KEY = 'test-key-123';
+  try {
+    const r = await findBusiness('Smile Care', 'X', { fetchFn: reply({ places: [{ id: 'p', displayName: { text: 'Smile Care' }, formattedAddress: '<b>12</b> Road', regularOpeningHours: { weekdayDescriptions: ['Monday: <b>9 AM</b> – 6 PM'] } }] }) });
+    assert.deepEqual(r.facts, { name: 'Smile Care', placeId: 'p' });
+  } finally { delete process.env.GOOGLE_PLACES_KEY; }
+});
+
 test('not found, an upstream error and a network failure are all quiet no-results', async () => {
   process.env.GOOGLE_PLACES_KEY = 'test-key-123';
   try {
