@@ -429,7 +429,10 @@ table { min-width:520px; }
 .nets { border:1px solid var(--line); border-radius:10px; padding:10px 12px; display:flex; flex-wrap:wrap; gap:6px 16px; margin:0; }
 .nets legend { font-size:13px; color:var(--muted); padding:0 6px; } .chk { display:inline-flex; flex-direction:row; align-items:center; gap:6px; min-height:32px; cursor:pointer; }
 .chk input { width:18px; height:18px; }
-.crm-search { max-width:360px; margin:6px 0; } td details summary { cursor:pointer; list-style:none; } td details[open] summary { margin-bottom:8px; }
+.crm-search { max-width:360px; margin:6px 0; }
+.crm-tools { display:flex; flex-wrap:wrap; align-items:flex-end; gap:8px 12px; margin:4px 0 10px; } .crm-tools .crm-search { flex:1 1 200px; margin:0; } .crm-tools .crm-count { align-self:center; } .crm-tools .crm-bulk { display:flex; flex-wrap:wrap; gap:6px; margin-left:auto; }
+/* Front Desk and CRM lists are short (25-50 rows): they scroll with the page, not in a box of their own. The catalogue has no limit and keeps its box. */
+.main[data-screen="front"] .scroll:not(.capped), .main[data-screen="crm"] .scroll:not(.capped) { max-height:none; } td details summary { cursor:pointer; list-style:none; } td details[open] summary { margin-bottom:8px; }
 .guide { display:grid; gap:10px; padding-left:22px; max-width:820px; } .guide li p { margin:4px 0 0; color:var(--muted); } .guide.small-gap { gap:4px; }
 /* persistent Bot Mode frame: lives outside #root so a re-render never reloads it */
 #botFrame { position:fixed; inset:0; width:100%; height:100%; height:100dvh; border:0; background:var(--bg); z-index:8; }
@@ -736,10 +739,10 @@ function navBackHtml() {
   return `<button class="btn-ghost nav-back" type="button" data-act="nav-back" aria-label="Back to ${esc(navName(to))}"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"/></svg><span>Back to ${esc(navName(to))}</span></button>`;
 }
 function navBack() {
-  if (navPushed > 0 && navTrail.length) { history.back(); return; } // popstate below shows the previous section
+  if (navPushed > 0 && navTrail.length) { history.go(-(((history.state && history.state.steps) || 0) + 1)); return; } // popstate below shows the previous section (tab clicks in this section are skipped)
   navTrail = []; navBackStep = true; go('dash'); // a fresh load or a deep link: Back goes home, never out of the app
 }
-function go(s, tab) { s = route(s); if (tab && tabs[s] !== undefined) tabs[s] = tab; const moved = s !== screen; if (moved && screen && !navBackStep) { navTrail.push(screen); navTrail = navTrail.slice(-30); } navBackStep = false; screen = s; showAdd = ''; modal = null; drawer = null; err = ''; setView(s); if (moved) { try { history.pushState({ screen: s, tab: tabs[s] || '' }, '', homePath()); navPushed++; } catch (e) {} } render(); }
+function go(s, tab) { s = route(s); if (tab && tabs[s] !== undefined) tabs[s] = tab; const moved = s !== screen; if (moved && screen && !navBackStep) { navTrail.push(screen); navTrail = navTrail.slice(-30); } navBackStep = false; screen = s; showAdd = ''; modal = null; drawer = null; err = ''; setView(s); if (moved) { try { history.pushState({ screen: s, tab: tabs[s] || '', steps: 0 }, '', homePath()); navPushed++; } catch (e) {} } saveTabs(); render(); }
 function pname(id) { const p = (state.patients || []).find((x) => x.id === id); return p ? p.name : 'Unknown'; }
 function wanted() { const h = viewHint(); return SCREENS.includes(h) && !(h === 'visit' && state && !state.visitKit) ? h : 'dash'; }
 
@@ -992,7 +995,10 @@ function setupView() {
 // ---------- Owner app: one layout for every industry ----------
 // The sidebar, tabs and buttons are the same everywhere. Only words (state.labels), suggestions and sample rows
 // come from the industry pack, so a dental clinic and a marketing agency see the same product in their own terms.
-let tabs = { front: 'enquiries', settings: 'business', crm: 'contacts' };
+// The open tab of each section is kept for this browser tab (sessionStorage), so a refresh stays on it.
+const readTabs = () => { try { const t = JSON.parse(sessionStorage.getItem('aaas_tabs') || '{}'); return Object.fromEntries(Object.entries(t).filter(([k, v]) => typeof v === 'string' && /^[a-z]+$/.test(k) && /^[a-z]*$/.test(v))); } catch (e) { return {}; } };
+let tabs = { front: 'enquiries', settings: 'business', crm: 'contacts', ...readTabs() };
+function saveTabs() { try { sessionStorage.setItem('aaas_tabs', JSON.stringify(tabs)); } catch (e) {} }
 let modal = null; // { kind: 'enquiry' | 'appointment' | 'invoice', ...prefill }
 let enqFilter = 'open';
 const NAV = [['dash', 'Dashboard'], ['front', 'Front Desk'], ['crm', 'CRM'], ['social', 'Social Media'], ['site', 'Website'], ['billing', 'Billing & Invoicing'], ['approvals', 'Approvals'], ['skills', 'Skills'], ['settings', 'Settings']];
@@ -1069,7 +1075,7 @@ function dash() {
   const rec = s.recovered || { total: 0, bookings: 0, reactivated: 0, referrals: 0, invoices: 0 };
   const max = Math.max(rec.bookings || 0, rec.reactivated || 0, rec.referrals || 0, rec.invoices || 0, 1);
   const bar = (label, n, cls) => `<div><span>${esc(label)}</span><i class="${cls || ''}" style="width:${Math.round((n / max) * 100)}%"></i><b>${inr(n)}</b></div>`;
-  const tile = (k, v, hint, scr, tab) => `<button class="tile" type="button" data-act="go" data-screen="${scr}" data-tab="${tab || ''}"><div class="k">${esc(k)}</div><div class="v">${esc(v)}</div>${hint ? `<div class="hint">${esc(hint)}</div>` : ''}</button>`;
+  const tile = (k, v, hint, scr, tab, f) => `<button class="tile" type="button" data-act="go" data-screen="${scr}" data-tab="${tab || ''}" data-f="${f || ''}"><div class="k">${esc(k)}</div><div class="v">${esc(v)}</div>${hint ? `<div class="hint">${esc(hint)}</div>` : ''}</button>`;
   const visits = cap(plural(visitWord()));
   // ONB-9.5: what Chief still does not know about the business. The server lists it (profileGaps); the page only shows it.
   const gapsCard = (state.gaps || []).length ? `<div class="notice" data-gaps><b>Finish your profile</b> <span class="small">Chief uses these in drafts and answers, and asks you instead of guessing.</span><ul>${state.gaps.map((g) => `<li>${esc(g.ask)}</li>`).join('')}</ul><button class="btn" type="button" data-act="go" data-screen="settings" data-tab="business">Add details</button></div>` : '';
@@ -1078,11 +1084,11 @@ function dash() {
       ${tile('Revenue this month', inr(s.revenue || 0), 'Invoices marked paid', 'billing')}
       ${tile('Payments due', inr(chief.paymentsDueInr || 0), (chief.paymentsDue || unpaid.length) + ' unpaid invoices', 'billing')}
       ${tile('Today', today.length, visits + ' booked today', 'front', 'appointments')}
-      ${tile('Open enquiries', s.enquiriesOpen || 0, (s.enquiriesWeek || 0) + ' came in this week', 'front', 'enquiries')}
+      ${tile('Open enquiries', s.enquiriesOpen || 0, (s.enquiriesWeek || 0) + ' came in this week', 'front', 'enquiries', 'open')}
       ${tile(L.recall || 'Follow-ups due', s.recallsDue || 0, 'No ' + visitWord() + ' in 6 months', 'front', 'followups')}
     </div>
     ${hasFlow() ? `<section class="card" style="padding:16px;margin-bottom:18px"><h2 style="margin-top:0">Lead pipeline</h2>
-      <div class="kpis">${tile('Hot leads', state.flow.report.hot, 'Act today', 'front', 'enquiries')}${tile('Warm leads', state.flow.report.warm, 'Follow up every 3 days', 'front', 'enquiries')}${tile('Cold leads', state.flow.report.cold, 'Monthly check-in', 'front', 'enquiries')}${tile('Follow-ups due', state.flow.report.dueToday, 'Open the pipeline', 'front', 'enquiries')}${tile(FW().won, state.flow.report.won, crore(state.flow.report.wonValue) + ' · ' + state.flow.report.conversion + '% of leads', 'front', 'enquiries')}</div>
+      <div class="kpis">${tile('Hot leads', state.flow.report.hot, 'Act today', 'front', 'enquiries', 'hot')}${tile('Warm leads', state.flow.report.warm, 'Follow up every 3 days', 'front', 'enquiries', 'warm')}${tile('Cold leads', state.flow.report.cold, 'Monthly check-in', 'front', 'enquiries', 'cold')}${tile('Leads due today', state.flow.report.dueToday, 'Open the pipeline', 'front', 'enquiries', 'due')}${tile(FW().won, state.flow.report.won, crore(state.flow.report.wonValue) + ' · ' + state.flow.report.conversion + '% of leads', 'front', 'enquiries', 'won')}</div>
       ${funnelHtml()}${Object.keys(state.flow.report.lostReasons).length ? '<p class="small">Lost: ' + Object.entries(state.flow.report.lostReasons).map(([k, n]) => esc(k) + ' ' + n).join(' · ') + '</p>' : ''}</section>` : ''}
     ${servicesCard()}
     <div class="home-grid">
@@ -1139,25 +1145,20 @@ function rulesBox(agent) {
 // Front Desk: enquiries, appointments, follow-ups and reviews in one place. Two primary buttons only.
 function front() {
   const a = state.agents.find((x) => x.key === 'front'), L = Lb(), v = visitWord();
-  const open = (state.enquiries || []).filter((e) => e.status === 'new').length + ((state.waInbox && state.waInbox.triage) || []).length;
+  const open = (state.enquiries || []).filter((e) => e.status === 'new').length; // same count as the Dashboard tile (WhatsApp waits in CRM › Inbox)
   const upcoming = (state.appointments || []).filter((x) => x.status === 'booked').length;
   const body = { enquiries: hasFlow() ? frontPipeline : frontEnq, appointments: frontAppt, followups: frontFollow, reviews: frontReviews, catalogue: hasFlow() ? setCatalogue : frontFollow }[tabs.front] || (hasFlow() ? frontPipeline : frontEnq);
   return `<h1>Front Desk</h1><p class="sub">${esc(a.label || 'Enquiries and bookings')} for ${esc(state.biz || 'your business')}. ${esc(cap(L.who || 'customers'))} move from enquiry to ${esc(v)}, invoice, review and follow-up here.</p>
     <div class="primary-row" data-tour="frontbtns"><button class="btn big" type="button" data-act="modal" data-kind="enquiry">+ New enquiry</button><button class="btn big" type="button" data-act="modal" data-kind="appointment">+ ${esc(cap(bookAct()))}</button></div>
-    ${tabBar('front', [['enquiries', hasFlow() ? 'Pipeline' : 'Enquiries', hasFlow() ? state.flow.report.dueToday + ((state.waInbox && state.waInbox.triage) || []).length : open], ['appointments', cap(plural(v)), upcoming], ['followups', 'Follow-ups', hasFlow() ? (state.flow.leads || []).filter((l) => !['won', 'lost'].includes(l.stage) && (l.due || l.stage === 'new')).length : (state.enquiries || []).filter((e) => e.status === 'new' || e.status === 'open').length], ['reviews', 'Reviews & Referrals'], ...(hasFlow() ? [['catalogue', 'Catalogue', state.flow.report.available]] : [])])}
+    ${tabBar('front', [['enquiries', hasFlow() ? 'Pipeline' : 'Enquiries', hasFlow() ? state.flow.report.dueToday : open], ['appointments', cap(plural(v)), upcoming], ['followups', 'Follow-ups', hasFlow() ? (state.flow.leads || []).filter((l) => !['won', 'lost'].includes(l.stage) && (l.due || l.stage === 'new')).length : (state.enquiries || []).filter((e) => e.status === 'new' || e.status === 'open').length], ['reviews', 'Reviews & Referrals'], ...(hasFlow() ? [['catalogue', 'Catalogue', state.flow.report.available]] : [])])}
     ${body()}`;
 }
 function waInboxHtml() {
   const ib = state.waInbox || { triage: [], threads: [] };
   if (!state.waConnected && !ib.triage.length && !ib.threads.length) return `<p class="small wa-hint">Connect your WhatsApp number in Settings › Integrations and new customer messages appear here. <button class="btn-ghost" type="button" data-act="go" data-screen="settings" data-tab="integrations">Connect WhatsApp</button></p>`;
-  const cards = ib.triage.map((t) => `<article class="draft wa-new"><b>New contact: +${esc(t.phone)}</b>${t.name ? ' · ' + esc(t.name) : ''} <span class="small">${esc(when(t.at))}${t.count > 1 ? ' · ' + t.count + ' messages' : ''}</span>
-      <p>“${esc(t.preview)}”</p>
-      <div class="row-actions"><button class="btn" type="button" data-act="wa-triage" data-id="${esc(t.id)}" data-decision="accept">Accept (add as lead)</button><button class="btn-ghost" type="button" data-act="wa-triage" data-id="${esc(t.id)}" data-decision="decline">Decline (never ask again)</button></div></article>`).join('');
-  const threads = ib.threads.slice(0, 8).map((t) => `<details class="draft wa-thread"><summary><b>${esc(t.name)}</b> ${t.unanswered ? '<span class="pill pending">Needs reply</span>' : ''} <span class="small">${esc(when(t.at))} · ${t.lastDir === 'out' ? 'You: ' : ''}${esc(String(t.last).slice(0, 80))}</span></summary>
-      <div class="wa-msgs">${t.messages.map((m) => `<p class="wa-m ${m.dir}"><span>${esc(m.text)}</span><small>${esc(when(m.at))}</small></p>`).join('')}</div>
-      <form class="stack" data-act="wa-reply"><input type="hidden" name="phone" value="${esc(t.phone)}"><label>Reply<textarea name="text" rows="2" maxlength="1000" required></textarea></label><div><button class="btn" type="submit">Draft reply for approval</button></div></form></details>`).join('');
-  return `<h2>WhatsApp ${state.waConnected ? '<span class="pill approved">Connected</span>' : '<span class="pill pending">Not connected</span>'}</h2>
-    ${cards || ''}${threads || (cards ? '' : '<p class="small">No WhatsApp messages yet.</p>')}<h2>Enquiries</h2>`;
+  // One home for WhatsApp: the conversations (accept / decline a new number, reply) live in CRM › Inbox. Front Desk shows one line.
+  const n = (ixData().threads || []).filter((t) => t.source === 'whatsapp' && t.state === 'waiting_on_us').length;
+  return `<p class="small wa-hint" data-wa-line>${n ? `<b>${n} WhatsApp conversation${n === 1 ? ' waits' : 's wait'} on you.</b>` : 'WhatsApp messages and replies are in CRM › Inbox.'} <button class="btn-ghost" type="button" data-act="go" data-screen="crm" data-tab="inbox">Open Inbox</button></p>`;
 }
 // ---------- real estate: the lead pipeline ----------
 const crore = (n) => { const v = Math.round(Number(n) || 0); if (v >= 1e7) return '₹' + String(Number((v / 1e7).toFixed(2))) + ' Cr'; if (v >= 1e5) return '₹' + String(Number((v / 1e5).toFixed(2))) + ' L'; return inr(v); };
@@ -1515,7 +1516,7 @@ function setCatalogue() {
       <label>Name<input name="title" maxlength="80" placeholder="${esc(W.itemEx)}"></label><label>${esc(W.group)} (optional)<input name="location" maxlength="60" placeholder="${esc(W.groupEx || W.groupPh || '')}"></label>
       <label>Price (₹)<input name="price" inputmode="numeric" maxlength="12" placeholder="${esc(W.priceEx)}"></label></div>
       <div class="err" data-form-err></div><div class="row-actions"><button class="btn" type="submit">Add ${esc(W.item)}</button>${rows.length ? '' : `<button class="btn-ghost" type="button" data-act="cat-fill">Fill from my services</button>`}</div></form>
-    <div class="scroll" style="margin-top:14px"><table><thead><tr><th>${esc(cap(W.item))}</th><th>${esc(W.group)}</th><th>Price</th><th>Status</th><th></th></tr></thead><tbody>
+    <div class="scroll capped" style="margin-top:14px"><table><thead><tr><th>${esc(cap(W.item))}</th><th>${esc(W.group)}</th><th>Price</th><th>Status</th><th></th></tr></thead><tbody>
       ${rows.map((p) => `<tr><td><b>${esc(p.title)}</b></td><td>${esc(p.location || '')}</td><td>${crore(p.price)}</td>
         <td><select data-change="cat-status" data-id="${p.id}" aria-label="Status of ${esc(p.title)}">${[['available', 'Available'], ['hold', 'Paused'], ['sold', 'Closed']].map(([x, t]) => `<option value="${x}" ${p.status === x ? 'selected' : ''}>${t}</option>`).join('')}</select></td>
         <td class="row-actions"><button class="btn-danger" type="button" data-act="cat-del" data-id="${p.id}">Delete</button></td></tr>`).join('') || `<tr><td colspan="5">Nothing here yet. Add ${esc(aAn(W.item))} above, press “Fill from my services”, or paste a list below.</td></tr>`}
@@ -1530,7 +1531,7 @@ function setCatalogue() {
       <label>BHK<select name="bhk"><option value="1">1 BHK</option><option value="2" selected>2 BHK</option><option value="3">3 BHK</option><option value="4">4 BHK</option><option value="5">5 BHK</option><option value="0">Plot / commercial</option></select></label>
       <label>Price (₹)<input name="price" inputmode="numeric" maxlength="12" placeholder="8500000"></label><label>Size (sq ft)<input name="size" inputmode="numeric" maxlength="6" placeholder="1450"></label></div>
       <div class="err" data-form-err></div><div class="row-actions"><button class="btn" type="submit">Add property</button></div></form>
-    <div class="scroll" style="margin-top:14px"><table><thead><tr><th>Property</th><th>Type</th><th>Price</th><th>Status</th><th></th></tr></thead><tbody>
+    <div class="scroll capped" style="margin-top:14px"><table><thead><tr><th>Property</th><th>Type</th><th>Price</th><th>Status</th><th></th></tr></thead><tbody>
       ${rows.map((p) => `<tr><td><b>${esc(p.title)}</b><div class="small">${esc(p.location)}</div></td><td>${p.bhk ? p.bhk + ' BHK' : esc(cap(p.type))}${p.size ? '<div class="small">' + p.size.toLocaleString('en-IN') + ' sq ft</div>' : ''}</td><td>${crore(p.price)}</td>
         <td><select data-change="cat-status" data-id="${p.id}" aria-label="Status of ${esc(p.title)}">${['available', 'hold', 'sold'].map((x) => `<option value="${x}" ${p.status === x ? 'selected' : ''}>${cap(x === 'hold' ? 'on hold' : x)}</option>`).join('')}</select></td>
         <td class="row-actions"><button class="btn-danger" type="button" data-act="cat-del" data-id="${p.id}">Delete</button></td></tr>`).join('') || '<tr><td colspan="5">No properties yet. Add one above, or paste a list below.</td></tr>'}
@@ -1982,11 +1983,12 @@ function crmContacts(bar) {
   };
   const canPick = crmCanPick;
   const extra = ACT.extra.filter((x) => (!q || (x.name + ' ' + x.handle + ' ' + x.phone + ' ' + x.email).toLowerCase().includes(q)) && (!ACT.filter || actHas(x, ACT.filter)));
-  return `<h1>CRM</h1><p class="sub">Every ${esc(Lb().whoSingular || 'customer')} and lead of ${esc(state.biz || 'your business')} in one place: contact details, ${esc(visitWord())}s, invoices, and what happened with each person: who you messaged, who you did not, who replied, who commented. Front Desk, Billing, Outreach and WhatsApp all write here.</p>${bar}
-    <div class="primary-row"><button class="btn big" type="button" data-act="modal" data-kind="enquiry">+ New enquiry</button><button class="btn big" type="button" data-act="modal" data-kind="appointment" data-new="1">+ New ${esc(Lb().whoSingular || 'customer')}</button><button class="btn big" type="button" data-act="up-open">Upload contacts</button><button class="btn-ghost big" type="button" data-act="crm-bulk" title="Tick people in the list first">Message ticked people</button><button class="btn-ghost big" type="button" data-act="crm-bulk-all">Message everyone shown</button></div>
-    <label class="crm-search">Search<input data-crm-q value="${esc(crmQ)}" placeholder="Name, phone or email" autocomplete="off"></label>
+  return `<h1>CRM</h1><p class="sub">Every ${esc(Lb().whoSingular || 'customer')} and lead, and what happened with each one.</p>${bar}
+    <div class="primary-row"><button class="btn big" type="button" data-act="modal" data-kind="appointment" data-new="1">+ New ${esc(Lb().whoSingular || 'customer')}</button><button class="btn big" type="button" data-act="up-open">Upload contacts</button></div>
+    <div class="crm-tools"><label class="crm-search">Search<input data-crm-q value="${esc(crmQ)}" placeholder="Name, phone or email" autocomplete="off"></label>
     <label class="crm-search">Show<select data-crm-filter>${ACT_FILTERS.map(([v, l]) => `<option value="${v}" ${ACT.filter === v ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></label>
-    <p class="small">${rows.length} of ${all.length} contacts</p>
+    <span class="small crm-count">${rows.length} of ${all.length} contacts${q || ACT.filter ? ' <button class="linkbtn" type="button" data-act="crm-clear">Clear</button>' : ''}</span>
+    <span class="crm-bulk"><button class="btn-ghost" type="button" data-act="crm-bulk" title="Tick people in the list first">Message ticked people</button><button class="btn-ghost" type="button" data-act="crm-bulk-all">Message everyone shown</button></span></div>
     <div class="scroll"><table><thead><tr><th>${rows.slice(0, 50).some(canPick) ? '<input type="checkbox" data-crm-all aria-label="Tick everyone shown" title="Tick everyone shown">' : ''}</th><th>Name</th><th>Type</th><th>What happened</th><th>Source</th></tr></thead><tbody>
       ${rows.slice(0, 50).map((r) => `<tr><td>${canPick(r) ? `<input type="checkbox" data-crm-pick="${esc(r.key)}" aria-label="Tick ${esc(r.name)}">` : ''}</td><td><details><summary><b>${esc(r.name)}</b>${r.demo ? ' <span class="pill">SAMPLE</span>' : ''}<div class="small">${esc(r.phone)}${r.email ? ' · ' + esc(r.email) : ''}</div></summary>${hist(r)}</details></td><td>${pill(r.type === 'Lead' ? 'new' : 'booked').replace(/>[^<>]*</, '>' + esc(r.type) + '<')}</td><td>${actPill(ACT.rows[r.key])}</td><td>${esc(r.source)}</td></tr>`).join('')}
     </tbody></table></div>${rows.length > 50 ? '<p class="small">Showing the first 50. Search to narrow the list.</p>' : ''}
@@ -2666,7 +2668,7 @@ function chiefTip() {
 }
 function applyBot() {
   const fresh = freshSignIn; freshSignIn = false;
-  if (fresh) { try { sessionStorage.removeItem('aaas_view'); } catch (e) {} writeBot(true); } // UX-1: every sign-in opens Bot Mode
+  if (fresh) { try { sessionStorage.removeItem('aaas_view'); sessionStorage.removeItem('aaas_tabs'); } catch (e) {} writeBot(true); } // UX-1: every sign-in opens Bot Mode
   const h = fresh ? 'bot' : viewHint();
   botMode = h === 'bot' || (h === '' && readBot());
   if (botMode && state && state.role) { setView('bot'); return; }
@@ -2776,7 +2778,7 @@ async function act(name, el) {
     if (name === 'open-chief') { screen = 'chat'; botMode = false; writeBot(false); advanced = false; writeAdvanced(false); setView('chat'); render(); return; }
     if (name === 'drawer') { drawer = { kind: el.dataset.kind, id: el.dataset.id }; render(); return; }
     if (name === 'drawer-close') { drawer = null; render(); return; }
-    if (name === 'tab') { tabs[el.dataset.screen] = el.dataset.tab; modal = null; try { history.replaceState({ screen, tab: el.dataset.tab }, '', homePath()); } catch (e) {} render(); return; }
+    if (name === 'tab') { const was = tabs[el.dataset.screen]; tabs[el.dataset.screen] = el.dataset.tab; modal = null; if (was !== el.dataset.tab) { try { history.pushState({ screen, tab: el.dataset.tab, steps: ((history.state && history.state.steps) || 0) + 1 }, '', homePath()); } catch (e) {} } saveTabs(); render(); return; }
     if (name === 'modal') { modal = { kind: el.dataset.kind, lead: el.dataset.kind === 'msg' ? el.dataset.lead || '' : undefined, edit: el.dataset.edit || '', inv: el.dataset.inv || '', amount: el.dataset.amount || '', enquiry: el.dataset.enquiry || '', appt: el.dataset.appt || '', patient: el.dataset.patient || '', newPerson: !!el.dataset.new, date: el.dataset.date || '', name: el.dataset.name || '' };
       if (modal.kind === 'festival' && (state.posts || []).some((p) => p.festival === modal.name && dayKey(p.at) === modal.date && p.status !== 'rejected')) { modal = null; flash(el.dataset.name + ' posts are already drafted. They are in Approvals.'); render(); return; } if (modal.kind === 'invoice' && !(state.patients || []).length) { modal = null; throw new Error('Add a person first: book them from Front Desk.'); } render(); if (modal.kind === 'pay') { const m = modal; const r = await fetch('/api/clinic/invoices/' + m.inv + '/pay', { headers: { authorization: 'Bearer ' + token } }); const d = await r.json().catch(() => ({})); if (!r.ok) { modal = null; throw new Error((d.error && d.error.message) || d.message || 'That invoice did not open.'); } if (modal === m) { m.pay = d; render(); } } return; }
     if (name === 'modal-close') { modal = null; render(); return; }
@@ -2830,6 +2832,7 @@ async function act(name, el) {
     if (name === 'inv-line') { const fm = el.closest('form'), f = Object.fromEntries(new FormData(fm).entries()), lines = []; for (let k = 0; f['desc_' + k] !== undefined; k++) lines.push({ desc: f['desc_' + k], qty: f['qty_' + k], rate: f['rate_' + k] }); lines.push({ desc: '', qty: 1, rate: '' }); modal.lines = lines; render(); return; }
     if (name === 'copy') { try { await navigator.clipboard.writeText(el.dataset.text); flash('Copied.'); } catch { prompt('Copy this:', el.dataset.text); } return; }
     if (name === 'enq-filter') { enqFilter = el.dataset.f; render(); return; }
+    if (name === 'crm-clear') { crmQ = ''; ACT.filter = ''; render(); return; }
     if (name === 'lead-filter') { leadFilter = el.dataset.f; render(); return; }
     if (name === 'lead-open') { modal = { kind: 'lead', lead: el.dataset.id }; render(); return; }
     if (name === 'lead-step') { modal = { kind: 'lead', lead: el.dataset.id, step: el.dataset.step }; render(); return; }
@@ -2991,9 +2994,9 @@ async function act(name, el) {
       if (R.clean(f.gstin) && !/^[0-9]{2}[A-Z0-9]{13}$/i.test(R.clean(f.gstin))) throw new Error('A GSTIN has 15 characters and starts with the 2-digit state code.');
       await api('/api/clinic/profile', body); flash('Business profile saved.'); await reload(); return;
     }
-    if (name === 'go') { if (el.dataset.screen === 'setup') wiz = el.dataset.wiz || 1; botMode = false; advanced = true; writeAdvanced(true); go(el.dataset.screen, el.dataset.tab); return; }
+    if (name === 'go') { if (el.dataset.screen === 'setup') wiz = el.dataset.wiz || 1; if (el.dataset.f) { leadFilter = el.dataset.f; if (el.dataset.f === 'open') enqFilter = 'open'; } /* a Dashboard tile opens its own list */ botMode = false; advanced = true; writeAdvanced(true); go(el.dataset.screen, el.dataset.tab); return; }
     if (name === 'chat-toggle') { chatOpen = !chatOpen; render(); return; }
-    if (name === 'logout') { profileLive = null; cbReset(); dropBot(); integ = null; tourAt = -1; modal = null; notice = ''; err = ''; if (token) fetch('/api/auth/logout', { method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + token }, body: '{}' }).catch(() => {}); try { sessionStorage.removeItem('aaas_view'); sessionStorage.setItem('aaas_link', (state && state.rolePath) || '/clinic'); } catch (e) {} history.replaceState(null, '', (state && state.rolePath) || '/clinic'); document.title = 'AIdentify · ' + ((state && state.roleTitle) || 'Sign in'); botMode = false; miniOpen = false; dropMini(); token = ''; localStorage.removeItem('aaas_clinic_token'); state = null; screen = 'login'; skipProfile = false; render(); return; }
+    if (name === 'logout') { profileLive = null; cbReset(); dropBot(); integ = null; tourAt = -1; modal = null; notice = ''; err = ''; if (token) fetch('/api/auth/logout', { method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + token }, body: '{}' }).catch(() => {}); try { sessionStorage.removeItem('aaas_view'); sessionStorage.removeItem('aaas_tabs'); sessionStorage.setItem('aaas_link', (state && state.rolePath) || '/clinic'); } catch (e) {} history.replaceState(null, '', (state && state.rolePath) || '/clinic'); document.title = 'AIdentify · ' + ((state && state.roleTitle) || 'Sign in'); botMode = false; miniOpen = false; dropMini(); token = ''; localStorage.removeItem('aaas_clinic_token'); state = null; screen = 'login'; skipProfile = false; render(); return; }
     if (name === 'auth') {
       const f = Object.fromEntries(new FormData(el).entries());
       if (mode === 'create') {
@@ -3292,7 +3295,7 @@ window.addEventListener('popstate', (e) => {
   if (state && state.role && token && s.screen && SCREENS.includes(s.screen) && s.screen !== screen) { // UI-14: Back pops the trail, Forward adds to it
     if (navTrail.length && navTrail[navTrail.length - 1] === s.screen) { navTrail.pop(); navPushed = Math.max(0, navPushed - 1); } else { navTrail.push(screen); navPushed++; }
   }
-  if (state && state.role && token && s.screen && SCREENS.includes(s.screen)) { botMode = false; advanced = true; screen = s.screen; tabs[s.screen] = s.tab || tabs[s.screen]; modal = null; drawer = null; try { sessionStorage.setItem('aaas_view', screen); } catch (x) {} render(); }
+  if (state && state.role && token && s.screen && SCREENS.includes(s.screen)) { botMode = false; advanced = true; screen = s.screen; tabs[s.screen] = s.tab || tabs[s.screen]; modal = null; drawer = null; try { sessionStorage.setItem('aaas_view', screen); } catch (x) {} saveTabs(); render(); }
 });
 root.addEventListener('click', (e) => {
   const toggle = e.target.closest('[data-business-location-toggle]');
