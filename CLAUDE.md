@@ -3,6 +3,12 @@
 Claude Code loads this file automatically. The full task brief is `docs/CLAUDE_MASTER_PROMPT.md`.
 Current status of every issue is `docs/FIX-REPORT.md`.
 
+**Before you search for anything, read `docs/ARCHITECTURE.md`.** It lists every `lib/` module grouped by product
+area (including `lib/tools/`) and every test file with what it covers, so you can find the right file without
+grepping 103 module names. It is
+generated from the files' own header comments by `npm run map` — never edit it by hand, and run `npm run map`
+after adding, renaming or removing a module or test.
+
 ## What this repo is (confirmed from the code, do not assume otherwise)
 
 - **Runtime:** Node 20+, ES modules, **no framework and no build step**. `npm start` runs `server.js`.
@@ -37,6 +43,7 @@ Current status of every issue is `docs/FIX-REPORT.md`.
 ```bash
 npm install          # once
 npm start            # http://localhost:3000  (owner app: /clinic or /Marketing)
+npm run map          # regenerate docs/ARCHITECTURE.md (the module + test index)
 npm test             # full suite, ~4 minutes
 node --test test/onboarding-v280.test.mjs   # the v2.8 rules + workflow tests
 ```

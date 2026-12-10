@@ -8,6 +8,7 @@
     "start": "node server.js",
     "browser:login": "node scripts/browser-login.mjs",
     "check": "node scripts/check.mjs",
+    "map": "node scripts/map.mjs",
     "update": "bash install.sh --update",
     "social:snapshot": "node scripts/social-snapshot.mjs",
     "test": "node --test --test-concurrency=1 test/*.test.mjs",

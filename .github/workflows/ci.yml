@@ -27,6 +27,11 @@ jobs:
         with: { node-version: 20, cache: npm }
       - run: npm ci --no-audit --no-fund --ignore-scripts
       - run: npm run check
+      - name: docs/ARCHITECTURE.md is up to date
+        run: |
+          npm run map
+          git diff --exit-code -- docs/ARCHITECTURE.md \
+            || { echo '::error::A module or test changed. Run "npm run map" and commit docs/ARCHITECTURE.md.'; exit 1; }
       - run: npm test
         env: { DATABASE_URL_TEST: 'postgres://test:test@127.0.0.1:5432/aidentify_test' }
       - name: Server boots and serves the app
