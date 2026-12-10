@@ -1,5 +1,19 @@
 # Fix report — v2.15.12 (30 Nov 2026), earlier versions below
 
+## UI-12 — Bot Mode: a way back from Contacts, Playbooks and the other menu tabs
+
+| Problem | Cause | Fix |
+|---|---|---|
+| In Bot Mode, opening a tab from the account menu (Contacts, Agency, Playbooks, …) left no way back to the chat. The browser Back button went to the Dashboard | Bot Mode is the workplace (`index.html`) inside the clinic's `#botFrame`. It has no sidebar there, and a tab change added no history entry. So Back skipped the frame and stepped through the clinic's own history to the Dashboard | A **Back to chat** button sits at the left of the workplace topbar. It shows only in Bot Mode, off the chat. `botHist()` (run from `renderStatic()`, which every tab change goes through) keeps exactly one history entry in the frame while a tab other than the chat is open. Browser Back returns to the chat, and two tabs in a row still need only one Back. In Bot Mode the logo also returns to the chat. Nothing changes outside Bot Mode |
+
+Also checked: Bot Mode is already the default after every sign-in (UX-1, `applyBot()` in `clinic.html`). `node --test test/bot-default.test.mjs`: 2 passed, including the real-browser test.
+
+Verified: `node --test test/bot-back.test.mjs` — 3 passed (two source checks, one real-browser test: Playbooks → Back to chat; Playbooks → browser Back; Playbooks → Settings → one Back). All three failed before the change (no `#botBack`).
+
+**UNVERIFIED — a human must check:**
+- The phone layout (≤600px): the button shrinks to an arrow. Check it in a real phone browser.
+- If you press the clinic "Dashboard" pill while the frame is on a non-chat tab, one hidden frame history entry stays behind. One later Back press then does nothing you can see (capped at one).
+
 ## INBOX — Social Inbox and lead capture (CRM › Inbox)
 
 Branch `devlopment` (82 commits ahead of `main`, so merging it carries the earlier work too). One issue ID per commit: INBOX-1 … INBOX-8. Channels in this release:
