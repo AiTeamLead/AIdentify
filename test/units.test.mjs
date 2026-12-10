@@ -1,3 +1,5 @@
+// Pure unit checks, no server: browser clicks that spend money or type a password wait for approval
+// (lib/browser.js), and the Razorpay-style HMAC webhook signature verifies (lib/billing.js).
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { needsOwnerApproval } from '../lib/browser.js';

@@ -1,3 +1,5 @@
+// Waitlist sign-up (lib/waitlist.js): WhatsApp numbers normalise to E.164, email is required and validated,
+// public sign-up is unique by email or number (upsert), and the list and its CSV export are admin-only.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { startServer } from './helpers.mjs';

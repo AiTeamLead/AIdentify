@@ -1,3 +1,5 @@
+// Playbook import/export safety (lib/playbooks.js): an imported playbook is size-capped, may not carry a script and
+// may not raise its own autonomy; an exported one has contact details scrubbed out of its text.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { prepareInstall } from '../lib/playbooks.js';
