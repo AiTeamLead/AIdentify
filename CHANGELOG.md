@@ -3,6 +3,15 @@
 All notable changes to AaaS are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 and the project uses [Semantic Versioning](https://semver.org/).
 
+## updates.docx: leads reach the CRM, select-all, short integration cards, X sign-in, Website, Back
+- LSR-2: "Add selected to CRM" and Chief's "Send to CRM" put sourced leads in the owner app's CRM (Type "Lead", consent unknown, nothing sent). New Chief tool `lead_sourcing_add`.
+- CRM-SEL: a "tick everyone shown" box in the CRM table header.
+- UI-13: integration cards are one line each; a failed Connect opens a pop-up (what happened, why, what to do, developer details folded).
+- XB-1: the X sign-in view says "Loading X…" and, if X stays blank or refuses, closes and explains instead of showing a white box. UNVERIFIED against real X.
+- SITE-2: "Website" in the sidebar (status, waiting version, "Build / Update my website with Chief"); Website is a built-in skill.
+- UI-14: "← Back to <section>" on every owner-app section except the Dashboard.
+- Tests for UI-13, XB-1, SITE-2 and UI-14 still to run (see docs/FIX-REPORT.md).
+
 ## OUT-NAME / OUT-SCHED / OUT-TEST: {{name}}, start later, test message
 - `{{name}}` works as a merge field in email and WhatsApp wording (same value as `{{business_name}}`; one variable `{{1}}` in the WhatsApp template).
 - A campaign can start later: `startAt` on submit (the wizard has “As soon as I approve it / Later”; Chief's `outreach_start` takes `send_at`). Approval works as before; nothing is claimed or sent before the time; the list shows “Scheduled”.

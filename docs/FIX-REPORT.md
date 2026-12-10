@@ -1,5 +1,20 @@
 # Fix report — v2.15.12 (30 Nov 2026), earlier versions below
 
+## updates.docx (10 Dec 2026): LSR-2, CRM-SEL, UI-13, XB-1, SITE-2, UI-14
+
+Branch `fix/updates-docx` (from `devlopment`), one commit per ID. The team asked for the test runs of UI-13 to UI-14 to be done later: those rows say **tests pending**.
+
+| ID | Problem | Cause | Fix | Proof |
+|---|---|---|---|---|
+| LSR-2 | "Add selected to CRM" (Lead sourcing) and "Send to CRM" (Bot Mode chat) did not put leads in the CRM | The button filed leads in the hidden workplace CRM agent (`as_data`). The owner app's CRM screen lists `as_clinic` patients, so the leads never showed, yet the tab said "In CRM". "Send to CRM" is a choice Chief writes in the chat, and Chief had no tool that files sourced leads | `addToCrm()` (`lib/leadsource.js`) is shared by the button and Chief. An account with a business files leads with `addSourcedContacts()` (`lib/clinic.js`): source "Lead sourcing", no consent stamp, an existing contact is reported, never overwritten. The CRM shows them as Type "Lead". New Chief tool `lead_sourcing_add` (record only) | `test/leadsource-api.test.mjs` 11/11, `test/leadsource-chief.test.mjs` 4/4; both new tests failed before the change |
+| CRM-SEL | The CRM table had no select-all box | The header cell was empty | A "Tick everyone shown" box: it ticks the rows on screen (after search and filter), shows a part-ticked state, and "Message ticked people" gets them all | `test/crm-select-all.test.mjs` 2/2 (one real-browser test); both failed before |
+| UI-13 | Integration cards showed paragraphs of setup text (env names, callback URLs) | The developer steps were printed on every card | Each card has one line. When Connect fails, a pop-up says what happened, why and what to do; the developer setup is folded under "Details for your developer". Plain wording per error code (`INTEG_HELP`). The live domain is no longer hard-coded | `test/integrations-ui.test.mjs` failed before (4/4). **Tests pending** after the change |
+| XB-1 | "Sign in to X in the app's browser" showed a blank white box | x.com answered (HTTP 200) but drew an empty page, and the viewer cleared its status line on any 200 | Each live frame reports `textLen`. The viewer says "Loading X…" while the page is empty. After 15 s of an empty page, or on HTTP 403, it closes and the UI-13 pop-up explains it (own X app, or Post on X (free)) | **Tests pending** (to write). **UNVERIFIED:** whether X draws its sign-in page for the deployed server's browser needs a person with an X account on that server |
+| SITE-2 | No Website item in the sidebar; Chief's website ability did not show as a skill | Chief's `build_site` existed only as chat rules | Sidebar "Website" screen: live link, a version waiting in Approvals, plan or server notes, and a "Build / Update my website with Chief" button. `skills/website/SKILL.md` is a built-in skill; it can be paused, and `build_site` respects that | **Tests pending**. The SKILL-4 tests that count six built-in skills must be updated to seven. **UNVERIFIED:** publishing needs `VERCEL_TOKEN` and a paid plan |
+| UI-14 | No way back from a section except the sidebar | Screens pushed history entries, but the page had no Back control | "← Back to <section>" on every section except the Dashboard. It uses the browser history, so the button and browser Back agree; with nothing to go back to it goes to the Dashboard. Settings sub-tabs do not add steps. Not shown in Bot Mode (UI-12 has its own) | **Tests pending** (to write) |
+
+Older failures, also on `devlopment` before this work (6 tests): `env-example` (an env var missing from `.env.example`), `outreach-extras` (send_at), `outreach-whatsapp-ui` (consent), `v212` (datetime-local), `v215` #5 (linkedin.com), `v2156` (Post on X wording). Not changed here.
+
 ## UI-12 — Bot Mode: a way back from Contacts, Playbooks and the other menu tabs
 
 | Problem | Cause | Fix |
