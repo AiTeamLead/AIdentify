@@ -1915,7 +1915,7 @@ function crmContacts(bar) {
     <label class="crm-search">Search<input data-crm-q value="${esc(crmQ)}" placeholder="Name, phone or email" autocomplete="off"></label>
     <label class="crm-search">Show<select data-crm-filter>${ACT_FILTERS.map(([v, l]) => `<option value="${v}" ${ACT.filter === v ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></label>
     <p class="small">${rows.length} of ${all.length} contacts</p>
-    <div class="scroll"><table><thead><tr><th></th><th>Name</th><th>Type</th><th>What happened</th><th>Source</th></tr></thead><tbody>
+    <div class="scroll"><table><thead><tr><th>${rows.slice(0, 50).some(canPick) ? '<input type="checkbox" data-crm-all aria-label="Tick everyone shown" title="Tick everyone shown">' : ''}</th><th>Name</th><th>Type</th><th>What happened</th><th>Source</th></tr></thead><tbody>
       ${rows.slice(0, 50).map((r) => `<tr><td>${canPick(r) ? `<input type="checkbox" data-crm-pick="${esc(r.key)}" aria-label="Tick ${esc(r.name)}">` : ''}</td><td><details><summary><b>${esc(r.name)}</b>${r.demo ? ' <span class="pill">SAMPLE</span>' : ''}<div class="small">${esc(r.phone)}${r.email ? ' · ' + esc(r.email) : ''}</div></summary>${hist(r)}</details></td><td>${pill(r.type === 'Lead' ? 'new' : 'booked').replace(/>[^<>]*</, '>' + esc(r.type) + '<')}</td><td>${actPill(ACT.rows[r.key])}</td><td>${esc(r.source)}</td></tr>`).join('')}
     </tbody></table></div>${rows.length > 50 ? '<p class="small">Showing the first 50. Search to narrow the list.</p>' : ''}
     ${extra.length ? `<h2>Wrote to you or commented, not in your contacts yet</h2><div class="scroll"><table><thead><tr><th>Who</th><th>What happened</th></tr></thead><tbody>${extra.slice(0, 30).map((x) => `<tr><td><b>${esc(x.name || x.handle || x.phone || x.email)}</b><div class="small">${esc(x.handle ? '@' + String(x.handle).replace(/^@/, '') : x.phone || x.email || '')}</div></td><td>${actPill(x)}${x.lastComment ? `<div class="small">${esc(x.lastComment.network)}: “${esc(x.lastComment.text || x.lastComment.post)}”</div>` : ''}</td></tr>`).join('')}</tbody></table></div>` : ''}`;
@@ -3237,6 +3237,12 @@ root.addEventListener('click', (e) => {
 });
 root.addEventListener('change', (e) => {
   if (e.target && e.target.dataset && e.target.dataset.act === 'pick') act('pick', e.target);
+  // CRM-SEL: the header box ticks every row shown; ticking rows by hand keeps it in step (part-ticked when only some are)
+  if (e.target && e.target.closest && (e.target.closest('[data-crm-all]') || e.target.closest('[data-crm-pick]'))) {
+    const tbl = e.target.closest('table'), all = tbl && tbl.querySelector('[data-crm-all]'), boxes = tbl ? [...tbl.querySelectorAll('[data-crm-pick]')] : [];
+    if (all && e.target === all) boxes.forEach((b) => { b.checked = all.checked; });
+    if (all) { const n = boxes.filter((b) => b.checked).length; all.checked = !!boxes.length && n === boxes.length; all.indeterminate = n > 0 && n < boxes.length; }
+  }
   const na = e.target && e.target.matches && e.target.closest('[data-nets]');
   if (na) { const boxes = [...na.querySelectorAll('input[type=checkbox]:not([data-net-all])')], all = na.querySelector('[data-net-all]'); if (e.target === all) boxes.forEach((b) => { b.checked = all.checked; }); else all.checked = boxes.every((b) => b.checked); }
   const ws = e.target && e.target.closest && e.target.closest('select[data-who]');
