@@ -6412,7 +6412,7 @@
   },
   {
    "name": "run_skill",
-   "description": "Run the fixed recipe of a skill: its steps are tool calls, run in order. Each step still follows the normal rules (anything that sends or posts waits for the owner's approval). Pass vars for the {{placeholders}} the skill names. Skills with a recipe: Front desk, Weekly insights, Social media.",
+   "description": "Run the fixed recipe of a skill: its steps are tool calls, run in order. Each step still follows the normal rules (anything that sends or posts waits for the owner's approval). Pass vars for the {{placeholders}} the skill names. Skills with a recipe: Front desk, Weekly insights, Follow-up, Reviews and referrals, Social media.",
    "schema": {
     "type": "object",
     "properties": {
@@ -6821,6 +6821,52 @@
      "when": {
       "type": "string",
       "description": "ISO 8601 date-time with timezone offset"
+     }
+    },
+    "required": [
+     "action"
+    ]
+   }
+  },
+  {
+   "name": "follow_ups",
+   "description": "Follow-ups: who has gone quiet. action: list (people due for a follow-up, longest gap first), draft (id = person id from the list: writes the follow-up message in the owner's tone and puts it in Approvals). Nothing is sent from here; the owner approves each message.",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "action": {
+      "type": "string",
+      "enum": [
+       "list",
+       "draft"
+      ]
+     },
+     "id": {
+      "type": "number",
+      "description": "Person id, for draft"
+     }
+    },
+    "required": [
+     "action"
+    ]
+   }
+  },
+  {
+   "name": "review_requests",
+   "description": "Review requests: who finished a visit recently and has not been asked. action: list, draft (id = person id from the list: writes the review request and puts it in Approvals). Nothing is sent from here; the owner approves each message.",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "action": {
+      "type": "string",
+      "enum": [
+       "list",
+       "draft"
+      ]
+     },
+     "id": {
+      "type": "number",
+      "description": "Person id, for draft"
      }
     },
     "required": [
