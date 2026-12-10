@@ -36,3 +36,6 @@ backups/
 
 # test coverage reports (npm run test:coverage)
 coverage/
+
+# SonarQube scanner scratch (sonar-project.properties stays tracked)
+.scannerwork/
