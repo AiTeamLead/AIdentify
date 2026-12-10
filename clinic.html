@@ -1815,7 +1815,8 @@ function netChecks(name) {
 // CRM: every person the business knows, in one list, with their history.
 let crmQ = '';
 function crmRows() {
-  const people = (state.patients || []).map((p) => ({ key: 'p' + p.id, id: p.id, name: p.name, phone: p.phone, email: p.email || '', type: cap(Lb().whoSingular || 'customer'), source: p.source || '', last: p.lastVisit || '', demo: p.demo, person: true }));
+  // LSR-2: someone found by Lead sourcing is a Lead, not a customer yet
+  const people = (state.patients || []).map((p) => ({ key: 'p' + p.id, id: p.id, name: p.name, phone: p.phone, email: p.email || '', type: p.source === 'Lead sourcing' ? 'Lead' : cap(Lb().whoSingular || 'customer'), source: p.source || '', last: p.lastVisit || '', demo: p.demo, person: true }));
   const have = new Set(people.map((p) => String(p.phone).slice(-10)));
   const leads = (state.enquiries || []).filter((e) => !have.has(String(e.phone).slice(-10))).map((e) => ({ key: 'e' + e.id, id: e.id, name: e.name, phone: e.phone, email: e.email || '', type: 'Lead', source: e.channel || '', last: e.at || '', demo: e.demo, status: e.status, message: e.message }));
   return [...people, ...leads];

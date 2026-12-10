@@ -52,3 +52,20 @@ test('a second account has its own limit', async () => {
   const tok = await account('second@mybiz.test', []);
   const s = await state(tok); assert.equal(s.quota.monthly.used, 0); assert.equal(s.quota.left, 30);
 });
+// LSR-2: "Send to CRM" in the chat. Chief files leads it already found (lead_sourcing_add); it never searches again and sends nothing.
+test('Chief adds found leads to the CRM by their number in the list, or every new one', async () => {
+  const tok = await account('send-crm@mybiz.test', []);
+  await chat(tok, call({ what: 'dental clinics', where: 'Hyderabad', limit: 5 }));
+  const found = (await state(tok)).leads; assert.equal(found.length, 5);
+  const add = (o) => chat(tok, `[[mock:lead_sourcing_add ${JSON.stringify(o)}]]`);
+  const none = await add({}); assert.match(JSON.stringify(none.d), /Say which leads/);
+  const two = await add({ numbers: [1, 3] });
+  assert.equal(two.status, 200, JSON.stringify(two.d).slice(0, 300)); assert.match(JSON.stringify(two.d), /Added 2 leads to the CRM/);
+  const s = await state(tok), list = s.leads.filter((l) => l.job === s.jobs[0].id);
+  assert.deepEqual(list.map((l) => !!l.added), [true, false, true, false, false], 'exactly numbers 1 and 3');
+  assert.match(JSON.stringify(await add({ all_new: true })).replace(/\\/g, ''), /Added 3 leads to the CRM/);
+  assert.equal((await state(tok)).leads.every((l) => l.added), true);
+  assert.match(JSON.stringify((await add({ all_new: true })).d), /Nothing to add/);
+  const crm = (await srv.api('/api/leads?source=Cold%20outreach', undefined, tok)).d.leads;
+  assert.equal(crm.length, 5, 'all five are in the CRM, once each');
+});

@@ -71,6 +71,29 @@ test('Add to CRM: filed as cold outreach with consent Unknown, tagged sourced, w
   assert.equal((await post('/api/leadsrc/add', { ids })).d.added, 0);
   assert.equal((await get('/api/leadsrc')).d.leads.every((l) => l.added), true);
 });
+test('LSR-2: an owner-app account sees added leads in its CRM list, as Lead sourcing, with no consent, and an existing contact is not overwritten', async () => {
+  const t = (await srv.api('/api/auth/signup', { email: 'clinic-owner@mybiz.test', name: 'Owner', password: PW })).d.token;
+  assert.equal((await post('/api/clinic/profile', { biz: 'Pixel Growth', locations: ['Hyderabad'], services: ['SEO'], audience: ['Local business owners'], final: true }, t)).status, 200);
+  assert.equal((await post('/api/clinic/role', { role: 'marketing' }, t)).status, 200);
+  const s = await search({ what: 'dental clinics', where: 'Pune', limit: 25 }, t);
+  const ids = s.final.leads.map((l) => l.id);
+  assert.equal(ids.length, 3, 'the search found leads: ' + JSON.stringify(s.final.leads.map((l) => l.name)));
+  // Beta Dental becomes a contact after the search (same phone): adding the lead must not rename it or change where it came from
+  const up = await post('/api/clinic/contacts/upload', { csv: 'Name,Phone' + NL + 'Beta Owner,+919811100002' + NL, file: 'mine.csv', consent: true }, t);
+  assert.equal(up.status, 200, JSON.stringify(up.d));
+  const r = await post('/api/leadsrc/add', { ids }, t);
+  assert.equal(r.status, 200, JSON.stringify(r.d)); assert.deepEqual(r.d.failed, []);
+  const people = (await get('/api/clinic', t)).d.patients;
+  const alpha = people.find((p) => p.email === 'hello@alpha.test');
+  assert.ok(alpha, 'Alpha Dental is in the owner-app CRM list: ' + JSON.stringify(people.map((p) => [p.name, p.source])));
+  assert.equal(alpha.name, 'Alpha Dental'); assert.equal(alpha.source, 'Lead sourcing');
+  assert.ok(!alpha.consent, 'a sourced lead never counts as having agreed to messages');
+  const beta = people.filter((p) => String(p.phone).endsWith('9811100002'));
+  assert.equal(beta.length, 1, 'no second Beta'); assert.equal(beta[0].name, 'Beta Owner'); assert.equal(beta[0].source, 'Upload: mine');
+  assert.ok(r.d.duplicates >= 1, 'Beta is reported as already in the CRM');
+  assert.equal((await get('/api/leadsrc', t)).d.leads.every((l) => l.added), true, 'every lead now shows In CRM');
+  assert.equal((await post('/api/leadsrc/add', { ids }, t)).d.added, 0, 'adding again adds nobody');
+});
 test('dismiss hides a lead and it is not found again', async () => {
   await post('/api/leadsrc/search', { what: 'dental clinics', where: 'Goa' }); // nothing new
   const before = (await get('/api/leadsrc')).d.leads, one = before[0];
