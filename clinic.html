@@ -660,7 +660,7 @@ const dayKey = (iso) => { const t = Date.parse(iso); if (!t) return ''; return n
 const hello = () => { const h = Number(new Intl.DateTimeFormat('en-US', { timeZone:'Asia/Kolkata', hour:'numeric', hourCycle:'h23' }).format(new Date())); return h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening'; };
 const PILL = { new:'New', booked:'Booked', closed:'Closed', completed:'Completed', noshow:'No-show', cancelled:'Cancelled', pending:'Waiting', approved:'Approved', rejected:'Skipped', scheduled:'On calendar', draft:'Draft', queued:'Queued', paid:'Paid', unpaid:'Unpaid', overdue:'Overdue' };
 const pill = (s) => `<span class="pill ${esc(s)}">${esc(PILL[s] || s || '')}</span>`;
-const SCREENS = ['crm','outreach','skills','guide','dash','front','recall','reviews','social','insights','billing','approvals','connections','pricing','usage','privacy','visit','settings','setup'];
+const SCREENS = ['site', 'crm','outreach','skills','guide','dash','front','recall','reviews','social','insights','billing','approvals','connections','pricing','usage','privacy','visit','settings','setup'];
 
 let token = localStorage.getItem('aaas_clinic_token') || '';
 let meta = { demoLogin:false };
@@ -981,7 +981,7 @@ function setupView() {
 let tabs = { front: 'enquiries', settings: 'business', crm: 'contacts' };
 let modal = null; // { kind: 'enquiry' | 'appointment' | 'invoice', ...prefill }
 let enqFilter = 'open';
-const NAV = [['dash', 'Dashboard'], ['front', 'Front Desk'], ['crm', 'CRM'], ['social', 'Social Media'], ['billing', 'Billing & Invoicing'], ['approvals', 'Approvals'], ['skills', 'Skills'], ['settings', 'Settings']];
+const NAV = [['dash', 'Dashboard'], ['front', 'Front Desk'], ['crm', 'CRM'], ['social', 'Social Media'], ['site', 'Website'], ['billing', 'Billing & Invoicing'], ['approvals', 'Approvals'], ['skills', 'Skills'], ['settings', 'Settings']];
 // sidebar look only: a small line icon per item and quiet group captions (same items, same order)
 const NAV_GROUP = { dash: 'Workspace', social: 'Grow', billing: 'Manage' };
 const NAV_ICON = {
@@ -990,6 +990,7 @@ const NAV_ICON = {
   crm: '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>',
   outreach: '<path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/>',
   social: '<circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.59 13.51 6.83 3.98M15.41 6.51l-6.82 3.98"/>',
+  site: '<circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15 15 0 0 1 0 20M12 2a15 15 0 0 0 0 20"/>',
   billing: '<rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/>',
   approvals: '<circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/>',
   skills: '<path d="M13 2 3 14h9l-1 8 10-12h-9Z"/>',
@@ -2215,6 +2216,21 @@ root.addEventListener('change', async (e) => {
 // Skills: standing instructions the owner teaches the team once. Every draft follows them.
 const SKILL_IDEAS = { marketing: ['Reports', 'Always attach last month’s numbers when you write to a client about renewal.'], dental: ['Recall wording', 'Never use the word “overdue”. Say “it’s time for your regular check-up”.'], aesthetic: ['Consent', 'Always say results vary from person to person and never promise an outcome.'], coach: ['Sign-off', 'End every message with “Keep going, — your coach”.'], realestate: ['Site visits', 'Always offer a pickup for site visits and mention that weekends fill fast.'], studio: ['Trial offer', 'Mention that the first class is free in every reply to a new enquiry.'], home: ['Quotes', 'Always say a site visit is needed before a final quote.'], institute: ['Parents', 'Write to parents respectfully and always mention the next batch start date.'], other: ['Timings', 'Always mention that we are open 9 am to 8 pm, Monday to Saturday.'] };
 let skTab = 'skills'; // Skills page: 'skills' | 'standing'
+// SITE-2: the business website. Chief builds it (build_site), the owner approves the preview, then it goes live.
+// This screen only shows where things stand and starts Chief; the page itself is never edited here.
+function sitePage() {
+  const w = state.site || {}, biz = state.biz || 'your business', when = (t) => t ? new Date(t).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }) : '';
+  const live = w.url ? `<div class="draft"><div><b>Your website is live</b> <span class="pill approved">Live</span><div class="small"><a class="link" href="${esc(w.url)}" target="_blank" rel="noopener noreferrer">${esc(w.url.replace(/^https?:\/\//, ''))}</a>${w.at ? ' · published ' + esc(when(w.at)) : ''}</div></div></div>`
+    : `<div class="draft"><div><b>No website yet</b> <span class="pill pending">Not live</span><div class="small">Chief writes a one-page site for ${esc(biz)} from your business profile. You see it before anything goes live.</div></div></div>`;
+  const wait = w.pending ? `<div class="notice"><b>A new version is waiting for your approval.</b> <span class="small">Made ${esc(when(w.pending.at))}. Open it, look at the page, and approve it to publish.</span> <button class="btn-ghost" type="button" data-act="go" data-screen="approvals">Open in Approvals</button></div>` : '';
+  const note = !w.planOk ? '<p class="small">Publishing a website is part of the paid plans. You can still build and look at the preview; publish it after upgrading in Settings › Usage.</p>'
+    : !w.serverOk ? '<p class="small">Publishing is not switched on for this server yet. You can build and look at the preview; your administrator turns publishing on.</p>' : '';
+  return `<h1>Website</h1><p class="sub">Your business website, built by Chief from your business profile. Nothing is published until you approve it.</p>
+    ${live}${wait}
+    <p class="actions" style="margin:14px 0"><button class="btn" type="button" data-act="site-chief">${w.url ? 'Update my website with Chief' : 'Build my website with Chief'}</button>
+    <button class="btn-ghost" type="button" data-act="go" data-screen="settings" data-tab="business">Check my business details</button></p>
+    ${note}<p class="small">Chief uses only what is in your business profile (services, prices, hours, contact). Keep it up to date for a better page.</p>`;
+}
 function skillsPage() {
   const tab = (k, t) => `<button type="button" class="${skTab === k ? 'btn' : 'btn-ghost'}" data-act="sk-tab" data-tab="${k}" aria-pressed="${skTab === k}">${t}</button>`;
   return `<h1>Skills</h1><p class="sub">Skills are how Chief does each job for ${esc(state.biz || 'your business')}. Chief reads a skill only when it needs it. Nothing goes out until you approve it.</p>
@@ -2691,7 +2707,7 @@ function render() {
   else if (!state.role) body = screen === 'setup' && wiz === 'call' ? setupView() : profileView();
   else {
     screen = route(screen);
-    const page = { dash, front, crm, outreach: outreachPage, skills: skillsPage, guide: guidePage, social, billing, approvals, settings, setup: setupView, chat: chiefPage }[screen] || dash;
+    const page = { dash, front, crm, outreach: outreachPage, skills: skillsPage, site: sitePage, guide: guidePage, social, billing, approvals, settings, setup: setupView, chat: chiefPage }[screen] || dash;
     body = `<div class="app">${side()}<main class="main" data-screen="${esc(screen)}">${creditsBar()}${withTools(page())}</main></div>${drawerHtml()}${modalHtml()}${tourHtml()}${tourAt < 0 ? chiefTip() : ''}${channelsDue() ? channelsStep() : ''}<button class="chat-fab bot${miniOpen ? ' open' : ''}${chiefTipShown() ? ' pulse' : ''}" type="button" data-act="chief-mini" aria-expanded="${miniOpen ? 'true' : 'false'}" aria-controls="chiefMini">${ROBOT}<span>Chief</span></button>`;
   }
   if (toast) body += `<div class="toast" role="status">${esc(toast)}</div>`;
@@ -2904,6 +2920,7 @@ async function act(name, el) {
       catch (e) { integMsg.gmailpw = { t: e.message, err: true }; render(); }
       return;
     }
+    if (name === 'site-chief') { askChief((state.site && state.site.url) ? 'Update my business website with my latest business details.' : 'Build a website for my business.'); return; }
     if (name === 'integ-why') { const id = el.dataset.id, m = integMsg[id]; if (m && m.err) integPopup(integExplain(id, m)); return; }
     if (name === 'integ-connect') {
       const id = el.dataset.id; integBusy = id; delete integMsg[id];
