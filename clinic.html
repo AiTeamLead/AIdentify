@@ -1561,34 +1561,80 @@ function updateBusinessLocationSummary(form) {
   summary.textContent = selected.join(', ') || 'Select locations';
 }
 const INTEGRATIONS = [
-  ['gmail', 'Gmail / Google Workspace', 'Send approved follow-ups, invoices and outreach from your Google mailbox (an @gmail.com or a business address hosted by Google).'],
-  ['outlook', 'Outlook / Microsoft 365', 'Send approved follow-ups, invoices and outreach from your Microsoft mailbox (Outlook.com or a Microsoft 365 business address).'],
+  ['gmail', 'Gmail / Google Workspace', 'Send approved emails from your Google mailbox.'],
+  ['outlook', 'Outlook / Microsoft 365', 'Send approved emails from your Microsoft mailbox.'],
   ['gcal', 'Google Calendar', 'Put bookings on your calendar.'],
-  ['cx:facebook', 'Facebook Page', 'Connect a Facebook Page. Personal profiles can’t be posted to by any tool (Meta’s rule). Posts are published as your Page. Facebook shows a small “Published by Composio” line only to Page admins, not to your followers; to show your own app name instead, add your own Meta app in Composio › Auth Configs › Facebook.'],
-  ['cx:instagram', 'Instagram', 'Needs an Instagram Business or Creator account linked to a Facebook Page. Posts go through the official API.'],
-  ['cx:linkedin', 'LinkedIn', 'Posts text and picture as yourself (your company Page needs LinkedIn’s Community Management approval, then LINKEDIN_ORG_ID). Works through Composio: the app uploads the picture with LinkedIn’s own steps, posts it and checks the picture is on the post (a post without it is deleted). Your own LinkedIn app is optional.'],
-  ['cx:twitter', 'X (Twitter)', 'Posts with the picture, replies to comments and finds business posts, using your own X app (X blocks Composio’s shared one). At developer.x.com › your App › User authentication settings: OAuth 2.0 on, Type Web App, permissions Read and write, Callback URIs below, Website your domain. Copy the OAuth 2.0 Client ID and Secret into the server .env as X_CLIENT_ID and X_CLIENT_SECRET, restart, press Connect. X charges per post and per read (add credit under Billing). Free alternative: Post on X (free) on Social Media.'],
+  ['cx:facebook', 'Facebook Page', 'Post to your Facebook Page after you approve each post.'],
+  ['cx:instagram', 'Instagram', 'Post to your Instagram Business or Creator account after you approve each post.'],
+  ['cx:linkedin', 'LinkedIn', 'Post text and pictures to LinkedIn after you approve each post.'],
+  ['cx:twitter', 'X (Twitter)', 'Post to X with a picture and reply to comments. Free option: Post on X (free) on Social Media.'],
 ];
 let integ = null, integBusy = '', integMsg = {};
 const OWN_ALIAS = { 'cx:twitter': 'x', 'cx:linkedin': 'li' };
-// LinkedIn with your own LinkedIn app: pictures go through LinkedIn's own upload (Composio's tool drops them)
-function liSetup() {
-  const x = (integ && integ.li) || {}, here = x.callback || (location.origin + '/api/connectors/callback');
-  const live = 'https://phanindramalladi.online/api/connectors/callback';
-  return `<div class="small" style="margin-top:6px">${x.own ? '✓ Your LinkedIn app is set (LINKEDIN_CLIENT_ID). Press Connect (or Reconnect) to use it.' : 'Optional: LinkedIn already posts pictures through Composio. If Composio cannot take the picture, use your own LinkedIn app: 1) linkedin.com/developers › Create app (link it to your company Page) › Products: add “Share on LinkedIn” and “Sign In with LinkedIn using OpenID Connect”. 2) Auth › Authorized redirect URLs: add the URLs below. 3) Copy Client ID and Primary Client Secret into the server .env as LINKEDIN_CLIENT_ID and LINKEDIN_CLIENT_SECRET, restart, press Connect.'} Redirect URLs: <code>${esc(here)}</code>${here === live ? '' : ` and <code>${esc(live)}</code>`}</div>`;
+// UI-13: the developer setup for X and LinkedIn (env names, callback URLs) lives only in the pop-up's folded
+// "Details for your developer". The callback URL comes from the server (integ.x / integ.li), never a hard-coded domain.
+function devSetup(id) {
+  const li = id === 'cx:linkedin', x = (integ && (li ? integ.li : integ.x)) || {}, cb = x.callback || (location.origin + '/api/connectors/callback');
+  if (li) return `<p>${x.own ? '✓ Your own LinkedIn app is set (LINKEDIN_CLIENT_ID).' : 'Optional: LinkedIn posts through Composio without your own app. To use your own: linkedin.com/developers › Create app (linked to your company Page) › Products: “Share on LinkedIn” and “Sign In with LinkedIn using OpenID Connect” › Auth: add the redirect URL below › put the Client ID and Primary Client Secret in the server .env as LINKEDIN_CLIENT_ID and LINKEDIN_CLIENT_SECRET, restart. A company Page also needs LinkedIn’s Community Management approval and LINKEDIN_ORG_ID.'}</p><p>Redirect URL: <code>${esc(cb)}</code></p>`;
+  if (id === 'cx:twitter') return `<p>${x.own ? '✓ Your own X app is set (X_CLIENT_ID).' : 'X blocks Composio’s shared app, so X needs your own X app: developer.x.com › your App › User authentication settings: OAuth 2.0 on, Type Web App, permissions Read and write, Callback URI below, Website your domain › put the OAuth 2.0 Client ID and Secret in the server .env as X_CLIENT_ID and X_CLIENT_SECRET, restart. X charges per post and per read.'}</p><p>Callback URI: <code>${esc(cb)}</code></p>`;
+  return '';
 }
-// X with your own X app: the two Callback URIs to register at developer.x.com (this computer + the live domain)
-function xSetupApi() {
-  const x = (integ && integ.x) || {}, here = x.callback || (location.origin + '/api/connectors/callback');
-  const live = 'https://phanindramalladi.online/api/connectors/callback';
-  return `<div class="small" style="margin-top:6px">${x.own ? '✓ Your X app is set (X_CLIENT_ID). ' : 'Your X app is not set yet: put X_CLIENT_ID and X_CLIENT_SECRET in the server .env and restart. '}In your X app add these Callback URIs exactly: <code>${esc(here)}</code>${here === live ? '' : ` and <code>${esc(live)}</code>`}</div>`;
-}
-// X: connect your own X app, use the free manual share, or try the app browser if X allows it
+// X: one line about the app's browser sign-in; the details are in the pop-up
 function xSetup() {
   const xb = (state && state.xBrowser) || {};
-  return xSetupApi() + `<div class="small" style="margin-top:8px"><b>Or try signing in through the app’s browser (no X app or API cost):</b> ${xb.signedIn ? `✓ Signed in to X as ${esc(xb.handle || '')} in the app’s browser${xb.today ? ' · ' + esc(String(xb.today)) + ' posted today (max 10)' : ''}.` : 'not signed in yet.'}
-    <div class="row-actions" style="margin-top:4px"><button class="btn-ghost" type="button" data-act="xb-open">${xb.signedIn ? 'Open the app’s browser on X' : 'Sign in to X in the app’s browser'}</button>${xb.signedIn ? '<button class="btn-ghost" type="button" data-act="xb-check">Check sign-in</button><button class="btn-ghost" type="button" data-act="xb-forget">Stop using it</button>' : ''}</div>
-    <span class="bad">If X shows “Access to x.com was denied” (HTTP 403), it rejected this browser; do not keep retrying. Connect your own X app above or use Post on X (free) on Social Media. X’s rules forbid automating its website, and posting this way can get the account locked or suspended. Max 10 posts a day, 90 s apart.</span></div>`;
+  return `<div class="small" style="margin-top:6px">${xb.signedIn ? `✓ Signed in to X as ${esc(xb.handle || '')} in the app’s browser${xb.today ? ' · ' + esc(String(xb.today)) + ' posted today (max 10)' : ''}.` : 'No X app? Try signing in through the app’s browser (X may block it).'}
+    <div class="row-actions" style="margin-top:4px"><button class="btn-ghost" type="button" data-act="xb-open">${xb.signedIn ? 'Open the app’s browser on X' : 'Sign in to X in the app’s browser'}</button>${xb.signedIn ? '<button class="btn-ghost" type="button" data-act="xb-check">Check sign-in</button><button class="btn-ghost" type="button" data-act="xb-forget">Stop using it</button>' : ''}</div></div>`;
+}
+// UI-13: what a failed connection means, in plain words. Keyed by the server's error code (lib/connectors.js) or by what the page saw.
+const INTEG_HELP = {
+  x_needs_app: { what: 'X was not connected.', why: 'X does not let shared apps post for you, so X needs your own X app, which this server does not have yet.', steps: ['Ask your developer to add your own X app (details below).', 'Until then, use Post on X (free) on Social Media.'] },
+  needs_https: { what: 'The sign-in could not start.', why: 'Connections only work on a secure (https://) address, and this server is not on one yet.', steps: ['Ask your developer to put the app on https (details below).', 'Then press Connect again.'] },
+  not_configured: { what: 'Connections are not set up on this server yet.', why: 'The connection service has not been turned on here.', steps: ['Ask your developer to turn on connections (details below).'] },
+  not_available: { what: 'Connections are not set up on this server yet.', why: 'The connection service is switched off on this server.', steps: ['Ask your developer to turn it on (details below).'] },
+  composio: { what: 'The connection service did not answer.', why: 'It may be busy or briefly down.', steps: ['Wait a minute and press Connect again.', 'If it keeps happening, send the details below to your developer.'] },
+  composio_signin: { what: 'The first sign-in was not finished.', why: 'Connecting apps starts with a one-time sign-in to the connection service, and it was not completed.', steps: ['Press Connect and finish both sign-ins in the window that opens.'] },
+  closed: { what: 'Not connected.', why: 'The sign-in window was closed before it finished.', steps: ['Press Connect and finish the sign-in in the window that opens.'] },
+  timeout: { what: 'Not connected yet.', why: 'The sign-in was not confirmed within 4 minutes.', steps: ['If you finished it, press Refresh status.', 'Otherwise press Connect to try again.'] },
+  no_link: { what: 'The sign-in could not start.', why: 'The server did not return a sign-in link.', steps: ['Press Connect to try again.', 'If it keeps happening, send the details below to your developer.'] },
+  blocked: { what: 'The sign-in window did not open.', why: 'Your browser blocked the pop-up window.', steps: ['Allow pop-ups for this site, then press Connect again.', 'Or use the “Open sign-in” link on the card.'] },
+  x_access_denied: { what: 'X refused the app’s browser.', why: 'X blocks some automated browsers (it showed “Access denied”, HTTP 403). Retrying will not help.', steps: ['Connect your own X app (ask your developer), or', 'use Post on X (free) on Social Media.'] },
+  x_signin: { what: 'X wants you to sign in again.', why: 'X ended the sign-in or asked to confirm it is you.', steps: ['Press “Sign in to X in the app’s browser” and finish there.'] },
+};
+const integName = (id) => (INTEGRATIONS.find((x) => x[0] === id) || [id, id])[1];
+// → { title, what, why, steps, details } for a card and a failure ({ code, message })
+function integExplain(id, f) {
+  const k = INTEG_HELP[f.code] || { what: integName(id) + ' was not connected.', why: 'Something went wrong while connecting.', steps: ['Press Connect to try again.', 'If it keeps happening, send the details below to your developer.'] };
+  const dev = devSetup(id), msg = f.message ? `<p>Message from the server: ${esc(f.message)}</p>` : '';
+  return { title: integName(id), ...k, details: dev + msg };
+}
+// An accessible pop-up (Esc and the backdrop close it; Tab stays inside). It lives outside #root so a re-render does not close it.
+let integPop = null;
+function integPopup(info) {
+  if (integPop) { integPop.close(); }
+  if (!info) return;
+  const back = document.activeElement, wrap = document.createElement('div');
+  wrap.setAttribute('data-integ-pop', '1');
+  wrap.innerHTML = `<div class="drawer-back" data-integ-pop-close></div><section class="modal card" role="dialog" aria-modal="true" aria-labelledby="integPopT" tabindex="-1">
+    <h2 id="integPopT">${esc(info.title)}</h2>
+    <p><b>What happened:</b> ${esc(info.what)}</p>
+    ${info.why ? `<p class="small"><b>Why:</b> ${esc(info.why)}</p>` : ''}
+    <p style="margin-bottom:4px"><b>What to do</b></p><ol class="small" style="margin-top:0">${(info.steps || []).map((x) => `<li>${esc(x)}</li>`).join('')}</ol>
+    ${info.details ? `<details class="small"><summary>Details for your developer</summary>${info.details}</details>` : ''}
+    <div class="row-actions" style="margin-top:12px"><button class="btn" type="button" data-integ-pop-close>OK</button></div></section>`;
+  document.body.appendChild(wrap);
+  const box = wrap.querySelector('[role=dialog]');
+  const key = (e) => {
+    if (e.key === 'Escape') { e.preventDefault(); close(); return; }
+    if (e.key !== 'Tab') return;
+    const f = [...box.querySelectorAll('button, summary, a[href]')]; if (!f.length) return;
+    if (e.shiftKey && document.activeElement === f[0]) { e.preventDefault(); f[f.length - 1].focus(); }
+    else if (!e.shiftKey && document.activeElement === f[f.length - 1]) { e.preventDefault(); f[0].focus(); }
+  };
+  const close = () => { document.removeEventListener('keydown', key, true); wrap.remove(); integPop = null; try { back && back.focus && back.focus(); } catch (e) {} };
+  wrap.addEventListener('click', (e) => { if (e.target.closest('[data-integ-pop-close]')) close(); });
+  document.addEventListener('keydown', key, true);
+  integPop = { close };
+  (box.querySelector('button.btn') || box).focus();
 }
 // Live view of the app's browser: click on it and type; your password goes only to X
 let xbv = null;
@@ -1667,7 +1713,7 @@ function setIntegrations() {
     const it = items.find((x) => OWN_ALIAS[id] && x.id === OWN_ALIAS[id]) || items.find((x) => x.id === id);
     const st = it ? (it.error || it.expired || it.status === 'error' ? ['overdue', 'Error — reconnect'] : ['approved', 'Connected' + (it.acct ? ' as ' + it.acct : '')]) : ['pending', 'Not connected'];
     const m = integMsg[id];
-    return `<div class="draft conn"><div><b>${esc(name)}</b> <span class="pill ${st[0]}">${esc(st[1])}</span><div class="small">${esc(note)}</div>${id === 'cx:twitter' ? xSetup() : id === 'cx:linkedin' ? liSetup() : ''}${m ? `<div class="small ${m.err ? 'bad' : ''}" role="status">${esc(m.t)}${m.link ? ` <a class="link" href="${esc(m.link)}" target="_blank" rel="noopener">Open sign-in</a>` : ''}</div>` : ''}</div>
+    return `<div class="draft conn"><div><b>${esc(name)}</b> <span class="pill ${st[0]}">${esc(st[1])}</span><div class="small">${esc(note)}</div>${id === 'cx:twitter' ? xSetup() : ''}${m ? `<div class="small ${m.err ? 'bad' : ''}" role="status">${esc(m.t)}${m.link ? ` <a class="link" href="${esc(m.link)}" target="_blank" rel="noopener">Open sign-in</a>` : ''}${m.err ? ` <button class="linkbtn" type="button" data-act="integ-why" data-id="${esc(id)}">What happened?</button>` : ''}</div>` : ''}</div>
       <div class="actions">${it ? `<button class="btn-ghost" type="button" data-act="integ-connect" data-id="${esc(id)}" ${integBusy === id ? 'disabled' : ''}>Reconnect</button><button class="btn-danger" type="button" data-act="integ-disconnect" data-id="${esc(it.id)}" data-name="${esc(name)}" ${integBusy === id ? 'disabled' : ''}>Disconnect</button>` : `<button class="btn" type="button" data-act="integ-connect" data-id="${esc(id)}" ${integBusy === id ? 'disabled' : ''}>${integBusy === id ? 'Connecting…' : 'Connect'}</button>`}</div></div>`;
   };
   return `<p class="sub">Nothing is connected until you connect it. Disconnect removes the access from this account straight away.</p>
@@ -2842,6 +2888,7 @@ async function act(name, el) {
       catch (e) { integMsg.gmailpw = { t: e.message, err: true }; render(); }
       return;
     }
+    if (name === 'integ-why') { const id = el.dataset.id, m = integMsg[id]; if (m && m.err) integPopup(integExplain(id, m)); return; }
     if (name === 'integ-connect') {
       const id = el.dataset.id; integBusy = id; delete integMsg[id];
       // open the window during the click, so the browser does not block it
@@ -2858,19 +2905,19 @@ async function act(name, el) {
           // first time: sign in to the connector service here, then carry on with the app (no trip to Bot Mode)
           const si = await api('/api/connectors/account/signin', {});
           if (!si.signedIn) {
-            if (!si.url) throw new Error('The server did not return a sign-in link. Not connected.');
+            if (!si.url) throw Object.assign(new Error('The server did not return a sign-in link.'), { code: 'no_link' });
             const opened = show(si.url);
-            integMsg[id] = { t: opened ? 'Step 1 of 2: sign in to Composio (free) in the window that opened. Your app sign-in follows.' : 'Your browser blocked the window.', link: opened ? '' : si.url }; render();
+            integMsg[id] = { t: opened ? 'Step 1 of 2: sign in to Composio (free) in the window that opened. Your app sign-in follows.' : 'Your browser blocked the window.', link: opened ? '' : si.url }; render(); if (!opened) integPopup(integExplain(id, { code: 'blocked' }));
             let inOk = false;
             for (let i = 0; i < 90 && integBusy === id; i++) { await wait(2500); const acc = await api('/api/connectors/account').catch(() => null); if (acc && acc.signedIn) { inOk = true; break; } if (closed() && i > 3) break; }
-            if (!inOk) throw new Error('The Composio sign-in was not finished. Not connected. Press Connect to try again.');
+            if (!inOk) throw Object.assign(new Error('The Composio sign-in was not finished.'), { code: 'composio_signin' });
           }
           r = await api('/api/connectors/start', { c: id });
         }
         if (r.already) { integMsg[id] = { t: 'Connected.' }; try { w && w.close(); } catch (e) {} }
         else if (r.url) {
           const opened = show(r.url);
-          integMsg[id] = { t: opened ? 'Finish the sign-in in the window that opened. This page updates when it is done.' : 'Your browser blocked the window.', link: opened ? '' : r.url };
+          integMsg[id] = { t: opened ? 'Finish the sign-in in the window that opened. This page updates when it is done.' : 'Your browser blocked the window.', link: opened ? '' : r.url }; if (!opened) integPopup(integExplain(id, { code: 'blocked' }));
           render();
           let done = false, shut = 0;
           for (let i = 0; i < 80 && integBusy === id; i++) { // wait up to 4 minutes for the provider to confirm
@@ -2881,11 +2928,12 @@ async function act(name, el) {
             if (closed() && ++shut > 3) break; // a few more checks after the window closes: the provider can confirm late
           }
           if (done) { integMsg[id] = { t: 'Connected.' }; try { w && w.close(); } catch (e) {} flash('Connected.'); }
-          else integMsg[id] = { t: closed() ? 'The sign-in window was closed before it finished. Not connected.' : 'The sign-in was not confirmed in time. Press Refresh status, or Connect to try again.', err: 1 };
-        } else { integMsg[id] = { t: 'The server did not return a sign-in link. Not connected.', err: 1 }; try { w && w.close(); } catch (e) {} }
-      } catch (e) { integMsg[id] = { t: e.message, err: 1 }; try { w && w.close(); } catch (x) {} }
-      if (id === 'cx:twitter' && integMsg[id] && integMsg[id].err && !/Post on X \(free\)/.test(integMsg[id].t)) integMsg[id].t += ' If X showed “You weren’t able to give access to the App”, X blocked Composio’s shared app. Use Post on X (free) on Social Media, or add your own X app (steps above).';
-      integBusy = ''; await loadInteg(true); render(); return;
+          else { const code = closed() ? 'closed' : 'timeout'; integMsg[id] = { t: INTEG_HELP[code].what, err: 1, code }; }
+        } else { integMsg[id] = { t: INTEG_HELP.no_link.what, err: 1, code: 'no_link' }; try { w && w.close(); } catch (e) {} }
+      } catch (e) { const code = e.code || ''; integMsg[id] = { t: (INTEG_HELP[code] || { what: 'Not connected.' }).what, err: 1, code, message: e.message }; try { w && w.close(); } catch (x) {} }
+      integBusy = ''; await loadInteg(true); render();
+      if (integMsg[id] && integMsg[id].err) integPopup(integExplain(id, integMsg[id])); // UI-13: say what happened, in plain words
+      return;
     }
     if (name === 'save-business') {
       const fd = new FormData(el), f = Object.fromEntries(fd.entries());
