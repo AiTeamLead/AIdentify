@@ -69,3 +69,15 @@ test('SKILL-5a in a real browser: the Skills tab lists built-in skills and the o
     await page.locator('#otherView button[data-act=skTog]', { hasText: 'Turn off' }).waitFor({ timeout: 6000 });
   } finally { await browser.close(); await s.stop(); }
 });
+
+test('SKILL-5b: the /app page calls agents "Data apps" (ids unchanged) and tells Chief to teach a task as a skill, not an agent', () => {
+  const h = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+  assert.ok(h.includes("const TAB_LABEL={'Agents':'Data apps','Agent catalog':'Data app catalog'}"));
+  assert.equal((h.match(/<span>\$\{tl\(t\)\}<\/span>/g) || []).length, 2, 'sidebar and account menu use the label');
+  assert.ok(h.includes('<h2>Data apps</h2>') && h.includes('New data app') && h.includes('<h2>Data app catalog</h2>'));
+  assert.ok(!h.includes('<h2>Agents</h2>') && !h.includes(' New agent</button>'));
+  const i = h.indexOf('To teach Chief HOW to do a repeatable task');
+  assert.ok(i > 0 && i < h.indexOf('BEFORE creating an agent') && h.includes('save a skill with the save_skill tool'), 'skill guidance comes before the create-agent rules');
+  assert.ok(h.includes("<<DO: Chief.create_agent"), 'records apps can still be created');
+  assert.ok(h.includes("['Agents','bot'],['Agent catalog','list']"), 'internal tab ids are unchanged');
+});
