@@ -1119,7 +1119,7 @@ function agentHead(agent, title) {
   return `<h1>${esc(title || agent.name)}</h1><p class="sub">${esc(agent.d)}</p>`;
 }
 function rulesBox(agent) {
-  return `<p class="small rules-line">${agent.paused ? 'This agent is paused.' : ''} <button class="btn-ghost" type="button" data-act="pause" data-key="${esc(agent.key)}">${agent.paused ? 'Resume agent' : 'Pause agent'}</button></p>`;
+  return `<p class="small rules-line">${agent.paused ? 'This skill is paused.' : ''} <button class="btn-ghost" type="button" data-act="pause" data-key="${esc(agent.key)}">${agent.paused ? 'Resume skill' : 'Pause skill'}</button></p>`;
 }
 // Front Desk: enquiries, appointments, follow-ups and reviews in one place. Two primary buttons only.
 function front() {
@@ -2156,19 +2156,40 @@ root.addEventListener('change', async (e) => {
 });
 // Skills: standing instructions the owner teaches the team once. Every draft follows them.
 const SKILL_IDEAS = { marketing: ['Reports', 'Always attach last month’s numbers when you write to a client about renewal.'], dental: ['Recall wording', 'Never use the word “overdue”. Say “it’s time for your regular check-up”.'], aesthetic: ['Consent', 'Always say results vary from person to person and never promise an outcome.'], coach: ['Sign-off', 'End every message with “Keep going, — your coach”.'], realestate: ['Site visits', 'Always offer a pickup for site visits and mention that weekends fill fast.'], studio: ['Trial offer', 'Mention that the first class is free in every reply to a new enquiry.'], home: ['Quotes', 'Always say a site visit is needed before a final quote.'], institute: ['Parents', 'Write to parents respectfully and always mention the next batch start date.'], other: ['Timings', 'Always mention that we are open 9 am to 8 pm, Monday to Saturday.'] };
+let skTab = 'skills'; // Skills page: 'skills' | 'standing'
 function skillsPage() {
+  const tab = (k, t) => `<button type="button" class="${skTab === k ? 'btn' : 'btn-ghost'}" data-act="sk-tab" data-tab="${k}" aria-pressed="${skTab === k}">${t}</button>`;
+  return `<h1>Skills</h1><p class="sub">Skills are how Chief does each job for ${esc(state.biz || 'your business')}. Chief reads a skill only when it needs it. Nothing goes out until you approve it.</p>
+    <p class="actions" style="margin:0 0 12px">${tab('skills', 'Skills')} ${tab('standing', 'Standing instructions')}</p>${skTab === 'standing' ? standingPage() : skillCards()}`;
+}
+function skillCards() {
+  const book = state.skillbook || { builtin: [], mine: [] }, byKey = Object.fromEntries((state.agents || []).map((a) => [a.key, a]));
+  const order = (state.agents || []).map((a) => a.key), at = (k) => (order.includes(k.id) ? order.indexOf(k.id) : 99); // the team's usual order, not alphabetical
+  const built = book.builtin.slice().sort((x, y) => at(x) - at(y)).map((k) => {
+    const a = byKey[k.id] || {}, off = !!(a.paused || k.off);
+    return `<article class="draft conn"><div><b>${esc(a.name || k.name)}</b> <span class="pill ${off ? 'pending' : 'approved'}">${off ? 'Paused' : 'On'}</span><p>${esc(a.d || k.description)}</p><span class="small">${a.label ? esc(a.label) + ' · ' : ''}${a.done || 0} done this week · ${a.waiting || 0} waiting for you</span></div><div class="actions"><button class="btn-ghost" type="button" data-act="pause" data-key="${esc(k.id)}">${off ? 'Resume' : 'Pause'}</button></div></article>`;
+  }).join('');
+  const mine = book.mine.map((k) => `<article class="draft conn"><div><b>${esc(k.name)}</b> <span class="pill ${k.off ? 'pending' : 'approved'}">${k.off ? 'Off' : 'On'}</span> <span class="pill">${k.source === 'chief' ? 'Made by Chief' : 'Yours'}</span><p>${esc(k.description || '')}</p>
+      <span class="small">Version ${esc(k.version)}${k.tools.length ? ' · uses ' + esc(k.tools.join(', ')) : ''}${k.files.length ? ' · files: ' + esc(k.files.join(', ')) : ''}</span>
+      <details><summary class="small">See the instructions</summary><pre class="small" style="white-space:pre-wrap">${esc(k.body || '')}</pre></details></div>
+      <div class="actions"><button class="btn-ghost" type="button" data-act="sk-toggle" data-id="${esc(k.id)}" data-off="${k.off ? '' : '1'}">${k.off ? 'Turn on' : 'Turn off'}</button><button class="btn-danger" type="button" data-act="sk-del" data-id="${esc(k.id)}">Delete</button></div></article>`).join('');
+  return `<h2>Built into your team</h2>${built || '<p class="small">Finish setting up your business and your skills appear here.</p>'}
+    <h2>Yours and made by Chief</h2>${mine || '<p class="small">None yet. Ask Chief to “learn how I write follow-ups” and it proposes a skill; it only starts working after you approve it in Approvals.</p>'}`;
+}
+// Standing instructions: one-sentence rules the owner teaches the team once. Every draft follows them.
+function standingPage() {
   const list = state.skills || [], idea = SKILL_IDEAS[state.role] || SKILL_IDEAS.other;
-  return `<h1>Skills</h1><p class="sub">Teach your AI team how ${esc(state.biz || 'your business')} does things. Each skill is one instruction. Front Desk, Follow-up, Reviews, Social Media, Billing and Chief follow all of them in every draft.</p>
+  return `<p class="sub">Each one is a single instruction. Front Desk, Follow-up, Reviews, Social Media, Billing and Chief follow all of them in every draft.</p>
     <form class="card stack" data-act="skill-add" style="padding:14px" novalidate>
-      <b>Add a skill</b>
-      <label>Skill name<input name="name" maxlength="40" required placeholder="e.g. ${esc(idea[0])}"></label>
+      <b>Add a standing instruction</b>
+      <label>Name<input name="name" maxlength="40" required placeholder="e.g. ${esc(idea[0])}"></label>
       <label>What should the team always do?<textarea name="text" rows="2" maxlength="300" required placeholder="e.g. ${esc(idea[1])}"></textarea></label>
       <p class="small" style="margin:0">One full sentence in plain words, 10 to 300 letters. Random letters or numbers are not saved.</p>
       <div class="err" data-form-err></div>
-      <div><button class="btn" type="submit">Save skill</button> <span class="small">${list.length} of 12 used</span></div>
+      <div><button class="btn" type="submit">Save</button> <span class="small">${list.length} of 12 used</span></div>
     </form>
-    <h2>Saved skills</h2>
-    ${list.map((k) => `<article class="draft conn"><div><b>${esc(k.name)}</b><p>${esc(k.text)}</p><span class="small">Added ${esc(when(k.at))}</span></div><div class="actions"><button class="btn-danger" type="button" data-act="skill-del" data-id="${k.id}">Delete</button></div></article>`).join('') || '<p class="small">No skills yet. Add one above; the next draft will follow it.</p>'}`;
+    <h2>Saved</h2>
+    ${list.map((k) => `<article class="draft conn"><div><b>${esc(k.name)}</b><p>${esc(k.text)}</p><span class="small">Added ${esc(when(k.at))}</span></div><div class="actions"><button class="btn-danger" type="button" data-act="skill-del" data-id="${k.id}">Delete</button></div></article>`).join('') || '<p class="small">None yet. Add one above; the next draft will follow it.</p>'}`;
 }
 // Guide for a digital marketing agency: the whole working day, module by module. Each step says what exists today
 // and what is planned, so nobody looks for a screen that is not there yet.
@@ -2232,10 +2253,10 @@ function marketingGuide() {
       'Quiet clients are contacted; happy clients leave reviews.',
       plan + ' Renewal dates and contract tracking.'],
     ['How the AI team works', now, 'Chief, Approvals, Skills',
-      ['<b>Chief</b> takes your request and hands it to the right agent: Front Desk (enquiries, bookings), Follow-up, Reviews, Social Media, Billing.', 'The agent writes a <b>draft</b>. It appears in Approvals (and in Chief with Approve / Deny / Always allow).', 'You approve. Only then is anything sent or posted. “Always allow” saves a rule for that kind of action.', '<b>Skills</b> are your standing instructions (“Always sign off as Team ' + esc(state.biz || 'Agency') + '”). Every agent follows them.', 'Settings › Usage shows what the AI cost.'],
+      ['<b>Chief</b> takes your request and uses the right skill: Front Desk (enquiries, bookings), Follow-up, Reviews, Social Media, Billing.', 'Chief writes a <b>draft</b>. It appears in Approvals (and in Chief with Approve / Deny / Always allow).', 'You approve. Only then is anything sent or posted. “Always allow” saves a rule for that kind of action.', '<b>Skills</b> are how Chief does each job. <b>Standing instructions</b> (“Always sign off as Team ' + esc(state.biz || 'Agency') + '”) are followed in every draft.', 'Settings › Usage shows what the AI cost.'],
       'You: “Draft a Diwali post and remind unpaid clients.” Chief: two drafts, both waiting for you.',
       'Work is prepared for you; you stay in control.',
-      'Your AI is included. Nothing to set up: agents can write as soon as your business is set up.'],
+      'Your AI is included. Nothing to set up: Chief can write as soon as your business is set up.'],
   ];
   return `<h1>Guide</h1><p class="sub">The working handbook for ${esc(state.biz || 'your agency')} (${esc(state.roleTitle || 'Digital marketing agency')}). Twelve steps, from the first lead to renewal. Each step is marked ${now}, ${part} or ${plan}, so you know what the app does today.</p>
     <ol class="guide">${S.map(([t, tag, where, how, ex, out, chk]) => `<li><b>${esc(t)}</b> ${tag}<p><b>Where:</b> ${where}</p><ul>${how.map((x) => `<li>${x}</li>`).join('')}</ul><p><b>Example:</b> ${ex}</p><p><b>Result:</b> ${out}</p><p><b>Check:</b> ${chk}</p></li>`).join('')}</ol>
@@ -2502,7 +2523,7 @@ function miniEl() {
   m = document.createElement('section');
   m.id = 'chiefMini'; m.className = 'chief-mini'; m.hidden = true;
   m.setAttribute('role', 'dialog'); m.setAttribute('aria-label', 'Chief orchestrator');
-  m.innerHTML = `<header><span class="ava">${ROBOT}</span><div class="t"><b>Chief</b><span>Orchestrator · runs all your agents</span></div>
+  m.innerHTML = `<header><span class="ava">${ROBOT}</span><div class="t"><b>Chief</b><span>Your team lead · uses your skills</span></div>
     <button type="button" data-mini="new" title="New chat" aria-label="New chat">${MINI_NEW_CHAT}</button>
     <button type="button" data-mini="expand" title="Full screen" aria-label="Full screen" aria-pressed="false">${MINI_EXPAND}</button>
     <button type="button" data-mini="close" title="Close" aria-label="Close Chief"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></header>
@@ -2548,8 +2569,8 @@ function chiefTip() {
   const agents = (state.agents || []).map((a) => a.name);
   return `<div class="chief-tip" role="dialog" aria-labelledby="chiefTipH" aria-describedby="chiefTipP">
     <button type="button" class="ct-x" data-act="chief-tip-close" aria-label="Close">×</button>
-    <div class="ct-head"><span class="ct-ico">${ROBOT}</span><div><b id="chiefTipH">Meet Chief, your team lead</b><small>${esc(state.roleTitle || 'Your')} team · ${(state.agents || []).filter((a) => a.key !== 'insights').length} agents ready</small></div></div>
-    <p id="chiefTipP">Talk to your team of agents here to get work done. Ask Chief to follow up leads, draft a post, chase an invoice or answer a question about your business, and it hands the job to the right agent.</p>
+    <div class="ct-head"><span class="ct-ico">${ROBOT}</span><div><b id="chiefTipH">Meet Chief, your team lead</b><small>${esc(state.roleTitle || 'Your')} team · ${(state.agents || []).filter((a) => a.key !== 'insights').length} skills ready</small></div></div>
+    <p id="chiefTipP">Talk to Chief here to get work done. Ask it to follow up leads, draft a post, chase an invoice or answer a question about your business. Chief uses its skills (Front Desk, Follow-up, Reviews, Social Media, Billing) to do the job.</p>
     <div class="ct-ex">${['“Who needs a follow-up this week?”', '“Draft a Diwali post”', '“Which invoices are unpaid?”'].map((x) => `<span>${x}</span>`).join('')}</div>
     <p class="ct-safe">Nothing goes out until you approve it.</p>
     <div class="ct-acts"><button type="button" class="btn" data-act="chief-tip-open">Talk to Chief</button><button type="button" class="btn-ghost" data-act="chief-tip-close">Got it</button></div>
@@ -2774,6 +2795,9 @@ async function act(name, el) {
     if (name === 'wa-triage') { state = await api('/api/clinic/wa/triage', { id: el.dataset.id, decision: el.dataset.decision }); flash(el.dataset.decision === 'accept' ? 'Added as a lead.' : 'Declined. Messages from this number are ignored from now on.'); render(); return; }
     if (name === 'usage-refresh') { usageLive = null; render(); return; }
     if (name === 'skill-add') { const f = Object.fromEntries(new FormData(el).entries()); state = await api('/api/clinic/skills', { name: f.name, text: f.text }); flash('Skill saved. Your team follows it from the next draft.'); render(); return; }
+    if (name === 'sk-tab') { skTab = el.dataset.tab === 'standing' ? 'standing' : 'skills'; render(); return; }
+    if (name === 'sk-toggle') { state = await api('/api/clinic/skillbook/toggle', { id: el.dataset.id, off: !!el.dataset.off }); flash(el.dataset.off ? 'Turned off. Chief will not use it.' : 'Turned on.'); render(); return; }
+    if (name === 'sk-del') { if (!confirm('Delete this skill?')) return; state = await api('/api/clinic/skillbook/delete', { id: el.dataset.id }); flash('Skill deleted.'); render(); return; }
     if (name === 'skill-del') { if (!confirm('Delete this skill?')) return; state = await api('/api/clinic/skills/delete', { id: Number(el.dataset.id) }); flash('Skill deleted.'); render(); return; }
     if (name === 'integ-refresh') { integMsg = {}; integ = null; render(); await loadInteg(true); flash('Status refreshed.'); return; }
     if (name === 'integ-disconnect') {
