@@ -170,7 +170,7 @@
   },
   {
    "name": "save_skill",
-   "description": "Save a reusable skill: step-by-step instructions for a task you will repeat (how this owner wants follow-ups written, a monthly report recipe…). Updates the skill if the name exists.",
+   "description": "Propose a reusable skill: the steps for a task you will repeat (how this owner wants follow-ups written, a monthly report recipe…). Updates the skill if the name exists. The owner must approve it before it can be used, so tell them it is waiting. Never put keys or passwords in it, and do not write wording that skips approvals. Long material goes in files (reference files, opened only when needed).",
    "schema": {
     "type": "object",
     "properties": {
@@ -184,6 +184,29 @@
      "instructions": {
       "type": "string",
       "description": "The steps, in markdown"
+     },
+     "tools": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      },
+      "description": "Names of the tools the skill uses (only tools you have)"
+     },
+     "files": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "name": {
+         "type": "string",
+         "description": "e.g. prices.md"
+        },
+        "text": {
+         "type": "string"
+        }
+       }
+      },
+      "description": "Reference files, at most 5"
      }
     },
     "required": [
@@ -852,7 +875,7 @@
   },
   {
    "name": "save_skill",
-   "description": "Save a reusable skill: step-by-step instructions for a task you will repeat (how this owner wants follow-ups written, a monthly report recipe…). Updates the skill if the name exists.",
+   "description": "Propose a reusable skill: the steps for a task you will repeat (how this owner wants follow-ups written, a monthly report recipe…). Updates the skill if the name exists. The owner must approve it before it can be used, so tell them it is waiting. Never put keys or passwords in it, and do not write wording that skips approvals. Long material goes in files (reference files, opened only when needed).",
    "schema": {
     "type": "object",
     "properties": {
@@ -866,6 +889,29 @@
      "instructions": {
       "type": "string",
       "description": "The steps, in markdown"
+     },
+     "tools": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      },
+      "description": "Names of the tools the skill uses (only tools you have)"
+     },
+     "files": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "name": {
+         "type": "string",
+         "description": "e.g. prices.md"
+        },
+        "text": {
+         "type": "string"
+        }
+       }
+      },
+      "description": "Reference files, at most 5"
      }
     },
     "required": [
@@ -1682,7 +1728,7 @@
   },
   {
    "name": "save_skill",
-   "description": "Save a reusable skill: step-by-step instructions for a task you will repeat (how this owner wants follow-ups written, a monthly report recipe…). Updates the skill if the name exists.",
+   "description": "Propose a reusable skill: the steps for a task you will repeat (how this owner wants follow-ups written, a monthly report recipe…). Updates the skill if the name exists. The owner must approve it before it can be used, so tell them it is waiting. Never put keys or passwords in it, and do not write wording that skips approvals. Long material goes in files (reference files, opened only when needed).",
    "schema": {
     "type": "object",
     "properties": {
@@ -1696,6 +1742,29 @@
      "instructions": {
       "type": "string",
       "description": "The steps, in markdown"
+     },
+     "tools": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      },
+      "description": "Names of the tools the skill uses (only tools you have)"
+     },
+     "files": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "name": {
+         "type": "string",
+         "description": "e.g. prices.md"
+        },
+        "text": {
+         "type": "string"
+        }
+       }
+      },
+      "description": "Reference files, at most 5"
      }
     },
     "required": [
@@ -2410,7 +2479,7 @@
   },
   {
    "name": "save_skill",
-   "description": "Save a reusable skill: step-by-step instructions for a task you will repeat (how this owner wants follow-ups written, a monthly report recipe…). Updates the skill if the name exists.",
+   "description": "Propose a reusable skill: the steps for a task you will repeat (how this owner wants follow-ups written, a monthly report recipe…). Updates the skill if the name exists. The owner must approve it before it can be used, so tell them it is waiting. Never put keys or passwords in it, and do not write wording that skips approvals. Long material goes in files (reference files, opened only when needed).",
    "schema": {
     "type": "object",
     "properties": {
@@ -2424,6 +2493,29 @@
      "instructions": {
       "type": "string",
       "description": "The steps, in markdown"
+     },
+     "tools": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      },
+      "description": "Names of the tools the skill uses (only tools you have)"
+     },
+     "files": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "name": {
+         "type": "string",
+         "description": "e.g. prices.md"
+        },
+        "text": {
+         "type": "string"
+        }
+       }
+      },
+      "description": "Reference files, at most 5"
      }
     },
     "required": [
@@ -2806,7 +2898,7 @@
   },
   {
    "name": "save_skill",
-   "description": "Save a reusable skill: step-by-step instructions for a task you will repeat (how this owner wants follow-ups written, a monthly report recipe…). Updates the skill if the name exists.",
+   "description": "Propose a reusable skill: the steps for a task you will repeat (how this owner wants follow-ups written, a monthly report recipe…). Updates the skill if the name exists. The owner must approve it before it can be used, so tell them it is waiting. Never put keys or passwords in it, and do not write wording that skips approvals. Long material goes in files (reference files, opened only when needed).",
    "schema": {
     "type": "object",
     "properties": {
@@ -2820,6 +2912,29 @@
      "instructions": {
       "type": "string",
       "description": "The steps, in markdown"
+     },
+     "tools": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      },
+      "description": "Names of the tools the skill uses (only tools you have)"
+     },
+     "files": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "name": {
+         "type": "string",
+         "description": "e.g. prices.md"
+        },
+        "text": {
+         "type": "string"
+        }
+       }
+      },
+      "description": "Reference files, at most 5"
      }
     },
     "required": [
@@ -3374,7 +3489,7 @@
   },
   {
    "name": "save_skill",
-   "description": "Save a reusable skill: step-by-step instructions for a task you will repeat (how this owner wants follow-ups written, a monthly report recipe…). Updates the skill if the name exists.",
+   "description": "Propose a reusable skill: the steps for a task you will repeat (how this owner wants follow-ups written, a monthly report recipe…). Updates the skill if the name exists. The owner must approve it before it can be used, so tell them it is waiting. Never put keys or passwords in it, and do not write wording that skips approvals. Long material goes in files (reference files, opened only when needed).",
    "schema": {
     "type": "object",
     "properties": {
@@ -3388,6 +3503,29 @@
      "instructions": {
       "type": "string",
       "description": "The steps, in markdown"
+     },
+     "tools": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      },
+      "description": "Names of the tools the skill uses (only tools you have)"
+     },
+     "files": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "name": {
+         "type": "string",
+         "description": "e.g. prices.md"
+        },
+        "text": {
+         "type": "string"
+        }
+       }
+      },
+      "description": "Reference files, at most 5"
      }
     },
     "required": [
@@ -3889,7 +4027,7 @@
   },
   {
    "name": "save_skill",
-   "description": "Save a reusable skill: step-by-step instructions for a task you will repeat (how this owner wants follow-ups written, a monthly report recipe…). Updates the skill if the name exists.",
+   "description": "Propose a reusable skill: the steps for a task you will repeat (how this owner wants follow-ups written, a monthly report recipe…). Updates the skill if the name exists. The owner must approve it before it can be used, so tell them it is waiting. Never put keys or passwords in it, and do not write wording that skips approvals. Long material goes in files (reference files, opened only when needed).",
    "schema": {
     "type": "object",
     "properties": {
@@ -3903,6 +4041,29 @@
      "instructions": {
       "type": "string",
       "description": "The steps, in markdown"
+     },
+     "tools": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      },
+      "description": "Names of the tools the skill uses (only tools you have)"
+     },
+     "files": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "name": {
+         "type": "string",
+         "description": "e.g. prices.md"
+        },
+        "text": {
+         "type": "string"
+        }
+       }
+      },
+      "description": "Reference files, at most 5"
      }
     },
     "required": [
@@ -4597,7 +4758,7 @@
   },
   {
    "name": "save_skill",
-   "description": "Save a reusable skill: step-by-step instructions for a task you will repeat (how this owner wants follow-ups written, a monthly report recipe…). Updates the skill if the name exists.",
+   "description": "Propose a reusable skill: the steps for a task you will repeat (how this owner wants follow-ups written, a monthly report recipe…). Updates the skill if the name exists. The owner must approve it before it can be used, so tell them it is waiting. Never put keys or passwords in it, and do not write wording that skips approvals. Long material goes in files (reference files, opened only when needed).",
    "schema": {
     "type": "object",
     "properties": {
@@ -4611,6 +4772,29 @@
      "instructions": {
       "type": "string",
       "description": "The steps, in markdown"
+     },
+     "tools": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      },
+      "description": "Names of the tools the skill uses (only tools you have)"
+     },
+     "files": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "name": {
+         "type": "string",
+         "description": "e.g. prices.md"
+        },
+        "text": {
+         "type": "string"
+        }
+       }
+      },
+      "description": "Reference files, at most 5"
      }
     },
     "required": [
@@ -5320,7 +5504,7 @@
   },
   {
    "name": "save_skill",
-   "description": "Save a reusable skill: step-by-step instructions for a task you will repeat (how this owner wants follow-ups written, a monthly report recipe…). Updates the skill if the name exists.",
+   "description": "Propose a reusable skill: the steps for a task you will repeat (how this owner wants follow-ups written, a monthly report recipe…). Updates the skill if the name exists. The owner must approve it before it can be used, so tell them it is waiting. Never put keys or passwords in it, and do not write wording that skips approvals. Long material goes in files (reference files, opened only when needed).",
    "schema": {
     "type": "object",
     "properties": {
@@ -5334,6 +5518,29 @@
      "instructions": {
       "type": "string",
       "description": "The steps, in markdown"
+     },
+     "tools": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      },
+      "description": "Names of the tools the skill uses (only tools you have)"
+     },
+     "files": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "name": {
+         "type": "string",
+         "description": "e.g. prices.md"
+        },
+        "text": {
+         "type": "string"
+        }
+       }
+      },
+      "description": "Reference files, at most 5"
      }
     },
     "required": [
@@ -5974,7 +6181,7 @@
   },
   {
    "name": "save_skill",
-   "description": "Save a reusable skill: step-by-step instructions for a task you will repeat (how this owner wants follow-ups written, a monthly report recipe…). Updates the skill if the name exists.",
+   "description": "Propose a reusable skill: the steps for a task you will repeat (how this owner wants follow-ups written, a monthly report recipe…). Updates the skill if the name exists. The owner must approve it before it can be used, so tell them it is waiting. Never put keys or passwords in it, and do not write wording that skips approvals. Long material goes in files (reference files, opened only when needed).",
    "schema": {
     "type": "object",
     "properties": {
@@ -5988,6 +6195,29 @@
      "instructions": {
       "type": "string",
       "description": "The steps, in markdown"
+     },
+     "tools": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      },
+      "description": "Names of the tools the skill uses (only tools you have)"
+     },
+     "files": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "name": {
+         "type": "string",
+         "description": "e.g. prices.md"
+        },
+        "text": {
+         "type": "string"
+        }
+       }
+      },
+      "description": "Reference files, at most 5"
      }
     },
     "required": [
@@ -6875,7 +7105,7 @@
   },
   {
    "name": "save_skill",
-   "description": "Save a reusable skill: step-by-step instructions for a task you will repeat (how this owner wants follow-ups written, a monthly report recipe…). Updates the skill if the name exists.",
+   "description": "Propose a reusable skill: the steps for a task you will repeat (how this owner wants follow-ups written, a monthly report recipe…). Updates the skill if the name exists. The owner must approve it before it can be used, so tell them it is waiting. Never put keys or passwords in it, and do not write wording that skips approvals. Long material goes in files (reference files, opened only when needed).",
    "schema": {
     "type": "object",
     "properties": {
@@ -6889,6 +7119,29 @@
      "instructions": {
       "type": "string",
       "description": "The steps, in markdown"
+     },
+     "tools": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      },
+      "description": "Names of the tools the skill uses (only tools you have)"
+     },
+     "files": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "name": {
+         "type": "string",
+         "description": "e.g. prices.md"
+        },
+        "text": {
+         "type": "string"
+        }
+       }
+      },
+      "description": "Reference files, at most 5"
      }
     },
     "required": [

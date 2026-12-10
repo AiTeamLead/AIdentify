@@ -55,6 +55,11 @@ test('web search, reading a page, email and action approvals, skills, leads, pic
   assert.match(t, /Smile Clinic|Searched the web/);
   assert.ok((r.approvals || []).length >= 2, 'email and action wait for approval');
   assert.ok(r.question && r.question.q === 'Which day?');
+  const skAppr = JSON.parse(st.m.get('as_appr:' + email)).find((x) => x.kind === 'skill');
+  assert.ok(skAppr && skAppr.status === 'pending', 'a skill Chief proposes waits for the owner');
+  assert.equal(st.m.get('as_skills:' + email), undefined, 'and is not saved yet');
+  assert.equal((await decideApproval({ st, email, id: skAppr.id, approve: true, secret })).approval.status, 'done');
+  assert.equal(JSON.parse(st.m.get('as_skills:' + email))[0].source, 'chief');
   const r2 = await run(st, email, D('use_skill', { name: 'Parking info' }));
   assert.ok(r2.answer);
   // approve the email: no mail account → it fails cleanly; reject the action

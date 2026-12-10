@@ -100,7 +100,12 @@ test('Chief: rules decide allow / ask / never; Always allow adds a rule; options
 
     // 7. skills: save, list, load
     const sk = await chat('[[mock:save_skill {"name":"Follow-up note","description":"Short warm follow-up","instructions":"1. Greet by name\\n2. One line\\n3. Sign as the owner"}]]');
-    assert.match(sk.d.answer, /Skill "Follow-up note" saved/);
+    assert.match(sk.d.answer, /Skill "Follow-up note" is waiting for the owner's approval/);
+    assert.equal((await s.api('/api/agents/skills', undefined, tok)).d.skills.length, 0, 'nothing is saved before the owner approves');
+    const skCard = sk.d.approvals.find((a) => a.kind === 'skill');
+    assert.ok(skCard && skCard.status === 'pending');
+    const skOk = await s.api('/api/agents/approval', { id: skCard.id, decision: 'approve' }, tok);
+    assert.equal(skOk.d.approval.status, 'done');
     const skills = (await s.api('/api/agents/skills', undefined, tok)).d.skills;
     assert.equal(skills[0].name, 'Follow-up note');
     const used = await chat('[[mock:use_skill {"name":"follow-up note"}]]');
