@@ -1598,6 +1598,8 @@ const INTEG_HELP = {
   no_link: { what: 'The sign-in could not start.', why: 'The server did not return a sign-in link.', steps: ['Press Connect to try again.', 'If it keeps happening, send the details below to your developer.'] },
   blocked: { what: 'The sign-in window did not open.', why: 'Your browser blocked the pop-up window.', steps: ['Allow pop-ups for this site, then press Connect again.', 'Or use the “Open sign-in” link on the card.'] },
   x_access_denied: { what: 'X refused the app’s browser.', why: 'X blocks some automated browsers (it showed “Access denied”, HTTP 403). Retrying will not help.', steps: ['Connect your own X app (ask your developer), or', 'use Post on X (free) on Social Media.'] },
+  x_blank: { what: 'X did not show its sign-in page in the app’s browser.', why: 'X loaded but drew an empty page. X does this to some automated browsers, and retrying usually does not help.', steps: ['Connect your own X app (ask your developer), or', 'use Post on X (free) on Social Media.'] },
+  browser: { what: 'The app’s browser could not open X.', why: 'The browser on the server did not start or could not reach x.com.', steps: ['Try again in a minute.', 'If it keeps happening, send the details below to your developer.'] },
   x_signin: { what: 'X wants you to sign in again.', why: 'X ended the sign-in or asked to confirm it is you.', steps: ['Press “Sign in to X in the app’s browser” and finish there.'] },
 };
 const integName = (id) => (INTEGRATIONS.find((x) => x[0] === id) || [id, id])[1];
@@ -1645,22 +1647,31 @@ function xbViewer(open, initialNavigation) {
   el.setAttribute('data-xbv', '1');
   el.style.cssText = 'position:fixed;inset:0;background:rgba(15,23,42,.72);z-index:9999;display:flex;align-items:center;justify-content:center;padding:12px';
   el.innerHTML = `<div style="background:var(--card);border:1px solid var(--line);border-radius:12px;max-width:1000px;width:100%;padding:12px;max-height:96vh;overflow:auto">
-    <div class="row-head"><b>The app’s browser — sign in to X</b><span class="small"> Click on the screen, then type with your keyboard (paste works). Your password goes only to X; the app keeps the sign-in, not the password. If X shows “Access denied” (HTTP 403), close this and use your own X app above or Post on X (free); retrying will not remove X’s block.</span></div>
+    <div class="row-head"><b>The app’s browser — sign in to X</b><span class="small"> Click on the screen, then type with your keyboard (paste works). Your password goes only to X; the app keeps the sign-in, not the password. If X stays blank or says “Access denied”, this closes by itself and says what to do.</span></div>
     <img data-xbv-img alt="The app’s browser" style="width:100%;border:1px solid var(--line);border-radius:8px;cursor:pointer;margin:8px 0;min-height:200px;background:rgba(255,255,255,.045)">
     <div class="row-actions"><button class="btn-ghost" type="button" data-xbv-key="Enter">Enter</button><button class="btn-ghost" type="button" data-xbv-key="Tab">Tab</button><button class="btn-ghost" type="button" data-xbv-key="Backspace">⌫</button><button class="btn" type="button" data-xbv-done disabled>Done, I’m signed in</button><button class="btn-ghost" type="button" data-xbv-close>Close</button><span class="small" data-xbv-msg role="status" aria-live="polite"></span></div></div>`;
   document.body.appendChild(el);
   const img = el.querySelector('[data-xbv-img]'), msg = el.querySelector('[data-xbv-msg]');
   const done = el.querySelector('[data-xbv-done]');
+  const t0 = Date.now(); let gaveUp = false;
+  const giveUp = async (code, message) => { // XB-1: never leave the owner in front of an endless white box
+    if (gaveUp) return; gaveUp = true; xbViewer(false);
+    await api('/api/clinic/xbrowser/done', {}).catch(() => {});
+    integPopup(integExplain('cx:twitter', { code, message })); reload();
+  };
   const showNavigation = (f) => {
-    if (!f) { msg.textContent = 'Waiting for the app browser to load X…'; done.disabled = true; return; }
+    if (!f) { msg.textContent = 'Loading X in the app’s browser…'; done.disabled = true; return; }
     const url = String(f.url || ''), status = Number(f.httpStatus != null ? f.httpStatus : f.navigationStatus) || 0, error = String(f.navigationError || '');
     const blank = !url || url === 'about:blank' || url.startsWith('chrome-error:');
     if (error) msg.textContent = `The app browser could not load X: ${error}. Check the server’s internet connection, or connect your own X app / use Post on X (free).`;
     else if (status === 403) msg.textContent = 'X returned HTTP 403 and denied this app browser. Do not retry; connect your own X app or use Post on X (free).';
     else if (status >= 400) msg.textContent = `X returned HTTP ${status}. Check the browser connection, or connect your own X app / use Post on X (free).`;
     else if (blank) msg.textContent = 'The app browser is still blank; X did not load. Check the server’s internet connection, or connect your own X app / use Post on X (free).';
+    else if (f.textLen === 0) msg.textContent = 'Loading X in the app’s browser…';
     else msg.textContent = '';
-    done.disabled = !!error || status >= 400 || blank;
+    done.disabled = !!error || status >= 400 || blank || f.textLen === 0;
+    if (status === 403) giveUp('x_access_denied');
+    else if ((blank || f.textLen === 0) && Date.now() - t0 > 15000) giveUp('x_blank', url ? 'Page: ' + url : '');
   };
   showNavigation(initialNavigation);
   const send = async (ev) => { try { await api('/api/computer/input', { aid: 'assistant', ev }); } catch (e) { msg.textContent = e.message; } };
@@ -2755,7 +2766,12 @@ async function act(name, el) {
       flash(pic ? (copied ? 'Picture copied. In X, press Ctrl+V (⌘V on Mac) to attach it, then press Post.' : 'Couldn’t copy the picture here: press Save picture, then attach it in X.') : 'X opened with the text ready: press Post.');
       return;
     }
-    if (name === 'xb-open') { flash('Opening the app’s browser…'); const r = await api('/api/clinic/xbrowser/open', { home: !!(state.xBrowser && state.xBrowser.signedIn) }); xbViewer(true, r.navigation); return; }
+    if (name === 'xb-open') {
+      flash('Opening the app’s browser…');
+      let r; try { r = await api('/api/clinic/xbrowser/open', { home: !!(state.xBrowser && state.xBrowser.signedIn) }); }
+      catch (e) { integPopup(integExplain('cx:twitter', { code: INTEG_HELP[e.code] ? e.code : 'browser', message: e.message })); return; }
+      xbViewer(true, r.navigation); return;
+    }
     if (name === 'xb-check') { const r = await api('/api/clinic/xbrowser/check', {}); flash(r.state.signedIn ? 'Signed in to X as ' + r.state.handle + '.' : 'Not signed in to X in the app’s browser.'); await reload(); return; }
     if (name === 'xb-forget') { await api('/api/clinic/xbrowser/forget', {}); flash('X posts will no longer go through the app’s browser.'); await reload(); return; }
     if (name === 'engage-send') {
