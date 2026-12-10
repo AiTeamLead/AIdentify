@@ -207,6 +207,21 @@
        }
       },
       "description": "Reference files, at most 5"
+     },
+     "recipe": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "tool": {
+         "type": "string"
+        },
+        "input": {
+         "type": "object"
+        }
+       }
+      },
+      "description": "Optional fixed steps run in order by run_skill, each one a tool call. Strings may hold {{name}} placeholders. Max 12 steps."
      }
     },
     "required": [
@@ -912,6 +927,21 @@
        }
       },
       "description": "Reference files, at most 5"
+     },
+     "recipe": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "tool": {
+         "type": "string"
+        },
+        "input": {
+         "type": "object"
+        }
+       }
+      },
+      "description": "Optional fixed steps run in order by run_skill, each one a tool call. Strings may hold {{name}} placeholders. Max 12 steps."
      }
     },
     "required": [
@@ -1765,6 +1795,21 @@
        }
       },
       "description": "Reference files, at most 5"
+     },
+     "recipe": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "tool": {
+         "type": "string"
+        },
+        "input": {
+         "type": "object"
+        }
+       }
+      },
+      "description": "Optional fixed steps run in order by run_skill, each one a tool call. Strings may hold {{name}} placeholders. Max 12 steps."
      }
     },
     "required": [
@@ -2516,6 +2561,21 @@
        }
       },
       "description": "Reference files, at most 5"
+     },
+     "recipe": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "tool": {
+         "type": "string"
+        },
+        "input": {
+         "type": "object"
+        }
+       }
+      },
+      "description": "Optional fixed steps run in order by run_skill, each one a tool call. Strings may hold {{name}} placeholders. Max 12 steps."
      }
     },
     "required": [
@@ -2935,6 +2995,21 @@
        }
       },
       "description": "Reference files, at most 5"
+     },
+     "recipe": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "tool": {
+         "type": "string"
+        },
+        "input": {
+         "type": "object"
+        }
+       }
+      },
+      "description": "Optional fixed steps run in order by run_skill, each one a tool call. Strings may hold {{name}} placeholders. Max 12 steps."
      }
     },
     "required": [
@@ -3526,6 +3601,21 @@
        }
       },
       "description": "Reference files, at most 5"
+     },
+     "recipe": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "tool": {
+         "type": "string"
+        },
+        "input": {
+         "type": "object"
+        }
+       }
+      },
+      "description": "Optional fixed steps run in order by run_skill, each one a tool call. Strings may hold {{name}} placeholders. Max 12 steps."
      }
     },
     "required": [
@@ -4064,6 +4154,21 @@
        }
       },
       "description": "Reference files, at most 5"
+     },
+     "recipe": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "tool": {
+         "type": "string"
+        },
+        "input": {
+         "type": "object"
+        }
+       }
+      },
+      "description": "Optional fixed steps run in order by run_skill, each one a tool call. Strings may hold {{name}} placeholders. Max 12 steps."
      }
     },
     "required": [
@@ -4795,6 +4900,21 @@
        }
       },
       "description": "Reference files, at most 5"
+     },
+     "recipe": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "tool": {
+         "type": "string"
+        },
+        "input": {
+         "type": "object"
+        }
+       }
+      },
+      "description": "Optional fixed steps run in order by run_skill, each one a tool call. Strings may hold {{name}} placeholders. Max 12 steps."
      }
     },
     "required": [
@@ -5541,6 +5661,21 @@
        }
       },
       "description": "Reference files, at most 5"
+     },
+     "recipe": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "tool": {
+         "type": "string"
+        },
+        "input": {
+         "type": "object"
+        }
+       }
+      },
+      "description": "Optional fixed steps run in order by run_skill, each one a tool call. Strings may hold {{name}} placeholders. Max 12 steps."
      }
     },
     "required": [
@@ -6218,6 +6353,21 @@
        }
       },
       "description": "Reference files, at most 5"
+     },
+     "recipe": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "tool": {
+         "type": "string"
+        },
+        "input": {
+         "type": "object"
+        }
+       }
+      },
+      "description": "Optional fixed steps run in order by run_skill, each one a tool call. Strings may hold {{name}} placeholders. Max 12 steps."
      }
     },
     "required": [
@@ -6257,6 +6407,25 @@
     "required": [
      "skill",
      "file"
+    ]
+   }
+  },
+  {
+   "name": "run_skill",
+   "description": "Run the fixed recipe of a skill: its steps are tool calls, run in order. Each step still follows the normal rules (anything that sends or posts waits for the owner's approval). Pass vars for the {{placeholders}} the skill names. Skills with a recipe: Front desk, Weekly insights, Social media.",
+   "schema": {
+    "type": "object",
+    "properties": {
+     "skill": {
+      "type": "string"
+     },
+     "vars": {
+      "type": "object",
+      "description": "Values for the skill's {{placeholders}}"
+     }
+    },
+    "required": [
+     "skill"
     ]
    }
   },
@@ -7176,6 +7345,21 @@
        }
       },
       "description": "Reference files, at most 5"
+     },
+     "recipe": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "tool": {
+         "type": "string"
+        },
+        "input": {
+         "type": "object"
+        }
+       }
+      },
+      "description": "Optional fixed steps run in order by run_skill, each one a tool call. Strings may hold {{name}} placeholders. Max 12 steps."
      }
     },
     "required": [
