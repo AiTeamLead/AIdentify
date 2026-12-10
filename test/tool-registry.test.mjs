@@ -26,11 +26,14 @@ const CONFIGS = {
   'chief with a mailbox': { env: { GMAIL_USER: 'a@example.com', GMAIL_APP_PASSWORD: 'x' } },
   'chief with a saved skill': { skill: true },
   'chief, web search off': { env: { WEB_SEARCH: 'off' } },
+  'chief with the business set up': { clinic: true },
+  'custom agent with the business set up': { clinic: true, agent: { id: 1, name: 'Desk', kind: 'custom', tools: [] } },
 };
 async function toolsFor(cfg) {
   const saved = {}; for (const [k, v] of Object.entries(cfg.env || {})) { saved[k] = process.env[k]; process.env[k] = v; }
   try {
     const st = memStore(), email = 'reg@example.com';
+    if (cfg.clinic) st.m.set('as_clinic:' + email, JSON.stringify({ role: 'dental', biz: 'Smile Clinic' }));
     if (cfg.skill) st.m.set('as_skills:' + email, JSON.stringify([{ id: 'sk1', name: 'Parking info', description: 'Where to park', body: 'Free behind the clinic.', aid: null, at: 1 }]));
     const data = { agents: cfg.agent ? [cfg.agent] : [] };
     const r = await runAgent({ st, email, userName: 'Phani', data, agent: cfg.agent || null, message: '[[mock:echo_tools]]', history: [], tz: 'Asia/Kolkata', mode: cfg.mode || 'chat', secret, wpSearch: async () => [], wpChunks: () => [], siteTools: !!cfg.siteTools });
