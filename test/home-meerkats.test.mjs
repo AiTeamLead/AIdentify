@@ -29,50 +29,36 @@ test('UI-16.1: the crew file is served, is plain browser JS, and Vercel copies i
   assert.match(build, /lib\/home-meerkats-client\.js['"`]\s*,\s*`\$\{OUT\}\/home-meerkats\.js`/, 'vercel-build copies it next to chief-mascot.js');
 });
 
-test('UI-16.1: the cast is seven meerkats with one lead, and the props from the design', () => {
+test('UI-16.1: the cast is seven meerkats with one lead; only the explorer wears a prop (the hat)', () => {
   assert.equal(H.CAST.length, 7);
   assert.equal(new Set(H.CAST.map((m) => m.id)).size, 7, 'unique ids');
   assert.equal(H.CAST.filter((m) => m.lead).length, 1, 'exactly one lead');
   assert.equal(H.CAST.find((m) => m.lead).id, 'lead');
   const props = H.CAST.map((m) => m.prop).filter(Boolean).sort();
-  assert.deepEqual(props, ['cheek', 'chin', 'chin', 'hat', 'pencil'].sort(), 'hat, pencil, hand on cheek, hand on chin (the lead and one more)');
+  assert.deepEqual(props, ['hat'], 'every meerkat is the reference picture; the explorer also wears a hat');
   const lead = H.CAST.find((m) => m.lead);
   for (const m of H.CAST) assert.ok(m.w <= lead.w, m.id + ' is not bigger than the lead');
   for (const m of H.CAST) { assert.ok([1, 2, 3].includes(m.row), m.id + ' row'); assert.ok(m.cx >= 0 && m.cx <= 100, m.id + ' cx'); assert.ok(H.GAZE[m.gaze], m.id + ' starts with a known gaze'); }
 });
 
-test('UI-16.1: every meerkat draws blinkable eyes, is decorative, and loads nothing from outside', () => {
+test('UI-17.3: every meerkat is the reference picture in two layers (body, turning head), decorative, loading only the two team images', () => {
   for (const m of H.CAST) {
     const h = H.html(m);
     assert.match(h, /^<div class="mk"/, m.id);
     assert.match(h, /aria-hidden="true"/, m.id + ' is decorative');
-    assert.equal((h.match(/class="mk-lid"/g) || []).length, 2, m.id + ' two lids (the blink)');
-    assert.equal((h.match(/class="mk-pupil"/g) || []).length, 2, m.id + ' two pupils (the gaze)');
     assert.match(h, /class="mk-head"/);
-    assert.match(h, /class="mk-body"/);
+    assert.match(h, /class="mk-bodyimg"/);
     assert.match(h, new RegExp('data-id="' + m.id + '"'));
-    assert.doesNotMatch(h, /<image|<script|href=|src=|on\w+=/i, m.id + ' draws only inline shapes');
-    assert.doesNotMatch(h.replace(/url\(#mk-[\w-]+\)/g, ''), /url\(/, m.id + ' only points at the shared glow, never outside');
-    for (const [, id] of h.matchAll(/url\(#(mk-[\w-]+)\)/g)) assert.ok(H.DEFS.includes('id="' + id + '"'), m.id + ' uses ' + id + ', which the shared defs define');
-    assert.equal((h.match(/class="mk-patch"/g) || []).length, 2, m.id + ' orange patches round the eyes (the design)');
-    assert.equal((h.match(/class="mk-glint"/g) || []).length, 2, m.id + ' a highlight in each eye');
-    assert.match(h, /class="mk-smile"/, m.id + ' smiles');
-    assert.match(h, /class="mk-wh"/, m.id + ' has whiskers');
+    assert.doesNotMatch(h, /<script|href=|on\w+=/i, m.id);
+    assert.deepEqual([...h.matchAll(/src="([^"]+)"/g)].map((x) => x[1]), ['/assets/landing/meerkat-body.webp', '/assets/landing/meerkat-head.webp'], m.id + ' loads only the two team pictures');
+    assert.equal((h.match(/alt=""/g) || []).length, 2, m.id + ' pictures are decorative');
     assert.equal(/class="mk-prop mk-hat"/.test(h), m.prop === 'hat', m.id + ' hat');
-    assert.equal(/class="mk-prop mk-pencil"/.test(h), m.prop === 'pencil', m.id + ' pencil');
-    assert.equal(/class="mk-prop mk-hand"/.test(h), m.prop === 'cheek' || m.prop === 'chin', m.id + ' hand');
   }
-  // the look: the reference palette (peach-orange fur, cream, rust patches), and no filter, image or fur texture
-  assert.match(H.DEFS, /^<svg[^>]*id="mk-defs"[^>]*aria-hidden="true"/);
-  assert.ok((H.DEFS.match(/<linearGradient/g) || []).length >= 2, 'the ember glow gradients');
-  assert.doesNotMatch(H.DEFS, /<filter|<image|<pattern|href=/, 'no filters, nothing loaded');
-  for (const hex of ['#EC8A55', '#FBF1E2', '#C2512E']) assert.ok(H.CSS.includes(hex), 'the reference colour ' + hex + ' is the front row');
-  const dark = (hex) => parseInt(hex.slice(1, 3), 16) + parseInt(hex.slice(3, 5), 16) + parseInt(hex.slice(5, 7), 16);
-  const rows = [...H.CSS.matchAll(/--mk-fur: (#[0-9a-f]{6});/gi)].map((x) => dark(x[1]));
-  assert.ok(rows.length === 3 && rows[0] > rows[1] && rows[1] > rows[2], 'back rows are darker, so they sit further into the page');
-  assert.ok(H.DEFS.length < 2000 && !/class="f[hsrcd]"/.test(H.DEFS), 'tiny shared paint, no fur strands');
-  assert.match(H.html(H.CAST[1], { crop: true }), /viewBox="[^"]*"/, 'a cropped bust for the peekers');
-  assert.notEqual(H.html(H.CAST[1], { crop: true }), H.html(H.CAST[1]));
+  assert.equal(H.html(H.CAST.find((m) => m.flip)).includes('--fx:-1'), true, 'some are mirrored so the crew is not a row of clones');
+  assert.equal(H.html(H.CAST[0]).includes('--fx:1'), true);
+  assert.doesNotMatch(H.CSS, /filter|blur\(/, 'no filters');
+  for (const f of ['meerkat-head.webp', 'meerkat-body.webp']) assert.ok(fs.statSync(path.join(ROOT, 'assets', 'landing', f)).size < 60000, f + ' stays small');
+  assert.match(fs.readFileSync(path.join(ROOT, 'server.js'), 'utf8'), /assets\\\/landing\\\/\[a-z0-9-\]\+\\\.\(\?:png\|webp\)/, 'the server already serves landing webp files');
 });
 
 test('UI-16.1: blinking and looking are random but bounded, and a seed repeats', () => {
@@ -108,7 +94,7 @@ test('UI-16.1: the CSS only moves transform and opacity, never blurs, and honour
   assert.match(css, /@media \(max-width: 600px\)/, 'a phone layout');
   assert.match(css, /pointer-events:\s*none/, 'the crew never blocks a click');
   assert.match(css, /mask-image/, 'the lower bodies fade into the horizon');
-  for (const name of ['mk-lid', 'mk-pupil', 'mk-head']) assert.match(css, new RegExp('\\.' + name), name + ' has rules');
+  for (const name of ['mk-flip', 'mk-bodyimg', 'mk-head']) assert.match(css, new RegExp('\\.' + name), name + ' has rules');
 });
 
 // ---------- UI-16.2: the crew in the hero of home.html ----------
@@ -157,18 +143,15 @@ test('UI-16.2 in a real browser: seven meerkats in the hero blink and look at ra
   } finally { await browser.close(); await s.stop(); }
 });
 
-test('UI-17.1 in a real browser: the shared paint is on the page once and every meerkat\'s gradient resolves', homeTest, async () => {
+test('UI-17.3 in a real browser: the pictures load and show the reference meerkat (no broken image)', homeTest, async () => {
   const s = await startServer({ RATE_LIMIT: 'off' });
   const browser = await pw.chromium.launch({ executablePath: EXE });
   try {
     const { ctx, page } = await openHome(s, browser);
-    const r = await page.evaluate(() => {
-      const ids = new Set(); for (const m of document.querySelectorAll('.mk')) for (const x of m.innerHTML.matchAll(/url\(#(mk-[\w-]+)\)/g)) ids.add(x[1]);
-      return { defs: document.querySelectorAll('#mk-defs').length, missing: [...ids].filter((i) => !document.getElementById(i)), n: ids.size, count: document.querySelectorAll('.mk').length };
-    });
-    assert.equal(r.defs, 1, 'one defs block for the whole page');
-    assert.deepEqual(r.missing, []);
-    assert.ok(r.n >= 2 && r.count >= 8, 'the crew and its peekers use the shared glow');
+    await page.waitForFunction(() => [...document.querySelectorAll('.mk img')].every((i) => i.complete), null, { timeout: 8000 });
+    const r = await page.evaluate(() => { const im = [...document.querySelectorAll('.mk img')]; return { n: im.length, bad: im.filter((i) => !i.naturalWidth).length }; });
+    assert.ok(r.n >= 16, 'crew and peekers have both layers: ' + r.n);
+    assert.equal(r.bad, 0, 'every picture loaded');
     await ctx.close();
   } finally { await browser.close(); await s.stop(); }
 });
