@@ -36,6 +36,7 @@ test('chat is the default and Bot Mode opens the main workplace', () => {
   assert.match(clinic, /setView\('chat'\)/);
   assert.match(clinic, /setView\('advanced'\)/);
   assert.match(clinic, /data-act="chief-mini"/);
+  assert.match(clinic, /function chiefIcon\(size\)/); // UI-15.3: the mascot replaced the robot; ROBOT_FALLBACK keeps the old drawing for when /chief-mascot.js is missing
   assert.match(clinic, /class="robot"/);
   assert.match(clinic, /'\/app\?bot=1&mini=1#'/);
   assert.match(clinic, /data-mini="new" title="New chat" aria-label="New chat"/);

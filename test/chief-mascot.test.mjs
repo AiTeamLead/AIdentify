@@ -160,16 +160,8 @@ test('UI-15.2 in a real browser: Chief thinks while the answer is pending, the s
       await fr.locator('#wpIn').waitFor({ timeout: 10000 });
       assert.equal(await fr.locator('.wp-hello .cm[data-variant="full"]').count(), 1, 'the welcome screen shows the mascot, not the orbit glyph');
       assert.equal(await fr.locator('.wp-hello .wp-orb').count(), 0);
-      // PRE-EXISTING app quirk, not part of UI-15: on a fresh account the first save after Send can come back 409 (stale rev left by the startup PUT burst); the page then reloads the server copy and the message just sent disappears. Send again when that happens, so this test is about the mascot, not about that sync race.
       const frame = page.frames().find((x) => x !== page.mainFrame() && /\/app/.test(x.url()));
-      const av = fr.locator('.wp-m.bot .cm').last();
-      for (let attempt = 0; attempt < 4; attempt++) {
-        await frame.waitForFunction(() => { const g = document.querySelector('#wpGo'); return g && !g.disabled; }, null, { timeout: 15000 });
-        await fr.locator('#wpIn').fill('hello Chief');
-        await fr.locator('#wpGo').click();
-        if (await av.waitFor({ timeout: 2500 }).then(() => true, () => false)) break;
-      }
-      await av.waitFor({ timeout: 2000 });
+      const av = await sendHello(fr, frame);
       assert.equal(await av.getAttribute('data-state'), 'thinking', 'pending answer = thinking');
       assert.equal(await av.getAttribute('data-still'), null, 'the answer being written is the one that moves');
       await frame.evaluate(() => { document.querySelector('.wp-m.bot .cm').__same = 1; }); // tag the node
@@ -191,3 +183,76 @@ async function expect_state(frame, want, ms) {
   }
   assert.fail('Chief did not return to ' + want);
 }
+
+// PRE-EXISTING app quirk, not part of UI-15: on a fresh account the first save after Send can come back 409 (stale rev left by the startup PUT burst); the page then reloads the server copy and the message just sent disappears. Send again when that happens, so these tests are about the mascot, not about that sync race.
+async function sendHello(fr, frame) {
+  const av = fr.locator('.wp-m.bot .cm').last();
+  for (let attempt = 0; attempt < 4; attempt++) {
+    await frame.waitForFunction(() => { const g = document.querySelector('#wpGo'); return g && !g.disabled; }, null, { timeout: 15000 });
+    await fr.locator('#wpIn').fill('hello Chief');
+    await fr.locator('#wpGo').click();
+    if (await av.waitFor({ timeout: 2500 }).then(() => true, () => false)) break;
+  }
+  await av.waitFor({ timeout: 2000 });
+  return av;
+}
+
+// ---------- UI-15.3: the owner app (clinic.html) ----------
+const clinic = fs.readFileSync(path.join(ROOT, 'clinic.html'), 'utf8');
+
+test('UI-15.3: the owner app draws Chief through chiefIcon() and keeps the old robot only as the fallback', () => {
+  assert.match(clinic, /<script src="\/chief-mascot\.js"><\/script>/, 'absolute path: pack pages are served from /Realestate/ etc. on Vercel');
+  assert.doesNotMatch(clinic, /\$\{ROBOT\}/, 'no call site draws the old robot directly any more');
+  assert.match(clinic, /const ROBOT_FALLBACK = '<svg class="robot"/, 'the old drawing survives for when the file did not load');
+  assert.match(clinic, /function chiefIcon\(size\) \{ return window\.ChiefMascot \? ChiefMascot\.html\(chiefCur, \{ size, chief: true, label: false \}\) : ROBOT_FALLBACK; \}/);
+  const uses = clinic.match(/\$\{chiefIcon\(\d+\)\}/g) || [];
+  assert.equal(uses.length, 4, 'sidebar Ask Chief, floating button, panel header, Meet Chief card: ' + uses.join(' '));
+  assert.match(clinic, /class="side-chief[^"]*" type="button" data-act="chief-mini"[^>]*>\$\{chiefIcon\(\d+\)\}<span>Ask Chief<\/span>/);
+});
+
+test('UI-15.3: the mirrored state only comes from the Chief panel frame, checked when the message arrives', () => {
+  assert.match(clinic, /e\.origin === location\.origin && e\.data && e\.data\.type === 'chief-state'/, 'same origin only');
+  const h = clinic.slice(clinic.indexOf("type === 'chief-state'"), clinic.indexOf("type === 'chief-state'") + 400);
+  assert.match(h, /document\.querySelector\('#chiefMini iframe'\)/, 'the frame is looked up now, never cached: render() rebuilds the page');
+  assert.match(h, /e\.source === \w+\.contentWindow/, 'and the sender must be that frame');
+  assert.match(h, /ChiefMascot\.STATES\.includes\(/, 'only known poses are applied');
+  assert.doesNotMatch(clinic + fs.readFileSync(FILE, 'utf8'), /postMessage\([^)]*,\s*['"]\*['"]\)/, "never postMessage to '*'");
+});
+
+test('UI-15.3 in a real browser: the Ask Chief button mirrors the Chief panel; a message from anywhere else is ignored',
+  { skip: (!EXE || !pw) && 'no browser', timeout: 180000 }, async () => {
+    const s = await startServer({ RATE_LIMIT: 'off', AI_PROVIDER: 'mock', AI_MOCK: 'on', AI_MOCK_DELAY_MS: '3000' });
+    const browser = await pw.chromium.launch({ executablePath: EXE });
+    const post = async (p, body, token) => (await fetch(s.base + p, { method: 'POST', headers: { 'content-type': 'application/json', ...(token ? { authorization: 'Bearer ' + token } : {}) }, body: JSON.stringify(body) })).json();
+    try {
+      const mail = 'mirror@example.com';
+      const A = (await post('/api/auth/signup', { email: mail, name: 'Owner', password: PW })).token;
+      await post('/api/clinic/profile', { biz: 'Smile Dental', locations: ['Hyderabad'], services: ['Check-up'], audience: ['Families nearby'], final: true }, A);
+      await post('/api/clinic/role', { role: 'dental' }, A);
+      for (const theme of ['dark', 'light']) {
+        const ctx = await browser.newContext({ viewport: { width: 1360, height: 860 } });
+        await ctx.addInitScript(([tok, m, t]) => { try { localStorage.setItem('aaas_clinic_token', tok); localStorage.setItem('aaas_tour:' + m, 'done'); localStorage.setItem('aaas_chief_tip:' + m, 'done'); localStorage.setItem('as_theme', t); sessionStorage.setItem('aaas_view', 'dash'); } catch (e) { /* ignore */ } }, [A, mail, theme]);
+        const page = await ctx.newPage();
+        await page.goto(s.base + '/clinic');
+        const skip = page.locator('[data-act=ch-skip]');
+        await skip.waitFor({ timeout: 4000 }).then(() => skip.click()).catch(() => { /* not shown */ });
+        await page.locator('.side .side-chief').waitFor({ timeout: 10000 });
+        assert.equal(await page.locator('.side .side-chief .cm').count(), 1, theme + ': the sidebar button wears the mascot, not the robot');
+        assert.equal(await page.locator('.side .side-chief .robot').count(), 0);
+        assert.equal(await page.locator('.side .side-chief .cm').getAttribute('data-state'), 'idle');
+        await page.locator('.side .side-chief').click();
+        const fr = page.frameLocator('#chiefMini iframe');
+        await fr.locator('#wpIn').waitFor({ timeout: 10000 });
+        assert.equal(await page.locator('#chiefMini header .cm').count(), 1, 'the panel header wears it too');
+        const frame = page.frames().find((x) => x !== page.mainFrame() && /\/app/.test(x.url()));
+        await sendHello(fr, frame);
+        await page.locator('.side .side-chief .cm[data-state="thinking"]').waitFor({ timeout: 5000 }); // mirrored from the frame while the answer is pending
+        // a message that is not from the Chief frame must change nothing
+        await page.evaluate(() => window.postMessage({ type: 'chief-state', state: 'error' }, location.origin));
+        await page.waitForTimeout(300);
+        assert.equal(await page.locator('.side .side-chief .cm').getAttribute('data-state'), 'thinking', theme + ': the parent page cannot fake Chief\'s state');
+        await page.locator('.side .side-chief .cm[data-state="idle"]').waitFor({ timeout: 15000 }); // and it settles back when the answer is in
+        await ctx.close();
+      }
+    } finally { await browser.close(); await s.stop(); }
+  });

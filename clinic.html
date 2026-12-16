@@ -204,7 +204,8 @@ select[aria-busy="true"] { cursor:progress; }
 .chief-mini[hidden] { display:none; }
 .chief-mini.full { inset:0; right:0; bottom:0; left:0; top:0; width:100vw; height:100vh; height:100dvh; border:0; border-radius:0; z-index:60; animation:none; }
 .chief-mini header { display:flex; align-items:center; gap:10px; padding:10px 10px 10px 14px; background:#121218; color:#fff; border-bottom:1px solid var(--line); }
-.chief-mini header .ava { width:34px; height:34px; border-radius:50%; display:grid; place-items:center; background:rgba(255,255,255,.14); flex:none; }
+.chief-mini header .ava { width:34px; height:34px; display:grid; place-items:center; flex:none; }
+.chief-mini header .ava:not(:has(.cm)) { border-radius:50%; background:rgba(255,255,255,.14); }
 .chief-mini header .t { flex:1; min-width:0; display:grid; line-height:1.2; }
 .chief-mini header .t b { font-size:14px; }
 .chief-mini header .t span { font-size:11.5px; opacity:.75; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
@@ -345,6 +346,7 @@ select.of-in { cursor:pointer; }
 .ct-head { display:flex; align-items:center; gap:10px; padding-right:24px; }
 .ct-ico { width:40px; height:40px; border-radius:12px; display:grid; place-items:center; color:#1A0E08; background:linear-gradient(135deg, #F07818, #F59A3C); flex:none; }
 .ct-ico .robot { width:22px; height:22px; }
+.ct-ico:has(.cm) { background:none; }
 .ct-head div { display:grid; } .ct-head b { font-size:15.5px; } .ct-head small { font-size:12px; color:var(--muted); }
 .chief-tip p { margin:10px 0 0; font-size:14px; line-height:1.5; color:var(--ink); }
 .ct-ex { display:flex; flex-wrap:wrap; gap:6px; margin-top:10px; } .ct-ex span { font-size:12px; background:var(--soft); color:var(--primary); border-radius:999px; padding:4px 9px; }
@@ -580,6 +582,7 @@ input:focus, select:focus, textarea:focus { outline:none; border-color:var(--pri
 .side-chief { display:flex; align-items:center; gap:8px; width:100%; min-height:36px; margin:0 0 10px; padding:0 12px; border:0; border-radius:var(--r-ctl); background:var(--solid); color:var(--solid-contrast); font-size:var(--fs-base); font-weight:600; text-align:left; }
 .side-chief:hover { background:var(--solid-h); }
 .side-chief .robot { width:18px; height:18px; flex:none; }
+.side-chief .cm, .chat-fab.bot .cm { flex:none; }
 .side-chief.pulse { animation:sideChiefPulse 1.8s ease-in-out infinite; }
 @keyframes sideChiefPulse { 0%, 100% { box-shadow:0 0 0 0 rgba(109,93,252,.4); } 50% { box-shadow:0 0 0 8px rgba(109,93,252,0); } }
 @media (min-width:801px) { .chat-fab.bot { display:none; } .chief-tip { left:244px; right:auto; top:52px; bottom:auto; } .chief-tip::after { left:-8px; right:auto; top:19px; bottom:auto; border-right:0; border-left:1px solid var(--line-strong); } }
@@ -625,6 +628,7 @@ input:focus, select:focus, textarea:focus { outline:none; border-color:var(--pri
 </head>
 <body>
 <div id="root"></div>
+<script src="/chief-mascot.js"></script>
 <script src="/onboarding-rules.js"></script>
 <script src="/wa-signup.js"></script><script src="/xlsx-reader.js"></script>
 <script>
@@ -691,7 +695,10 @@ function setView(v) {
 }
 function linkPack() { return entryPack(); }
 let miniOpen = false;
-const ROBOT = '<svg class="robot" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v3"/><circle cx="12" cy="2.6" r=".9" fill="currentColor"/><rect x="4" y="6.5" width="16" height="12" rx="4"/><circle cx="9" cy="12.3" r="1.4" fill="currentColor" stroke="none"/><circle cx="15" cy="12.3" r="1.4" fill="currentColor" stroke="none"/><path d="M9.5 15.8h5"/><path d="M2 11.5v3M22 11.5v3"/></svg>';
+const ROBOT_FALLBACK = '<svg class="robot" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v3"/><circle cx="12" cy="2.6" r=".9" fill="currentColor"/><rect x="4" y="6.5" width="16" height="12" rx="4"/><circle cx="9" cy="12.3" r="1.4" fill="currentColor" stroke="none"/><circle cx="15" cy="12.3" r="1.4" fill="currentColor" stroke="none"/><path d="M9.5 15.8h5"/><path d="M2 11.5v3M22 11.5v3"/></svg>';
+// Chief's face (UI-15): /chief-mascot.js draws it in the pose the Chief chat is in. chiefCur is the mirrored pose (see the 'chief-state' message below); render() rebuilds the page, so a new node starts from it.
+let chiefCur = 'idle', chiefT = 0;
+function chiefIcon(size) { return window.ChiefMascot ? ChiefMascot.html(chiefCur, { size, chief: true, label: false }) : ROBOT_FALLBACK; }
 let botReturn = 'dash';
 let drawer = null;
 let chatOpen = false;
@@ -1065,7 +1072,7 @@ function side() {
   const pending = (state.pending || []).length;
   return `<aside class="side">
     <div class="brand"><img class="brand-logo" src="/brand/aidentify-logo.svg" alt="" width="36" height="36"><div><b class="brand-name"><span class="brand-ai">AI</span><span class="brand-rest">dentify</span></b><span>${esc(state.biz || '')}</span></div></div>
-    <button class="side-chief${chiefTipShown() ? ' pulse' : ''}" type="button" data-act="chief-mini" aria-expanded="${miniOpen ? 'true' : 'false'}" aria-controls="chiefMini">${ROBOT}<span>Ask Chief</span></button>
+    <button class="side-chief${chiefTipShown() ? ' pulse' : ''}" type="button" data-act="chief-mini" aria-expanded="${miniOpen ? 'true' : 'false'}" aria-controls="chiefMini">${chiefIcon(24)}<span>Ask Chief</span></button>
     <nav class="nav" aria-label="Main">
       ${NAV.map(([id, label]) => `${NAV_GROUP[id] ? `<div class="nav-cap" aria-hidden="true">${NAV_GROUP[id]}</div>` : ''}<button type="button" data-act="go" data-screen="${id}" data-tour="${id}" ${screen === id ? 'aria-current="page"' : ''}><svg class="ni" viewBox="0 0 24 24" aria-hidden="true">${NAV_ICON[id] || ''}</svg><span class="nl">${esc(label)}</span>${id === 'approvals' && pending ? `<span class="badge">${pending}</span>` : ''}${id === 'crm' && ixWaiting() ? `<span class="badge" title="Customer conversations waiting on you">${ixWaiting()}</span>` : ''}</button>`).join('')}
     </nav>
@@ -2643,7 +2650,7 @@ function miniEl() {
   m = document.createElement('section');
   m.id = 'chiefMini'; m.className = 'chief-mini'; m.hidden = true;
   m.setAttribute('role', 'dialog'); m.setAttribute('aria-label', 'Chief orchestrator');
-  m.innerHTML = `<header><span class="ava">${ROBOT}</span><div class="t"><b>Chief</b><span>Your team lead · uses your skills</span></div>
+  m.innerHTML = `<header><span class="ava">${chiefIcon(32)}</span><div class="t"><b>Chief</b><span>Your team lead · uses your skills</span></div>
     <button type="button" data-mini="new" title="New chat" aria-label="New chat">${MINI_NEW_CHAT}</button>
     <button type="button" data-mini="expand" title="Full screen" aria-label="Full screen" aria-pressed="false">${MINI_EXPAND}</button>
     <button type="button" data-mini="close" title="Close" aria-label="Close Chief"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></header>
@@ -2689,7 +2696,7 @@ function chiefTip() {
   const agents = (state.agents || []).map((a) => a.name);
   return `<div class="chief-tip" role="dialog" aria-labelledby="chiefTipH" aria-describedby="chiefTipP">
     <button type="button" class="ct-x" data-act="chief-tip-close" aria-label="Close">×</button>
-    <div class="ct-head"><span class="ct-ico">${ROBOT}</span><div><b id="chiefTipH">Meet Chief, your team lead</b><small>${esc(state.roleTitle || 'Your')} team · ${(state.agents || []).filter((a) => a.key !== 'insights').length} skills ready</small></div></div>
+    <div class="ct-head"><span class="ct-ico">${chiefIcon(40)}</span><div><b id="chiefTipH">Meet Chief, your team lead</b><small>${esc(state.roleTitle || 'Your')} team · ${(state.agents || []).filter((a) => a.key !== 'insights').length} skills ready</small></div></div>
     <p id="chiefTipP">Talk to Chief here to get work done. Ask it to follow up leads, draft a post, chase an invoice or answer a question about your business. Chief uses its skills (Front Desk, Follow-up, Reviews, Social Media, Billing) to do the job.</p>
     <div class="ct-ex">${['“Who needs a follow-up this week?”', '“Draft a Diwali post”', '“Which invoices are unpaid?”'].map((x) => `<span>${x}</span>`).join('')}</div>
     <p class="ct-safe">Nothing goes out until you approve it.</p>
@@ -2754,7 +2761,7 @@ function render() {
   else {
     screen = route(screen);
     const page = { dash, front, crm, outreach: outreachPage, skills: skillsPage, site: sitePage, guide: guidePage, social, billing, approvals, settings, setup: setupView, chat: chiefPage }[screen] || dash;
-    body = `<div class="app">${side()}<main class="main" data-screen="${esc(screen)}">${creditsBar()}${navBackHtml()}${withTools(page())}</main></div>${drawerHtml()}${modalHtml()}${tourHtml()}${tourAt < 0 ? chiefTip() : ''}${channelsDue() ? channelsStep() : ''}<button class="chat-fab bot${miniOpen ? ' open' : ''}${chiefTipShown() ? ' pulse' : ''}" type="button" data-act="chief-mini" aria-expanded="${miniOpen ? 'true' : 'false'}" aria-controls="chiefMini">${ROBOT}<span>Chief</span></button>`;
+    body = `<div class="app">${side()}<main class="main" data-screen="${esc(screen)}">${creditsBar()}${navBackHtml()}${withTools(page())}</main></div>${drawerHtml()}${modalHtml()}${tourHtml()}${tourAt < 0 ? chiefTip() : ''}${channelsDue() ? channelsStep() : ''}<button class="chat-fab bot${miniOpen ? ' open' : ''}${chiefTipShown() ? ' pulse' : ''}" type="button" data-act="chief-mini" aria-expanded="${miniOpen ? 'true' : 'false'}" aria-controls="chiefMini">${chiefIcon(26)}<span>Chief</span></button>`;
   }
   if (toast) body += `<div class="toast" role="status">${esc(toast)}</div>`;
   const navTop = (root.querySelector('.side') || {}).scrollTop || 0;
@@ -3403,6 +3410,14 @@ root.addEventListener('input', (e) => { const t = e.target; if (t && t.matches &
   try { meta = await (await fetch('/api/clinic/meta')).json(); } catch { /* offline */ }
   if (!token) { const ep = entryPack(); if (ep) { if (location.pathname !== ep.path || location.hash) history.replaceState(null, '', ep.path); document.title = 'AIdentify · ' + ep.title; } else toRoot(); }
   window.addEventListener('message', (e) => {
+    if (e.origin === location.origin && e.data && e.data.type === 'chief-state') { // the Chief chat's pose, so Ask Chief mirrors it. Only the panel's own frame counts, looked up now (render() rebuilds the page).
+      const cf = document.querySelector('#chiefMini iframe');
+      if (cf && e.source === cf.contentWindow && window.ChiefMascot && ChiefMascot.STATES.includes(e.data.state)) {
+        chiefCur = e.data.state; ChiefMascot.setAll(chiefCur, { decay: 1600 }); clearTimeout(chiefT);
+        if (chiefCur === 'success' || chiefCur === 'error' || chiefCur === 'greeting') chiefT = setTimeout(() => { chiefCur = 'idle'; }, 1700);
+      }
+      return;
+    }
     const mini = document.querySelector('#chiefMini iframe');
     if (e.origin === location.origin && e.data && e.data.type === 'aaas-mini' && mini && e.source === mini.contentWindow) {
       const m = document.getElementById('chiefMini'); if (m && !m.hidden && e.data.full) setMiniFull(m, true); return;
