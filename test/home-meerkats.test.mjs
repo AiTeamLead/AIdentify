@@ -97,3 +97,123 @@ test('UI-16.1: the CSS only moves transform and opacity, never blurs, and honour
   assert.match(css, /mask-image/, 'the lower bodies fade into the horizon');
   for (const name of ['mk-lid', 'mk-pupil', 'mk-head']) assert.match(css, new RegExp('\\.' + name), name + ' has rules');
 });
+
+// ---------- UI-16.2: the crew in the hero of home.html ----------
+const EXE = [process.env.BROWSER_EXECUTABLE, '/opt/pw-browsers/chromium-1243/chrome-linux64/chrome', 'C:/Program Files/Google/Chrome/Application/chrome.exe', 'C:/Program Files (x86)/Google/Chrome/Application/chrome.exe', 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe', 'C:/Program Files/Microsoft/Edge/Application/msedge.exe', '/usr/bin/google-chrome', '/usr/bin/chromium'].find((p) => p && fs.existsSync(p));
+let pw = null; try { pw = await import('playwright'); } catch { /* not installed */ }
+const home = fs.readFileSync(path.join(ROOT, 'home.html'), 'utf8');
+
+test('UI-16.2: home.html loads the crew by an absolute path, once, before home.js; home.css and home.js stay untouched', () => {
+  assert.equal((home.match(/home-meerkats\.js/g) || []).length, 1);
+  assert.match(home, /<script src="\/home-meerkats\.js" defer><\/script>\s*<script src="\/home\.js"><\/script>/, 'absolute path: pack pages are served from sub-folders on Vercel');
+  for (const f of ['home.css', 'home.js']) assert.doesNotMatch(fs.readFileSync(path.join(ROOT, f), 'utf8'), /meerkat|\bmk-/i, f + ' does not know about the crew');
+});
+
+const CAST_IDS = ['lead', 'explorer', 'plain-a', 'chin', 'cheek', 'plain-b', 'pencil'];
+const homeTest = { skip: (!EXE || !pw) && 'no browser', timeout: 180000 };
+async function openHome(s, browser, o = {}) {
+  const ctx = await browser.newContext({ viewport: o.viewport || { width: 1280, height: 1150 }, reducedMotion: o.reducedMotion || 'no-preference', hasTouch: !!o.touch, isMobile: !!o.touch });
+  await ctx.addInitScript(() => { window.__hmSeed = 11; }); // a seeded random source: the same crew behaviour every run
+  const page = await ctx.newPage();
+  const errors = []; page.on('pageerror', (e) => errors.push(e.message));
+  await page.goto(s.base + '/');
+  await page.locator('.hero .mk-crew').waitFor({ timeout: 8000 });
+  return { ctx, page, errors };
+}
+const read = (page) => page.evaluate(() => [...document.querySelectorAll('.mk-crew .mk')].map((m) => ({ id: m.dataset.id, blinks: +m.dataset.blinks, gaze: m.dataset.gaze, gx: parseFloat(m.style.getPropertyValue('--gx')) })));
+
+test('UI-16.2 in a real browser: seven meerkats in the hero blink and look at random, the page keeps working', homeTest, async () => {
+  const s = await startServer({ RATE_LIMIT: 'off' });
+  const browser = await pw.chromium.launch({ executablePath: EXE });
+  try {
+    const { ctx, page, errors } = await openHome(s, browser);
+    const before = await read(page);
+    assert.equal(before.length, 7, 'seven meerkats');
+    assert.equal(await page.locator('.mk-crew[aria-hidden="true"]').count(), 1, 'decorative');
+    assert.equal(await page.locator('.mk-crew').evaluate((e) => getComputedStyle(e).pointerEvents), 'none', 'never blocks a click');
+    await page.evaluate(() => { window.__gz = {}; const o = new MutationObserver((rs) => rs.forEach((r) => { const id = r.target.dataset.id; window.__gz[id] = (window.__gz[id] || 0) + 1; })); document.querySelectorAll('.mk-crew .mk').forEach((m) => o.observe(m, { attributes: true, attributeFilter: ['data-gaze'] })); });
+    await page.waitForFunction(() => [...document.querySelectorAll('.mk-crew .mk')].every((m) => +m.dataset.blinks >= 1), null, { timeout: 12000 }); // every one blinks (the blink delay is at most 6.5 s)
+    await page.waitForFunction(() => Object.keys(window.__gz).length === 7, null, { timeout: 12000 }); // and every one changes where it looks (the look delay is at most 5 s)
+    const gz = await page.evaluate(() => window.__gz);
+    for (const m of CAST_IDS) assert.ok(gz[m] >= 1, m + ' looked somewhere else');
+    assert.equal(await page.locator('#prompt').isVisible(), true, 'the prompt box is still there');
+    await page.locator('#prompt').fill('hello'); await page.locator('#prompt').click(); // the crew must not eat clicks
+    assert.equal(await page.locator('#prompt').inputValue(), 'hello');
+    assert.deepEqual(errors, [], 'no page errors');
+    await ctx.close();
+  } finally { await browser.close(); await s.stop(); }
+});
+
+test('UI-16.2 in a real browser: only the lead follows the cursor, then goes back to looking around', homeTest, async () => {
+  const s = await startServer({ RATE_LIMIT: 'off' });
+  const browser = await pw.chromium.launch({ executablePath: EXE });
+  try {
+    const { ctx, page } = await openHome(s, browser);
+    await page.waitForTimeout(1500);
+    await page.mouse.move(8, 300); await page.mouse.move(6, 310);
+    await page.waitForFunction(() => document.querySelector('.mk[data-lead]').dataset.gaze === 'cursor', null, { timeout: 2000 });
+    const m = await read(page);
+    assert.ok(m.find((x) => x.id === 'lead').gx < -0.5, 'the lead looks hard left: ' + m.find((x) => x.id === 'lead').gx);
+    assert.deepEqual(m.filter((x) => x.gaze === 'cursor').map((x) => x.id), ['lead'], 'nobody else follows');
+    await page.waitForFunction(() => document.querySelector('.mk[data-lead]').dataset.gaze !== 'cursor', null, { timeout: 4000 }); // 2 s after the last move
+    await ctx.close();
+  } finally { await browser.close(); await s.stop(); }
+});
+
+test('UI-16.2 in a real browser: reduced motion = still poses; off-screen = timers stopped', homeTest, async () => {
+  const s = await startServer({ RATE_LIMIT: 'off' });
+  const browser = await pw.chromium.launch({ executablePath: EXE });
+  try {
+    const r = await openHome(s, browser, { reducedMotion: 'reduce' });
+    const a = await read(r.page);
+    await r.page.mouse.move(6, 300); await r.page.waitForTimeout(7500);
+    const b = await read(r.page);
+    assert.deepEqual(b, a, 'no blink, no look, no cursor follow when the visitor asked for less motion');
+    assert.equal(await r.page.locator('.mk[data-follow]').count(), 0);
+    await r.ctx.close();
+    const n = await openHome(s, browser);
+    await n.page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight)); // the hero leaves the screen
+    await n.page.waitForTimeout(900);
+    const c = await read(n.page); await n.page.waitForTimeout(7500); const d = await read(n.page);
+    assert.deepEqual(d, c, 'nothing runs while nobody can see the crew');
+    assert.equal(await n.page.locator('.mk-crew.mk-off').count(), 1, 'and the breathing is paused too');
+    await n.page.evaluate(() => window.scrollTo(0, 0)); await n.page.waitForFunction(() => !document.querySelector('.mk-crew').classList.contains('mk-off'), null, { timeout: 3000 });
+    await n.ctx.close();
+  } finally { await browser.close(); await s.stop(); }
+});
+
+test('UI-16.2 in a real browser: the crew stands in the hero\'s empty bottom and never covers the prompt, chips or small print',
+  homeTest, async () => {
+    const s = await startServer({ RATE_LIMIT: 'off' });
+    const browser = await pw.chromium.launch({ executablePath: EXE });
+    try {
+      for (const [w, h, touch] of [[1440, 900, false], [1280, 720, false], [820, 1100, false], [390, 844, true]]) {
+        const { ctx, page } = await openHome(s, browser, { viewport: { width: w, height: h }, touch });
+        await page.waitForTimeout(1300); // the hero's own entrance animation moves the content for the first second
+        const box = await page.evaluate(() => {
+          const r = (q) => { const e = document.querySelector(q); return e ? e.getBoundingClientRect().bottom + window.scrollY : 0; };
+          const crew = document.querySelector('.mk-crew').getBoundingClientRect(), hero = document.querySelector('.hero').getBoundingClientRect();
+          const vis = [...document.querySelectorAll('.mk-crew .mk')].filter((m) => getComputedStyle(m).display !== 'none');
+          return { contentBottom: Math.max(r('#card'), r('#chips'), r('.hero .fine')), crewTop: crew.top + window.scrollY, heroBottom: hero.bottom + window.scrollY, headTop: Math.min(...vis.map((m) => m.getBoundingClientRect().top + window.scrollY)), shown: vis.length, vw: window.innerWidth, scrollW: document.documentElement.scrollWidth };
+        });
+        assert.ok(box.headTop >= box.contentBottom + 12, `${w}x${h}: the tallest head ${box.headTop} stays clear of the content ${box.contentBottom}`);
+        assert.ok(box.heroBottom - box.crewTop <= 300 && box.crewTop < box.heroBottom, 'sits at the bottom of the hero');
+        assert.equal(box.scrollW <= box.vw, true, `${w}x${h}: no sideways scroll`);
+        assert.equal(box.shown, w <= 600 ? 5 : 7, `${w}: ${w <= 600 ? 'five on a phone' : 'all seven'}`);
+        await ctx.close();
+      }
+    } finally { await browser.close(); await s.stop(); }
+  });
+
+test('UI-16.2 in a real browser: a crew that starts below the screen rises soon after you scroll to it (not after the long first-paint delay)', homeTest, async () => {
+  const s = await startServer({ RATE_LIMIT: 'off' });
+  const browser = await pw.chromium.launch({ executablePath: EXE });
+  try {
+    const { ctx, page } = await openHome(s, browser, { viewport: { width: 390, height: 844 }, touch: true });
+    await page.waitForTimeout(1500);
+    assert.equal(await page.evaluate(() => [...document.querySelectorAll('.mk-crew .mk')].filter((m) => getComputedStyle(m).display !== 'none').every((m) => getComputedStyle(m.firstChild).opacity === '0')), true, 'nothing is drawn while nobody can see it');
+    await page.evaluate(() => { const h = document.querySelector('.hero').getBoundingClientRect().bottom + scrollY; scrollTo(0, h - innerHeight + 20); });
+    await page.waitForFunction(() => [...document.querySelectorAll('.mk-crew .mk')].filter((m) => getComputedStyle(m).display !== 'none').every((m) => getComputedStyle(m.firstChild).opacity === '1'), null, { timeout: 2100 });
+    await ctx.close();
+  } finally { await browser.close(); await s.stop(); }
+});
