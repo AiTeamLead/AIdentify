@@ -1,5 +1,29 @@
 # Fix report — v2.15.12 (30 Nov 2026), earlier versions below
 
+## UI-15 — Chief has a face: the mascot, animated by what Chief is doing (branch `feat/chief-mascot`)
+
+The supplied meerkat is Chief's icon everywhere Chief appears. One shared browser file, `lib/chief-mascot-client.js` (served at `/chief-mascot.js`, copied by `scripts/vercel-build.mjs`), owns the artwork (inline SVG traced from the PNG), nine poses (idle, greeting, thinking, reading, searching, working, waiting, success, error) and the one rule that maps what Chief is doing to a pose (`stateForSteps`, `stateForMessage`). Light and dark each have their own literal tokens; the mascot always sits on a dark tile so the cream face stays readable on the cream theme. Motion is CSS `transform`/`opacity` only, off under `prefers-reduced-motion` (the pose and badge still change), paused on a hidden tab.
+
+| ID | What | Status |
+|---|---|---|
+| UI-15.1 | The shared file, the route, the Vercel copy, the module index. Every step kind the server emits must have a pose (a test scans `lib/**`, so a new kind without one fails). | DONE |
+| UI-15.2 | Workplace chat (`index.html`): message avatar, chat header, welcome hero (greets once), sidebar tile. Pose follows the live steps on each 900 ms poll, then done / waiting / error, then rest. Updates flip an attribute only, so the node and its animation are never rebuilt; history avatars are still poses. Typing dots dropped for Chief (kept in agent chats). Falls back to the old glyph if the file is missing. | DONE |
+| UI-15.3 | Owner app (`clinic.html`): sidebar Ask Chief, floating button, panel header, Meet Chief card via `chiefIcon()`; mirrors the panel's pose. Accepts the pose only from its own origin and only from the `#chiefMini` iframe, looked up when the message arrives. `ROBOT_FALLBACK` keeps the old drawing. `test/clinic-bot.test.mjs` follows. | DONE |
+| UI-15.4 | This entry and the regenerated index. | DONE |
+
+Evidence: `test/chief-mascot.test.mjs` (12 tests). The UI-15.2 and UI-15.3 tests fail on the previous `index.html` / `clinic.html` and pass now; the browser tests ran in Edge/Chrome (dark and light), six runs in a row green for 15.2. Touched suites (`clinic-bot, ui-controls, ui-theme, ui-dark-warm, v21511, onboarding-form, bot-default, bot-back, skills-builtin`): 49 pass, 7 fail, and the same 7 fail identically on the code before UI-15 (UX-1, UI-7 and sign-in-form page checks, five Skills tests). Screenshots read for dark, light and phone width.
+
+**Full `npm test` has not been run for this branch (tests pending).** Do not merge to `main` until it has.
+
+UNVERIFIED (a person must check):
+- How the motion feels (timing, intensity) and its smoothness on a low-end phone. Durations are in one place in the CSS string.
+- Fidelity to the designer's master art: it was traced from a 430 px screenshot. If a master SVG exists, replace the path constants in one place.
+- Safari and Firefox rendering (only Chromium/Edge was used).
+- The reading / searching / working poses with real tools (web, files, apps): covered by the step-kind map test and the pose gallery, but the live runs used the mock AI, which answers from local records.
+
+Found, not fixed (outside UI-15, needs its own plan): on a new account the first save after Send can return 409 (stale `rev` after the startup burst of saves); the page then reloads the server copy and the message just sent disappears. The old `index.html` does the same (4 of 4 runs in a scripted check). The UI-15 browser tests resend when it happens.
+Out of scope: landing page, favicon/logo, agents' own avatars, sound, the purple `fabPulse` colour.
+
 ## ONB-10 — Onboarding is one scrollable form instead of the Chief chat (branch `v2.0`)
 
 The owner page (`clinic.html`, `profileView()`) shows one long form in five sections (about the business, website, what you offer, how people reach you, one last thing) with the same card, theme tokens and pill button as the rest of the app. Five answers are needed (industry, name, cities, services, customers); the rest are optional. There is no Skip: the server cannot create the team without those five.
