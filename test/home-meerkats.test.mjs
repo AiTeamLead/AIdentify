@@ -51,16 +51,27 @@ test('UI-16.1: every meerkat draws blinkable eyes, is decorative, and loads noth
     assert.match(h, /class="mk-head"/);
     assert.match(h, /class="mk-body"/);
     assert.match(h, new RegExp('data-id="' + m.id + '"'));
-    assert.doesNotMatch(h, /<image|<script|href=|src=|url\(|on\w+=/i, m.id + ' draws only inline shapes');
+    assert.doesNotMatch(h, /<image|<script|src=|on\w+=/i, m.id + ' draws only inline shapes');
+    assert.doesNotMatch(h.replace(/href="#mk-[\w-]+"/g, ''), /href=/i, m.id + ' only <use>s the shared fur, never a file');
+    for (const [, id] of h.matchAll(/href="#(mk-[\w-]+)"/g)) assert.ok(H.DEFS.includes('id="' + id + '"'), m.id + ' uses the shared ' + id);
+    assert.ok((h.match(/href="#mk-fringe-/g) || []).length === 2 && (h.match(/href="#mk-fur-/g) || []).length === 2, m.id + ' has fur strands inside and a fuzzy fringe around');
+    assert.doesNotMatch(h.replace(/url\(#mk-[\w-]+\)/g, ''), /url\(/, m.id + ' only points at the shared gradients, never outside');
+    for (const [, id] of h.matchAll(/url\(#(mk-[\w-]+)\)/g)) assert.ok(H.DEFS.includes('id="' + id + '"'), m.id + ' uses ' + id + ', which the shared defs define');
+    assert.equal((h.match(/class="mk-patch"/g) || []).length, 2, m.id + ' dark eye patches (the real marking)');
+    assert.equal((h.match(/class="mk-glint"/g) || []).length, 2, m.id + ' a highlight in each eye');
+    assert.match(h, /class="mk-rim"/, m.id + ' is rim-lit by the horizon');
     assert.equal(/class="mk-prop mk-hat"/.test(h), m.prop === 'hat', m.id + ' hat');
     assert.equal(/class="mk-prop mk-pencil"/.test(h), m.prop === 'pencil', m.id + ' pencil');
     assert.equal(/class="mk-prop mk-hand"/.test(h), m.prop === 'cheek' || m.prop === 'chin', m.id + ' hand');
   }
-  // the crew is the Chief icon repeated: its traced shapes, byte for byte
-  const chief = fs.readFileSync(new URL('../lib/chief-mascot-client.js', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
-  const mine = fs.readFileSync(FILE, 'utf8').replace(/\r\n/g, '\n');
-  const block = chief.match(/  var D = \{[\s\S]*?\n  \};\n/)[0];
-  assert.ok(mine.includes(block), 'home-meerkats-client.js carries the same traced shapes as chief-mascot-client.js');
+  // lifelike by paint: shared gradients and a hair pattern, defined once, and no filter anywhere
+  assert.match(H.DEFS, /^<svg[^>]*id="mk-defs"[^>]*aria-hidden="true"/);
+  assert.ok((H.DEFS.match(/<linearGradient/g) || []).length >= 6, 'fur gradients for the depth rows');
+  for (const id of ['mk-fur-head', 'mk-fur-torso', 'mk-fringe-head', 'mk-fringe-torso']) assert.match(H.DEFS, new RegExp('<g id="' + id + '">(?:<path class="f[a-z]" d="M[^"]+"/>){3,}'), id + ' is a bundle of hair strokes in several tones');
+  assert.ok((H.DEFS.match(/q-?[\d.]+ -?[\d.]+ -?[\d.]+ -?[\d.]+/g) || []).length > 600, 'hundreds of individual strands');
+  assert.match(H.DEFS, /<clipPath id="mk-clip-head">/, 'strands stay inside the body');
+  assert.doesNotMatch(H.DEFS, /<filter|<image|href=/, 'no filters, nothing loaded');
+  assert.ok(H.DEFS.length < 80000, 'the shared fur stays small: ' + H.DEFS.length);
   assert.match(H.html(H.CAST[1], { crop: true }), /viewBox="[^"]*"/, 'a cropped bust for the peekers');
   assert.notEqual(H.html(H.CAST[1], { crop: true }), H.html(H.CAST[1]));
 });
@@ -143,6 +154,22 @@ test('UI-16.2 in a real browser: seven meerkats in the hero blink and look at ra
     await page.locator('#prompt').fill('hello'); await page.locator('#prompt').click(); // the crew must not eat clicks
     assert.equal(await page.locator('#prompt').inputValue(), 'hello');
     assert.deepEqual(errors, [], 'no page errors');
+    await ctx.close();
+  } finally { await browser.close(); await s.stop(); }
+});
+
+test('UI-17.1 in a real browser: the shared paint is on the page once and every meerkat\'s gradient resolves', homeTest, async () => {
+  const s = await startServer({ RATE_LIMIT: 'off' });
+  const browser = await pw.chromium.launch({ executablePath: EXE });
+  try {
+    const { ctx, page } = await openHome(s, browser);
+    const r = await page.evaluate(() => {
+      const ids = new Set(); for (const m of document.querySelectorAll('.mk')) for (const x of m.innerHTML.matchAll(/url\(#(mk-[\w-]+)\)/g)) ids.add(x[1]);
+      return { defs: document.querySelectorAll('#mk-defs').length, missing: [...ids].filter((i) => !document.getElementById(i)), n: ids.size, count: document.querySelectorAll('.mk').length };
+    });
+    assert.equal(r.defs, 1, 'one defs block for the whole page');
+    assert.deepEqual(r.missing, []);
+    assert.ok(r.n >= 6 && r.count >= 8, 'the crew and its peekers use the shared paint');
     await ctx.close();
   } finally { await browser.close(); await s.stop(); }
 });
