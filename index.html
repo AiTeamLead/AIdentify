@@ -862,6 +862,9 @@ html[data-brand="1"] .btn.dk,html[data-brand="1"] .go,html[data-brand="1"] .ms-a
 :root[data-theme="light"] .wp-side{background:var(--soft)}
 .wp-m.me .wp-bub{background:var(--soft);border:1px solid var(--bd);border-radius:18px;color:var(--ink)}
 .wp-m.bot .wp-bub{background:transparent;border:0;padding:2px 0}
+/* UI-15: Chief's mascot (/chief-mascot.js) replaces the orbit glyph; the rule below still paints the fallback glyph if that file did not load */
+.wp-m>.cm{margin-top:2px}.wp-hd>.cm{flex:none}.wp-chief .wp-ring{border-radius:20px}
+body.bot-mini .wp-hello>.cm{--cm-w:52px!important;width:52px!important;height:59.4px!important}
 .wp-av,.wp-orb,.wp-chiefav,.va-orb,.va-orb.live{background:var(--ink)!important;color:var(--page)!important;box-shadow:none!important}
 .vabtn{border-color:var(--bd);background:transparent;color:var(--ink)}
 .vabtn.on{background:var(--ink);color:var(--page)}
@@ -1039,6 +1042,7 @@ h2{font-size:20px}
 </div>
 <div id="modal"></div><div id="toast"></div>
 
+<script src="/chief-mascot.js"></script>
 <script src="/agent-catalog.js"></script>
 <script src="/wa-signup.js"></script>
 <script src="/xlsx-reader.js"></script>
@@ -3086,9 +3090,21 @@ function wpTrim(){ // keep the saved workspace small enough to sync
   while(JSON.stringify(wp).length>90000&&wp.convs.length>1)wp.convs.pop();
 }
 function wpSources(m){return ((m.src||[]).length?`<div class="wp-src" aria-label="Sources">${m.src.map((s,i)=>`<button type="button" class="wp-chip" data-act="wpSrc" data-m="${m.id}" data-n="${i}" title="${esc(s.agent+' · '+s.kind+' · '+s.title)}"><b>${i+1}</b>${(()=>{if(/^Live/.test(s.kind||'')){const x=wpCnAll().find(c=>c.name===s.agent);return x?wpLogo(x,14):''}const ag=agents.find(x=>x.name===s.agent);return ag?wpAva(ag,18):''})()}${esc(TXT.dropEnd(s.agent,'Agent'))} · ${esc(s.title.slice(0,38))}</button>`).join('')}</div>`:'')+(m.live&&m.live.errors&&m.live.errors.length?`<div class="wp-liveerr">${ic('plug',13)} Couldn’t read ${m.live.errors.map(e=>esc(e.name+' — '+e.error)).join(', ')}</div>`:'')}
+// ---------- Chief's face (UI-15): /chief-mascot.js draws it; if that file did not load the old orbit glyph is used and the page works as before ----------
+let wpChiefCur='idle',wpFresh=0,wpGreeted=false;
+function chiefFace(state,size,o){o=o||{};if(window.ChiefMascot)return ChiefMascot.html(state,{size,variant:o.full?'full':'bust',still:!!o.still,chief:!!o.chief,label:false});return `<span class="${o.fb||'wp-av'}" aria-hidden="true">${ic('orbit',o.fbIc||14)}</span>`}
+// the pose of every live Chief on this page, and (through the frame) of the Ask Chief buttons in the owner app. Attribute only: no node is rebuilt, so a running animation is not restarted.
+function wpChief(state){wpChiefCur=state;if(!window.ChiefMascot)return;ChiefMascot.setAll(state);ChiefMascot.broadcast(state)}
+// when an answer lands: a short "done" for a plain answer; waiting / error when the owner has to act or it failed; then back to rest
+function wpChiefDone(m){
+  if(!window.ChiefMascot)return;
+  const end=ChiefMascot.stateForMessage(m),st=end==='idle'?'success':end;
+  wpChief(st);const el=document.querySelector('#wpm-'+m.id+' .cm');if(el)ChiefMascot.set(el,st);
+  setTimeout(()=>{if(wpFresh===m.id)wpFresh=0;const e=document.querySelector('#wpm-'+m.id+' .cm');if(e)ChiefMascot.settle(e);if(!wpRun)wpChief('idle')},st==='waiting'||st==='error'?8000:1700);
+}
 function wpBody(m){
   if(m.r==='u')return `<div class="wp-txt">${esc(m.t).replace(/\n/g,'<br>')}</div>${(m.files||[]).length?`<div class="wp-files">${m.files.map(n=>`<span class="wp-file">${ic('doc',13)} ${esc(n)}</span>`).join('')}</div>`:''}`;
-  if(m.st==='thinking'&&!m.t)return '<div class="wp-typing" aria-label="Thinking"><i></i><i></i><i></i></div>'+(m.live&&m.live.length?'<ul class="wp-live">'+m.live.slice(-4).map(x=>'<li>'+esc(x.t)+'</li>').join('')+'</ul>':'<small class="wp-live">'+(Date.now()-m.at>4000?'Working on it…':'Thinking…')+'</small>');
+  if(m.st==='thinking'&&!m.t)return (window.ChiefMascot&&m.ag==null?'':'<div class="wp-typing" aria-label="Thinking"><i></i><i></i><i></i></div>')+(m.live&&m.live.length?'<ul class="wp-live">'+m.live.slice(-4).map(x=>'<li>'+esc(x.t)+'</li>').join('')+'</ul>':'<small class="wp-live">'+(Date.now()-m.at>4000?'Working on it…':'Thinking…')+'</small>');
   const html=md(String(m.t||'').replace(/<<(?:DO|SAVE):[\s\S]*?(?:>>|$)/g,'').replace(/\s?\[KB:[^\]]*\]/g,'').replace(/\s?\[(\d{1,2})(?:\s*[,–-]\s*\d{1,2})*\](?!\()/g,''));
   return `<div class="wp-txt">${html}</div>`;
 }
@@ -3176,7 +3192,8 @@ function wpMsg(m){
   const note=m.r==='a'&&m.mode==='extractive'?'<div class="wp-note">Saved passages only (AI not connected here).</div>':'';
   const mag=m.ag!=null?agents.find(x=>x.id===m.ag):null;
   if(m.r==='u'&&wpEditId===m.id)return `<div class="wp-m me editing" id="wpm-${m.id}"><form class="wp-edit" data-m="${m.id}"><textarea name="t" rows="3" aria-label="Edit your message">${esc(m.t)}</textarea><div class="wp-edit-b"><button type="button" class="btn gh sm" data-act="wpMsgEditX">Cancel</button><button type="submit" class="btn dk sm">Send</button></div></form></div>`;
-  return `<div class="wp-m ${m.r==='u'?'me':'bot'}" id="wpm-${m.id}">${m.r==='a'?(mag?`<span class="wp-mface">${wpAva(mag,28)}</span>`:`<span class="wp-av" aria-hidden="true">${ic('orbit',14)}</span>`):''}<div class="wp-mcol"><div class="wp-bub">${m.r==='a'?`<div class="wp-who">${esc(mag?mag.name:'Chief of Staff')}</div>`:''}<div class="wp-b">${wpBody(m)}</div>${m.st!=='thinking'?wpExtras(m):''}${note}${err}</div>${wpMsgActs(m)}</div></div>`;
+  const live=m.st==='thinking'||m.id===wpFresh; // only the answer being written (or just written) moves; history is a still pose
+  return `<div class="wp-m ${m.r==='u'?'me':'bot'}" id="wpm-${m.id}">${m.r==='a'?(mag?`<span class="wp-mface">${wpAva(mag,28)}</span>`:chiefFace(window.ChiefMascot?ChiefMascot.stateForMessage(m):'idle',32,{chief:live,still:!live})):''}<div class="wp-mcol"><div class="wp-bub">${m.r==='a'?`<div class="wp-who">${esc(mag?mag.name:'Chief of Staff')}</div>`:''}<div class="wp-b">${wpBody(m)}</div>${m.st!=='thinking'?wpExtras(m):''}${note}${err}</div>${wpMsgActs(m)}</div></div>`;
 }
 function wpAgentState(a){
   const kb=(a.kb||[]).length,runs=tasks.filter(t=>t.aid===a.id&&t.out&&t.s==='completed').length,recs=(a.recs||[]).length+(a.slips||[]).length+(a.bp?a.bp.entities.reduce((m,e)=>m+((a.db||{})[e.key]||[]).length,0):0),n=kb+runs+recs;
@@ -3231,7 +3248,7 @@ function wpHtml(){
   const tabs=pcCan?`<div class="wp-ptabs" role="tablist" aria-label="View"><button type="button" class="ib${pane==='chat'?' on':''}" role="tab" aria-selected="${pane==='chat'}" data-act="wpPane" data-p="chat" title="Chat" aria-label="Chat">${ic('chat',17)}</button><button type="button" class="ib${pane==='computer'?' on':''}" role="tab" aria-selected="${pane==='computer'}" data-act="wpPane" data-p="computer" title="${esc(pcName)}’s computer" aria-label="${esc(pcName)}’s computer"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg></button></div>`:'';
   const main=`<section class="wp-main" aria-label="${va?esc(va.name)+' chat':'Chief of Staff'}">
     <header class="wp-hd"><button type="button" class="ib wp-tog" data-act="wpSide" aria-label="Show agents and conversations">${ic('menu',20)}</button>${va?`<span class="wp-mface">${wpAva(va,30)}</span><div class="wp-hdt"><b>${esc(va.name)}</b><small>${esc(wpLabel(va)||'Agent')} · ${esc(wpAgentState(va).txt)}</small></div><div class="wp-hda"><button type="button" class="ib" data-act="wpClear" data-id="${va.id}" aria-label="Clear chat history" title="Clear chat history">${ic('trash',16)}</button><button type="button" class="ib" data-act="wpAgent" data-id="${va.id}" aria-label="Agent settings" title="Settings">${ic('gear',18)}</button><button type="button" class="ib" data-act="wpHome" aria-label="Close ${esc(va.name)}" title="Close">${ic('close',16)}</button></div>`
-     :`<span class="wp-av" aria-hidden="true">${ic('orbit',14)}</span><div class="wp-hdt"><b>${esc(cv&&cv.title||'Chief of Staff')}</b><small>Chief of Staff · orchestrating ${shown.length} agent${shown.length===1?'':'s'} · ${ready} with saved data · <span id="wpLiveTxt">${wpLiveTxt()}</span></small></div>`}${wpPc.control&&wpPc.aid===pcAid?'<span class="wp-paused">Paused</span>':''}${tabs}</header>
+     :`${chiefFace(wpChiefCur,32,{chief:true})}<div class="wp-hdt"><b>${esc(cv&&cv.title||'Chief of Staff')}</b><small>Chief of Staff · orchestrating ${shown.length} agent${shown.length===1?'':'s'} · ${ready} with saved data · <span id="wpLiveTxt">${wpLiveTxt()}</span></small></div>`}${wpPc.control&&wpPc.aid===pcAid?'<span class="wp-paused">Paused</span>':''}${tabs}</header>
     ${pane==='computer'?wpPcHtml(pcAid,pcName):`<div class="wp-log" id="wpLog" aria-live="polite">${msgs}</div>
     <button type="button" class="wp-jump" id="wpJump" hidden aria-label="Jump to the latest message">↓ Latest</button>
     <div class="wp-attbar" id="wpAttBar">${wpAttHtml()}</div>
@@ -3286,7 +3303,7 @@ const wpGoogleRepaint=()=>{const e=$('#wpGoogleStrip');if(e)e.innerHTML=wpGoogle
 function wpWelcome(){
   const none=agents.filter(a=>a.status==='active'&&!(a.kb||[]).length);
   const sug=['Summarize what my agents have recorded recently','Which leads, jobs or slips need a follow-up?','What can each of my agents do for me?'];
-  return `<div class="wp-hello"><span class="wp-orb" aria-hidden="true">${ic('orbit',22)}</span><h3>Ask once, across all your agents</h3><p>The assistant searches every agent’s knowledge, results and records, then gives you one answer with sources.</p><div id="wpWaStrip" style="display:contents">${wpWaStrip()}</div><div id="wpGoogleStrip" style="display:contents">${wpGoogleCard()}</div><div id="wpAppsStrip" style="display:contents">${wpAppsStrip()}</div>
+  return `<div class="wp-hello">${chiefFace(wpGreeted?'idle':(wpGreeted=true,'greeting'),80,{full:true,chief:true,fb:'wp-orb',fbIc:22})}<h3>Ask once, across all your agents</h3><p>The assistant searches every agent’s knowledge, results and records, then gives you one answer with sources.</p><div id="wpWaStrip" style="display:contents">${wpWaStrip()}</div><div id="wpGoogleStrip" style="display:contents">${wpGoogleCard()}</div><div id="wpAppsStrip" style="display:contents">${wpAppsStrip()}</div>
     <div class="wp-sugs">${sug.map(s=>`<button type="button" class="chip" data-act="wpAsk" data-p="${esc(s)}">${esc(s)}</button>`).join('')}</div>
     ${none.length?`<div class="wp-card"><div class="wp-card-h"><b>Knowledge</b><span class="wp-badge">${ic('spark',12)} Action needed</span></div><p>${none.length} agent${none.length>1?'s have':' has'} no knowledge yet: ${esc(none.slice(0,3).map(a=>a.name).join(', '))}${none.length>3?' and '+(none.length-3)+' more':''}. Add notes, policies or files so answers can draw on them.</p><div class="acts l"><button type="button" class="btn dk sm" data-act="wpKb" data-id="${none[0].id}">Add knowledge</button><button type="button" class="btn gh sm" data-act="wpAgent" data-id="${none[0].id}">View agent</button></div></div>`:''}
   </div>`;
@@ -3658,7 +3675,7 @@ async function wpSend(text,retryOf,opt){opt=opt||{};
   const full=text+(att.length?'\n\n'+att.map(f=>'[Attached file: '+f.name+']\n'+f.text).join('\n\n'):'');
   if(!retryOf){const imgs=att.filter(f=>/^Image attached by the user: /.test(f.text)).map(f=>f.text.split('\n')[0]);const u={id:Date.now(),r:'u',t:text,at:Date.now(),...(opt.sys?{sys:1}:{}),...(att.length?{files:att.map(f=>f.name)}:{}),...(imgs.length?{imgs}:{})};c.msgs.push(u);wpAppend(u)}
   const ag=c.ag||null;
-  const m={id:Date.now()+1,r:'a',t:'',st:'thinking',at:Date.now(),src:[],ag:ag?ag.id:undefined};c.msgs.push(m);wpAppend(m);
+  const m={id:Date.now()+1,r:'a',t:'',st:'thinking',at:Date.now(),src:[],ag:ag?ag.id:undefined};c.msgs.push(m);wpAppend(m);wpChief('thinking');
   c.at=Date.now();wpDraft='';const inp=$('#wpIn');if(inp){inp.value='';inp.style.height='auto'}
   if(ag&&ffOn(ag)){try{await Promise.race([ffSync(ag,true),new Promise(r=>setTimeout(r,8000))])}catch(e){}}
   const ctl=new AbortController();wpRun=ctl;if($('#wpGo')){$('#wpGo').disabled=true;$('#wpGo').classList.add('busy')}
@@ -3668,7 +3685,7 @@ async function wpSend(text,retryOf,opt){opt=opt||{};
       let tz='';try{tz=Intl.DateTimeFormat().resolvedOptions().timeZone||''}catch(e){}
       const rid='r'+Date.now().toString(36)+secureRandomId().slice(0,8);const pol={on:true};
       wpLive={aid:ag?String(ag.id):'assistant',name:ag?ag.name:'Chief',q:text.slice(0,140),steps:[],m,at:Date.now(),switched:false};wpPcActPaint();
-      (async()=>{await new Promise(z=>setTimeout(z,900));while(pol.on&&m.st==='thinking'){try{const j=await SYNC.api('/api/agents/run?id='+rid);if(j.run&&pol.on&&m.st==='thinking'){wpLive.steps=j.run.steps||[];wpPcActPaint();wpLiveFollow();if(!m.t){m.live=j.run.steps;wpStream(m)}}}catch(e){}await new Promise(z=>setTimeout(z,900))}})();
+      (async()=>{await new Promise(z=>setTimeout(z,900));while(pol.on&&m.st==='thinking'){try{const j=await SYNC.api('/api/agents/run?id='+rid);if(j.run&&pol.on&&m.st==='thinking'){wpLive.steps=j.run.steps||[];wpPcActPaint();wpLiveFollow();if(!m.t){m.live=j.run.steps;wpStream(m);wpChief(window.ChiefMascot?ChiefMascot.stateForSteps(j.run.steps||[]):'thinking')}}}catch(e){}await new Promise(z=>setTimeout(z,900))}})();
       const r=await SYNC.api('/api/workplace/chat',{run_id:rid,message:full,history:wpHistWithImages(c,hist),agent_id:ag?ag.id:undefined,tz,app:(ag?appSpec(ag):appSpecAll()).slice(0,9000),apps:wpAppsAll()});
       pol.on=false;delete m.live;if(wpLive&&wpLive.m===m){wpLive.steps=r.steps||wpLive.steps;wpLiveFollow(true);wpLive.end=Date.now();wpPcActPaint()}m.src=r.sources||[];m.t=r.answer||'';m.mode=r.mode;m.live=r.live||null;
       if(ag&&r.kb&&r.kb.length)kbAddDocs(ag,r.kb,'learned');
@@ -3700,7 +3717,7 @@ async function wpSend(text,retryOf,opt){opt=opt||{};
       tasks.unshift({id:Date.now()+2,p:text.slice(0,300),a:ag.name,aid:ag.id,kind:ag.kind,s:'completed',out:m.t.slice(0,4000),at:Date.now(),via:'chat'});
       if(tasks.length>200)tasks.length=200;ag.n=(ag.n||0)+1}
   }catch(e){m.st='error';m.err=e&&e.message?e.message:(e&&e.code==='rate_limited'?'Too many questions at once. Wait a moment.':'The assistant couldn’t answer just now.')}
-  wpRun=null;c.at=Date.now();wpTrim();saveData();wpPaint(m);
+  wpRun=null;c.at=Date.now();wpTrim();saveData();wpFresh=m.id;wpPaint(m);wpChiefDone(m);
   if($('#wpGo')){$('#wpGo').disabled=false;$('#wpGo').classList.remove('busy')}
   if(ag)log(ag.kind,ag.name+' replied',text.slice(0,80));else log('research','Workplace question answered',text.slice(0,80));
 }
@@ -3742,7 +3759,7 @@ function wpRowHtml(a){const l=wpLast(a),s=wpAgentState(a);return `<div class="wp
      <span class="wp-rowt"><span class="wp-rowh"><b>${esc(TXT.dropEnd(a.name,'Agent'))}</b>${wpLabel(a)?`<span class="wp-tag">${esc(wpLabel(a))}</span>`:''}<time>${wpWhen(l.at)}</time></span><small>${esc(String(l.txt||'').replace(/\s+/g,' ').slice(0,80))}</small></span></button><button type="button" class="ib wp-rmore" data-act="wpRm" data-id="${a.id}" aria-label="More options for ${esc(a.name)}" aria-haspopup="menu" title="More">${ic('dots',16)}</button></div>`}
 function wpAgentsHtml(q){
   const A=agents.filter(a=>!a.hidden&&(!q||(a.name+' '+a.d+' '+wpLabel(a)).toLowerCase().includes(q)));
-  const chiefTile=`<button type="button" class="wp-pin wp-chief${wpView==null?' sel':''}" data-act="wpHome" title="Chief of Staff · runs every agent, creates new ones, teaches them"><span class="wp-ring"><span class="wp-chiefav" aria-hidden="true">${ic('orbit',22)}</span><i class="wp-dot ok"></i></span><b>Chief of Staff</b><span class="wp-tag">Orchestrator</span></button>`;
+  const chiefTile=`<button type="button" class="wp-pin wp-chief${wpView==null?' sel':''}" data-act="wpHome" title="Chief of Staff · runs every agent, creates new ones, teaches them"><span class="wp-ring">${chiefFace(wpChiefCur,52,{chief:true,fb:'wp-chiefav',fbIc:22})}<i class="wp-dot ok"></i></span><b>Chief of Staff</b><span class="wp-tag">Orchestrator</span></button>`;
   if(!A.length)return (q?'':`<div class="wp-pins">${chiefTile}</div>`)+`<div class="wp-empty">${agents.length?'No agents match.':'No agents yet. <button type="button" class="link" data-act="wpMkt">Add one from Plugins</button> or ask Chief of Staff to build one for you.'}</div>`;
   const pins=q?[]:wpPinned().slice(0,2);
   const pinHtml=!q?`<div class="wp-pins">${chiefTile}${pins.map(a=>`<button type="button" class="wp-pin${wpView===a.id?' sel':''}" data-act="wpChat" data-id="${a.id}" title="Chat with ${esc(a.name)}"><span class="wp-ring">${wpAva(a,58)}<i class="wp-dot ${wpAgentState(a).cls}"></i></span><b>${esc(TXT.dropEnd(a.name,'Agent'))}</b>${wpLabel(a)?`<span class="wp-tag">${esc(wpLabel(a))}</span>`:''}</button>`).join('')}</div>`:'';

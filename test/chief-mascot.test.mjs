@@ -115,3 +115,79 @@ test('UI-15.1: light and dark each define their own tokens, with literal colours
     assert.ok(M.CSS.includes(t.tile) && M.CSS.includes(t.fur), `${theme} tokens are the ones in the CSS`);
   }
 });
+
+// ---------- UI-15.2: the Chief chat (index.html) ----------
+const app = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+const EXE = [process.env.BROWSER_EXECUTABLE, '/opt/pw-browsers/chromium-1243/chrome-linux64/chrome', 'C:/Program Files/Google/Chrome/Application/chrome.exe', 'C:/Program Files (x86)/Google/Chrome/Application/chrome.exe', 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe', 'C:/Program Files/Microsoft/Edge/Application/msedge.exe', '/usr/bin/google-chrome', '/usr/bin/chromium'].find((p) => p && fs.existsSync(p));
+let pw = null; try { pw = await import('playwright'); } catch { /* not installed */ }
+const PW = 'Tr1ckyHorse#Blue92';
+
+test('UI-15.2: the chat loads the mascot by an absolute path and every Chief avatar goes through chiefFace()', () => {
+  assert.match(app, /<script src="\/chief-mascot\.js"><\/script>\s*<script src="\/agent-catalog\.js">/, 'absolute path, before the page script (Vercel serves pack pages from sub-folders)');
+  for (const old of ['wp-av', 'wp-orb', 'wp-chiefav']) assert.doesNotMatch(app, new RegExp(`<span class="${old}" aria-hidden="true">\\$\\{ic\\('orbit'`), `the old ${old} orbit glyph is only the fallback inside chiefFace()`);
+  assert.match(app, /function chiefFace\(state,size,o\)\{[^\n]*if\(window\.ChiefMascot\)return ChiefMascot\.html\([^\n]*return `<span class="\$\{o\.fb\|\|'wp-av'\}" aria-hidden="true">\$\{ic\('orbit'/, 'falls back to the old glyph when the file did not load, so the page still works');
+  assert.match(app, /chiefFace\(wpChiefCur,32,\{chief:true\}\)/, 'chat header');
+  assert.match(app, /chiefFace\(wpGreeted\?'idle':\(wpGreeted=true,'greeting'\),80,\{full:true/, 'welcome hero greets once, then rests (a re-render must not replay the greeting)');
+  assert.match(app, /chiefFace\(wpChiefCur,52,\{chief:true,fb:'wp-chiefav'/, 'sidebar tile');
+  assert.match(app, /const live=m\.st==='thinking'\|\|m\.id===wpFresh;[^\n]*\n\s*return[^\n]*chiefFace\([^\n]*still:!live/, 'only the answer being written moves; history is still');
+});
+
+test('UI-15.2: live updates flip an attribute and never rebuild the avatar; agent chats keep their typing dots', () => {
+  assert.match(app, /function wpStream\(m\)\{const el=\$\('#wpm-'\+m\.id\+' \.wp-b'\)/, 'the 900 ms poll rewrites only the text body, not the avatar beside it');
+  assert.match(app, /wpStream\(m\);wpChief\(window\.ChiefMascot\?ChiefMascot\.stateForSteps\(j\.run\.steps\|\|\[\]\):'thinking'\)/, 'the poll maps the live steps to a pose');
+  assert.match(app, /wpFresh=m\.id;wpPaint\(m\);wpChiefDone\(m\);/, 'the finished answer plays done / waiting / error once');
+  assert.match(app, /window\.ChiefMascot&&m\.ag==null\?'':'<div class="wp-typing"/, 'an agent chat (not Chief) still shows the dots');
+  const fn = app.slice(app.indexOf('function wpChief(state)'), app.indexOf('function wpChief(state)') + 200);
+  assert.match(fn, /ChiefMascot\.setAll\(state\);ChiefMascot\.broadcast\(state\)/);
+});
+
+test('UI-15.2 in a real browser: Chief thinks while the answer is pending, the same avatar node survives the live polls, then it rests',
+  { skip: (!EXE || !pw) && 'no browser', timeout: 180000 }, async () => {
+    const s = await startServer({ RATE_LIMIT: 'off', AI_PROVIDER: 'mock', AI_MOCK: 'on', AI_MOCK_DELAY_MS: '3000' });
+    const browser = await pw.chromium.launch({ executablePath: EXE });
+    const post = async (p, body, token) => (await fetch(s.base + p, { method: 'POST', headers: { 'content-type': 'application/json', ...(token ? { authorization: 'Bearer ' + token } : {}) }, body: JSON.stringify(body) })).json();
+    try {
+      const mail = 'mascot@example.com';
+      const A = (await post('/api/auth/signup', { email: mail, name: 'Owner', password: PW })).token;
+      await post('/api/clinic/profile', { biz: 'Smile Dental', locations: ['Hyderabad'], services: ['Check-up'], audience: ['Families nearby'], final: true }, A);
+      await post('/api/clinic/role', { role: 'dental' }, A);
+      const ctx = await browser.newContext({ viewport: { width: 1360, height: 860 } });
+      await ctx.addInitScript((m) => { try { localStorage.setItem('aaas_tour:' + m, 'done'); localStorage.setItem('aaas_chief_tip:' + m, 'done'); } catch (e) { /* ignore */ } }, mail);
+      const page = await ctx.newPage();
+      await page.goto(s.base + '/clinic'); await page.fill('input[name=email]', mail); await page.fill('#auth-password', PW); await page.click('form[data-act=auth] button[type=submit]');
+      await page.locator('#botFrame:not([hidden])').waitFor({ timeout: 10000 });
+      const fr = page.frameLocator('#botFrame');
+      await fr.locator('#wpIn').waitFor({ timeout: 10000 });
+      assert.equal(await fr.locator('.wp-hello .cm[data-variant="full"]').count(), 1, 'the welcome screen shows the mascot, not the orbit glyph');
+      assert.equal(await fr.locator('.wp-hello .wp-orb').count(), 0);
+      // PRE-EXISTING app quirk, not part of UI-15: on a fresh account the first save after Send can come back 409 (stale rev left by the startup PUT burst); the page then reloads the server copy and the message just sent disappears. Send again when that happens, so this test is about the mascot, not about that sync race.
+      const frame = page.frames().find((x) => x !== page.mainFrame() && /\/app/.test(x.url()));
+      const av = fr.locator('.wp-m.bot .cm').last();
+      for (let attempt = 0; attempt < 4; attempt++) {
+        await frame.waitForFunction(() => { const g = document.querySelector('#wpGo'); return g && !g.disabled; }, null, { timeout: 15000 });
+        await fr.locator('#wpIn').fill('hello Chief');
+        await fr.locator('#wpGo').click();
+        if (await av.waitFor({ timeout: 2500 }).then(() => true, () => false)) break;
+      }
+      await av.waitFor({ timeout: 2000 });
+      assert.equal(await av.getAttribute('data-state'), 'thinking', 'pending answer = thinking');
+      assert.equal(await av.getAttribute('data-still'), null, 'the answer being written is the one that moves');
+      await frame.evaluate(() => { document.querySelector('.wp-m.bot .cm').__same = 1; }); // tag the node
+      await page.waitForTimeout(2200); // two or more 900 ms polls rewrite .wp-b meanwhile
+      const same = await frame.evaluate(() => { const n = document.querySelector('.wp-m.bot .cm'); return !!(n && n.__same && n.isConnected); });
+      assert.ok(same, 'the avatar node was not rebuilt by the live polls (a rebuild would restart its animation every 900 ms)');
+      await fr.locator('.wp-m.bot .cm[data-state="success"], .wp-m.bot .cm[data-state="idle"]').first().waitFor({ timeout: 15000 });
+      await expect_state(frame, 'idle', 6000);
+      assert.equal(await frame.evaluate(() => document.querySelector('.wp-m.bot .cm').hasAttribute('data-still')), true, 'history rests: no loop left running');
+    } finally { await browser.close(); await s.stop(); }
+  });
+
+async function expect_state(frame, want, ms) {
+  const t0 = Date.now();
+  while (Date.now() - t0 < ms) {
+    const st = await frame.evaluate(() => document.querySelector('.wp-m.bot .cm')?.getAttribute('data-state'));
+    if (st === want) return;
+    await new Promise((r) => setTimeout(r, 150));
+  }
+  assert.fail('Chief did not return to ' + want);
+}
