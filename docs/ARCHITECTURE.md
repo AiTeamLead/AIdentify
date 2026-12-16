@@ -2,7 +2,7 @@
      source file's own header comment, so editing here is lost on the next run. Fix the file instead. -->
 # Architecture map
 
-103 server modules, 160 test files. Regenerate with `npm run map`.
+103 server modules, 161 test files. Regenerate with `npm run map`.
 
 ## How a request is served
 
@@ -81,12 +81,12 @@ Everything behind `clinic.html`, served at `/clinic`, `/Marketing`, `/Realestate
 
 | Module | Size | In | What it does |
 | --- | --- | --- | --- |
-| `lib/clinic.js` | 234 KB | 11 | AaaS v2 small-business team: one workspace per account (as_clinic:<email>). Six agents. Agents only draft; nothing goes out until the owner approves that exact draft. Approving then sends it (deliverApprovedDraft: the owner's WhatsApp… |
+| `lib/clinic.js` | 235 KB | 11 | AaaS v2 small-business team: one workspace per account (as_clinic:<email>). Six agents. Agents only draft; nothing goes out until the owner approves that exact draft. Approving then sends it (deliverApprovedDraft: the owner's WhatsApp… |
 | `lib/clinic-packs.js` | 29 KB | 3 | Industry packs for the AaaS small-business team. Same six screens; only names, labels, sample numbers and prompts change. Nothing in a pack sends email, SMS or a payment. |
 | `lib/clinic-payments.js` | 6 KB | 1 | Clinic invoice payment links. Razorpay Payment Links in test mode, or a UPI deep link when keys are absent. Keys stay in the environment. This file never writes them into an invoice, a log line, or a draft. Demo accounts do not call… |
 | `lib/clinic-visit.js` | 4 KB | 1 | Clinic-visit kit: the interview script, the free-pilot terms, and the shape of a saved visit. Answers live on the clinic record (as_clinic:<email>) and leave when that record is deleted. Saving an answer does not email, text, or charge… |
 | `lib/clinic-whatsapp.js` | 8 KB | 2 | Official WhatsApp for clinic drafts. Two providers behind one adapter: Meta Cloud API and Gupshup. Keys stay in the environment. Nothing in this file sends unless the caller has already approved the draft. With no provider key, callers… |
-| `lib/onboarding-chat.js` | 25 KB | 1 | ONB-7.2: Chief runs onboarding as a conversation. The owner types plain answers. ONB-9.7 adds tap-to-answer shortcuts (quickReplies in onboarding-script.js): each one only sends text the owner could have typed, so there are still no option… |
+| `lib/onboarding-chat.js` | 26 KB | 1 | ONB-7.2: Chief runs onboarding as a conversation. The owner types plain answers. ONB-9.7 adds tap-to-answer shortcuts (quickReplies in onboarding-script.js): each one only sends text the owner could have typed, so there are still no option… |
 | `lib/onboarding-script.js` | 12 KB | 2 | ONB-8: the one question script Chief follows when it onboards an owner. EVERY sentence Chief says in that chat is here. lib/onboarding-chat.js decides what happens next (it is the step machine); this file decides what is said. Nothing here… |
 | `lib/flow.js` | 53 KB | 2 | Lead workflow for every industry. One engine, one set of rules; each industry brings its own words, its own requirement questions and its own catalogue (the owner's flowcharts, one per industry). Enquiry -> existing customer? (update,… |
 | `lib/flow-realestate.js` | 126 B | 0 | Kept for older imports: the lead workflow now lives in lib/flow.js and serves every industry. |
@@ -320,7 +320,8 @@ Names like `v2151` are historical — the description is what the file actually 
 | `media-public.test.mjs` | 4 | Social networks fetch post images from a link: on a non-public server images get a public copy automatically; on a public https APP_URL the server's own link is used. Preparing media (Instagram container) needs no approval. |
 | `media.test.mjs` | 1 | Images for social posts: agents make them (create_image), owners attach them, AaaS serves them publicly by an unguessable name, and the agent's browser can upload them into a page's file picker (e.g. Instagram's new post). |
 | `mock-obs.test.mjs` | 6 | Mock AI provider (AI_PROVIDER=mock + AI_MOCK=on) and request observability (lib/obs.js). |
-| `onboarding-chat.test.mjs` | 24 | ONB-7.2: Chief asks the onboarding questions, the owner types the answers. The server drives the order (no AI needed), every answer goes through OBRules, and the account ends up exactly as the old form left it. |
+| `onboarding-chat.test.mjs` | 23 | ONB-7.2: Chief asks the onboarding questions, the owner types the answers. The server drives the order (no AI needed), every answer goes through OBRules, and the account ends up exactly as the old form left it. |
+| `onboarding-form.test.mjs` | 7 | ONB-10: the owner page onboards with one scrollable form instead of the Chief chat. The page has no rules of its own (window.OBRules, the same file the server imports), saves with the same two calls the chat's last step made… |
 | `onboarding-knowledge.test.mjs` | 2 | ONB-9.5 / 9.6: what Chief is told about the business after onboarding, and what it still does not know. |
 | `onboarding-script.test.mjs` | 11 | ONB-8: Chief follows one fixed question script (lib/onboarding-script.js), the first question is neutral, cities understand nicknames and typos and ask when unsure, and the script also asks for the business phone and a website or Instagram… |
 | `onboarding-v280.test.mjs` | 8 | v2.8: onboarding rules (shared by the page and the server), the marketing pack, and the front-desk workflow. |

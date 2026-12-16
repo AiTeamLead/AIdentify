@@ -1,5 +1,19 @@
 # Fix report — v2.15.12 (30 Nov 2026), earlier versions below
 
+## ONB-10 — Onboarding is one scrollable form instead of the Chief chat (branch `v2.0`)
+
+The owner page (`clinic.html`, `profileView()`) shows one long form in five sections (about the business, website, what you offer, how people reach you, one last thing) with the same card, theme tokens and pill button as the rest of the app. Five answers are needed (industry, name, cities, services, customers); the rest are optional. There is no Skip: the server cannot create the team without those five.
+
+| ID | What | Status |
+|---|---|---|
+| ONB-10.1 | Form UI. Every check is `window.OBRules`; the save is the same two calls the chat's last step made (`/api/clinic/profile` with `final:true`, then `/api/clinic/role`). Answers are kept in `sessionStorage` (`aaas_onb_form`), so a refresh or an expired session loses nothing. Examples and the word for the owner's people come from the pack. "Did you mean Hyderabad?" shows under the cities box. | DONE, `test/onboarding-form.test.mjs` and a real-browser run (desktop and phone width) |
+| ONB-10.2 | "Fill in the rest for me": new `POST /api/clinic/onboard/prefill` (`prefill()` in `lib/onboarding-chat.js`) reads the link and looks the business up, with the same limits and switches as the chat (8 per hour, `ONB_ENRICH=off`, `WEB_SEARCH=off`). It saves nothing and fills empty boxes only. | DONE for the route and merge logic (stubbed lookups). **UNVERIFIED** with a real website and a real `GOOGLE_PLACES_KEY` |
+| ONB-10.3 | Page checks in `onboarding-chat.test.mjs` / `onboarding-script.test.mjs` updated for the form. | DONE |
+
+Left in place on purpose (a later cleanup commit can delete them): `/api/clinic/onboard`, `lib/onboarding-chat.js` `turn()`, `lib/onboarding-script.js` and their behaviour tests. A chat draft (`ob`) saved on a server before this change is ignored; those owners start the form from the top.
+Trade-off: the old chat resumed on any device from the server. The form keeps unsaved answers in this browser tab only.
+Known failing before this work: `bot-default.test.mjs` "UX-1" (it expects older `applyBot` text).
+
 ## updates.docx (10 Dec 2026): LSR-2, CRM-SEL, UI-13, XB-1, SITE-2, UI-14
 
 Branch `fix/updates-docx` (from `devlopment`), one commit per ID. The team asked for the test runs of UI-13 to UI-14 to be done later: those rows say **tests pending**.
