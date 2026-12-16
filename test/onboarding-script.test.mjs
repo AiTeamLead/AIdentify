@@ -155,17 +155,14 @@ test('the server never trusts the page: a bad website sent straight to /api/clin
 test('the shared sign-in door (/Aesthetic, used by every sign-in and sign-up link) never makes Chief guess an industry; a real industry page still does', () => {
   const html = fs.readFileSync(path.join(ROOT, 'clinic.html'), 'utf8');
   assert.match(html, /const SIGN_IN_DOOR = '\/aesthetic'/);
-  assert.match(html, /function cbPackHint\(\) \{[^\n]*ep\.id !== 'other' && String\(ep\.path \|\| ''\)\.toLowerCase\(\) !== SIGN_IN_DOOR \? ep\.id : ''/);
+  assert.match(html, /function onbPackHint\(\) \{[^\n]*ep\.id !== 'other' && String\(ep\.path \|\| ''\)\.toLowerCase\(\) !== SIGN_IN_DOOR \? ep\.id : ''/);
   // every link on the landing page still goes to that same door, so this one rule covers them all
   assert.match(fs.readFileSync(path.join(ROOT, 'home.js'), 'utf8'), /const SIGNUP_URL = '\/Aesthetic#signup'/);
 });
 
-test('the page shows the placeholder Chief sends, and the wording lives only in the script file', () => {
+test('the chat logic file keeps no question sentence (they live in the script file); the page no longer draws Chief\'s placeholders or progress count (ONB-10)', () => {
   const html = fs.readFileSync(path.join(ROOT, 'clinic.html'), 'utf8');
-  assert.match(html, /inp\.placeholder = cb\.placeholder/, 'the box is updated on every turn, not only when the page is first drawn');
-  assert.doesNotMatch(html, / of 6<|' of 6'|of: 6 \}/, 'the question count comes from Chief (8), not from a number in the page');
-  assert.match(html, /function cbNo\(\)/);
-  assert.match(html, /cb\.placeholder/); assert.match(html, /placeholder="\$\{esc\(cb\.placeholder \|\| 'Type your answer…'\)\}"/);
+  assert.doesNotMatch(html, /cb\.placeholder|function cbNo\(\)|Question \$\{/);
   const chat = fs.readFileSync(path.join(ROOT, 'lib', 'onboarding-chat.js'), 'utf8');
   assert.doesNotMatch(chat, /What is the name of your|Which city or cities|Do you run any offers|Who are your best/, 'no question sentence is left in the logic file');
 });

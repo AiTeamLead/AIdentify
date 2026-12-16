@@ -194,47 +194,14 @@ test('after the team exists the route answers "done" and never throws, messages 
   } finally { await s.stop(); }
 });
 
-test('the page asks nothing itself: a chat box that talks to /api/clinic/onboard, with no option widgets, no key step and no client-side draft (ONB-7.3)', () => {
+// ONB-10: the owner page now onboards with one scrollable form (test/onboarding-form.test.mjs). The chat endpoint and its behaviour tests in this
+// file stay for now; the page no longer draws a chat, so the page checks that used to live here are in the new file.
+test('the owner page no longer draws the chat: no chat box, no composer, no tap-to-answer row (ONB-10)', () => {
   const html = fs.readFileSync(path.join(ROOT, 'clinic.html'), 'utf8');
-  assert.match(html, /\/api\/clinic\/onboard/);
-  assert.match(html, /data-act="onboard"/);
-  assert.match(html, /role="log"/, 'the conversation is a live region for screen readers');
-  assert.match(html, /aria-label="Your answer"/);
-  // nothing to click or pick: no cards, chips, tag boxes, city list, step buttons or radio groups for the industry
-  assert.doesNotMatch(html, /ob-cards|ob-chip|ob-tag|ob-loc|ob-step|data-ob=|name="role"/);
-  // no AI key anywhere in the owner page, and the old browser-side draft is gone
+  assert.doesNotMatch(html, /data-act="onboard"|role="log"|aria-label="Your answer"|class="cb-comp"|data-cb=|data-cb-say=|id="cbIn"|cbSend\(|cbApply\(/);
   assert.doesNotMatch(html, /aaas_ob_draft|Connect your AI|aiKeyFields|Use your own AI key/);
-  // the page carries no question order and no field list of its own
   assert.doesNotMatch(html, /obSteps|obCheck|obPayload|obNext/);
-  // Back, Start over and the setup-call and sign-out links remain
-  assert.match(html, /data-cb="back"/); assert.match(html, /data-cb="restart"/);
   assert.match(html, /Prefer a setup call\?/);
-});
-
-test('the onboarding chat is polished and paced: one soft bubble per Chief turn, a brand-tinted owner pill, a rounded composer, lines revealed one at a time, a smooth finish (UI-ONB-CHAT)', () => {
-  const html = fs.readFileSync(path.join(ROOT, 'clinic.html'), 'utf8');
-  const css = html.slice(html.indexOf('/* ---------- onboarding: Chief asks'), html.indexOf('@media (prefers-reduced-motion:reduce) { .cb-enter'));
-  assert.ok(css.length > 500, 'the onboarding style block is there');
-  // composer: one rounded field holding the input and an icon-only Send that still carries its name, dimmed until there is text
-  assert.match(html, /class="cb-comp"/);
-  assert.match(html, /class="cb-send" type="submit" aria-label="Send"/);
-  assert.match(html, /send\.disabled = !!\(cb\.busy \|\| cb\.done \|\| !cb\.draft\.trim\(\)\)/, 'Send wakes up as the owner types, without a repaint');
-  assert.match(css, /\.cb-comp:focus-within \{[^}]*box-shadow/, 'one focus ring, drawn on the composer');
-  assert.match(css, /\.cb-in:focus[^{]*\{[^}]*box-shadow:none/, 'the global input:focus ring must not draw a second one inside the composer');
-  // Chief: one bubble per turn (not one slab per line); the owner: a tinted pill, never the solid primary
-  assert.match(html, /class="cb-turn\$\{fresh/); assert.match(html, /class="cb-bub\$\{/);
-  assert.match(css, /\.cb-me \{[^}]*color-mix\(in srgb, var\(--primary\) 14%/);
-  assert.doesNotMatch(css, /\.cb-me \{[^}]*background:var\(--primary\)/);
-  // paced reveal, skip, smooth finish, and everything that moves is switched off for people who ask for less motion
-  assert.match(html, /function cbLeave\(/); assert.match(html, /cb-leave/); assert.match(html, /me\.skip = \(\) =>/);
-  assert.match(html, /cbCalm\(\)/); assert.match(html, /@media \(prefers-reduced-motion:reduce\) \{ \.cb-enter \.cb-card/);
-  // the shortcut row eases open and shut, and is not focusable while shut
-  assert.match(css, /\.cb-chips\.open \{ grid-template-rows:1fr/); assert.match(html, /chips\.inert = !has/);
-  // the old overrides further down the sheet are gone, so the block above is the single source for .cb-*
-  assert.doesNotMatch(html, /\/\* onboarding chat \*\/\r?\n\.cb-bar/);
-  assert.doesNotMatch(html, /\.chief input, \.chat input, \.cb-in \{ font-size:var\(--fs-lg\)/);
-  // the hooks the script and the other tests rely on are untouched
-  assert.match(html, /id="cbIn"/); assert.match(html, /data-act="onboard"/); assert.match(html, /cb\.replies = Array\.isArray\(r\.replies\)/);
 });
 
 test('Chief keeps it short: a two-line hello, one quiet hint per question, no filler thank-yous (UI-ONB-CHAT)', async () => {
@@ -434,10 +401,8 @@ test('the AI reading of a page is opt-in: off for the platform key, on only with
   assert.doesNotMatch(wiring, /!== 'off'/, 'no longer on by default');
 });
 
-test('the page draws the shortcuts it is sent and has no question or answer wording of its own; Settings has the new fields', () => {
+test('Settings still has the profile fields the onboarding form also fills (hours, prices, about, goal)', () => {
   const html = fs.readFileSync(path.join(ROOT, 'clinic.html'), 'utf8');
-  assert.match(html, /data-cb-say=/); assert.match(html, /cb\.replies = Array\.isArray\(r\.replies\)/);
-  assert.doesNotMatch(html, /Look me up on Google|Yes, that’s right|More repeat customers/, 'the shortcut wording lives in the script file only');
   for (const f of ['hours', 'prices', 'about', 'goal']) assert.match(html, new RegExp('name="' + f + '"'), f + ' is editable in Settings');
   assert.match(html, /Finish your profile/);
 });

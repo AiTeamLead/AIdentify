@@ -276,81 +276,65 @@ table { min-width:520px; }
   th, td { padding:8px; }
 }
 
-/* ---------- onboarding: Chief asks, the owner types ----------
-   One soft bubble per Chief turn beside a small avatar, a brand-tinted pill for the owner, one rounded composer, a stage with a faint
-   brand glow. Lines are revealed one at a time by cbApply(); everything that moves is switched off under prefers-reduced-motion.
-   Theme tokens only, so light and dark both follow the theme. */
+/* ---------- onboarding: one scrollable form (ONB-10) ----------
+   The owner answers every question on one page, in sections, with the same dark card and theme tokens as the rest of the app. The shell
+   (.cb, .cb-head, .cb-card) is the one the chat used. The button stays in view at the bottom while the questions scroll.
+   Theme tokens only, so light and dark both follow the theme. Everything that moves is switched off under prefers-reduced-motion. */
 .cb { position:fixed; inset:0; height:100dvh; display:grid; grid-template-rows:auto 1fr; overflow:hidden;
   background:radial-gradient(ellipse 70% 46% at 50% -8%, color-mix(in srgb, var(--primary) 15%, transparent), transparent 72%), var(--bg); }
 .cb-head { display:flex; justify-content:space-between; align-items:center; gap:12px; padding:clamp(12px, 2.2vh, 20px) clamp(16px, 4vw, 48px); }
 .cb-foot { margin:0; font-size:13px; color:var(--muted); }
 .cb-link { background:none; border:0; padding:0; color:var(--primary); text-decoration:underline; text-underline-offset:3px; cursor:pointer; font-size:13px; }
 .cb-main { min-height:0; display:grid; padding:clamp(6px, 1.4vh, 16px) clamp(12px, 4vw, 48px) clamp(12px, 3vh, 32px); }
-.cb-card { width:min(760px, 100%); margin:0 auto; min-height:0; display:grid; grid-template-rows:auto minmax(0, 1fr) auto auto; background:var(--card); border:1px solid var(--line); border-radius:22px; overflow:hidden;
+.cb-card { width:min(680px, 100%); margin:0 auto; min-height:0; display:grid; grid-template-rows:minmax(0, 1fr) auto; background:var(--card); border:1px solid var(--line); border-radius:22px; overflow:hidden;
   box-shadow:0 1px 2px color-mix(in srgb, var(--ink) 5%, transparent), 0 18px 48px -12px color-mix(in srgb, var(--ink) 16%, transparent); }
 .cb-enter .cb-card { animation:cbCard .55s cubic-bezier(.2,.7,.2,1) both; }
 .cb-enter .cb-head { animation:cbFade .5s ease both; }
 .cb-leave .cb-card { opacity:0; transform:translateY(-8px) scale(.985); transition:opacity .32s ease, transform .32s ease; }
 .cb-leave .cb-head { opacity:0; transition:opacity .25s ease; }
-/* header: who, where we are, and a slim bar that eases forward */
-.cb-top { position:relative; display:flex; align-items:center; gap:4px; padding:12px 16px 14px; border-bottom:1px solid var(--line); }
-.cb-who { display:flex; align-items:center; gap:10px; flex:1; min-width:0; } .cb-who b { font-size:var(--fs-lg); } .cb-who small { color:var(--muted); font-size:12.5px; transition:color .3s; }
-.cb-who small.ok { color:var(--accent); font-weight:600; }
-.cb-bar { position:absolute; left:0; right:0; bottom:-1px; height:3px; background:var(--soft); }
-.cb-bar i { display:block; height:100%; width:0; background:linear-gradient(90deg, var(--primary), color-mix(in srgb, var(--primary) 55%, var(--accent))); border-radius:0 3px 3px 0; transition:width .7s cubic-bezier(.2,.7,.2,1); }
-.cb-av { width:34px; height:34px; border-radius:50%; display:grid; place-items:center; font-weight:650; color:var(--solid-contrast); background:var(--solid); flex:none; box-shadow:0 0 0 3px color-mix(in srgb, var(--primary) 18%, transparent); }
-.cb-av.sm { width:28px; height:28px; font-size:12.5px; box-shadow:0 0 0 2px color-mix(in srgb, var(--primary) 16%, transparent); }
-.cb-mini { background:none; border:0; color:var(--muted); border-radius:999px; padding:6px 12px; font-size:12.5px; cursor:pointer; transition:background .15s, color .15s; }
-.cb-mini:hover:not(:disabled) { background:var(--hover); color:var(--ink); } .cb-mini:disabled { opacity:.45; cursor:default; }
-/* conversation */
-.cb-log { overflow:auto; padding:22px 20px 10px; display:flex; flex-direction:column; gap:14px; overscroll-behavior:contain; }
-.cb-turn { display:flex; gap:10px; align-items:flex-start; align-self:flex-start; max-width:min(680px, 94%); }
-.cb-turn.cb-new { animation:cbIn .36s cubic-bezier(.2,.7,.2,1) both; }
-.cb-turn > .cb-av { margin-top:1px; }
-.cb-bub { min-width:0; padding:10px 15px; border:1px solid var(--line); border-radius:6px 18px 18px 18px; background:color-mix(in srgb, var(--ink) 4%, var(--card)); font-size:var(--fs-lg); line-height:1.55; color:var(--ink); }
-.cb-bub.bad { border-color:rgba(248,113,113,.5); }
-.cb-t { display:block; white-space:pre-wrap; overflow-wrap:anywhere; }
-.cb-t + .cb-t, .cb-t + .cb-dots { margin-top:7px; }
-.cb-t.cb-q { font-weight:600; }
-.cb-t.cb-h { color:var(--muted); font-size:13.5px; line-height:1.5; margin-top:3px; }
-.cb-t.cb-h:last-child { margin-bottom:1px; }
-.cb-t.cb-new { animation:cbIn .36s cubic-bezier(.2,.7,.2,1) both; }
-.cb-turn.cb-new .cb-t.cb-new { animation:none; }
-.cb-dots { display:flex; gap:4px; align-items:center; height:22px; }
-.cb-dots i { width:6px; height:6px; border-radius:50%; background:var(--muted); animation:cbDot 1.2s infinite ease-in-out; }
-.cb-dots i:nth-child(2) { animation-delay:.15s; } .cb-dots i:nth-child(3) { animation-delay:.3s; }
-/* the owner: a brand-tinted pill */
-.cb-me { align-self:flex-end; max-width:80%; padding:10px 16px; border-radius:18px 18px 6px 18px; font-size:var(--fs-lg); line-height:1.55; white-space:pre-wrap; overflow-wrap:anywhere; color:var(--ink);
-  background:color-mix(in srgb, var(--primary) 14%, var(--card)); border:1px solid color-mix(in srgb, var(--primary) 32%, transparent); }
-.cb-me.cb-new { animation:cbIn .3s cubic-bezier(.2,.7,.2,1) both; }
-.cb-me.bad { border-color:rgba(248,113,113,.5); }
-/* quick answers: a row that eases open, chips that pop in one after another */
-.cb-chips { display:grid; grid-template-rows:0fr; padding:0 20px 0 58px; transition:grid-template-rows .38s cubic-bezier(.2,.7,.2,1); }
-.cb-chips.open { grid-template-rows:1fr; }
-.cb-chips-in { min-height:0; overflow:hidden; display:flex; flex-wrap:wrap; gap:8px; }
-.cb-chips.open .cb-chips-in { padding:2px 0 10px; }
-.cb-chip { background:transparent; border:1px solid var(--line-strong); color:var(--ink); border-radius:999px; padding:7px 14px; font-size:14px; font-weight:500; cursor:pointer; animation:cbPop .38s cubic-bezier(.2,.7,.2,1) both; animation-delay:calc(var(--i, 0) * 55ms); transition:border-color .15s, color .15s, background .15s, transform .15s; }
-.cb-chip:hover:not(:disabled) { border-color:var(--primary); color:var(--primary); background:var(--soft); transform:translateY(-1px); } .cb-chip:disabled { opacity:.45; cursor:default; }
-/* composer: one rounded field, a round send button that wakes up when there is something to send */
-.cb-form { padding:8px 16px 16px; }
-.cb-comp { display:flex; align-items:center; gap:8px; padding:6px 6px 6px 18px; background:var(--field); border:1px solid var(--line-strong); border-radius:24px; transition:border-color .2s, box-shadow .2s; }
-.cb-comp:focus-within { border-color:var(--primary); box-shadow:0 0 0 4px color-mix(in srgb, var(--primary) 14%, transparent); }
-.cb-in { flex:1; min-width:0; border:0; outline:0; background:none; color:var(--ink); font:inherit; font-size:var(--fs-lg); padding:8px 0; }
-.cb-in:focus, .cb-in:focus-visible { outline:0; box-shadow:none; border-color:transparent; } /* the ring is drawn by .cb-comp:focus-within, not twice */
-.cb-send { flex:none; width:38px; height:38px; padding:0; border:0; border-radius:50%; display:grid; place-items:center; background:var(--solid); color:var(--solid-contrast); cursor:pointer; transition:transform .2s, opacity .2s, background .2s; }
-.cb-send:hover:not(:disabled) { background:var(--solid-h); transform:translateY(-1px); } .cb-send:active:not(:disabled) { transform:scale(.92); }
-.cb-send:disabled { opacity:.3; transform:scale(.94); cursor:default; }
+/* the questions scroll, the button below does not */
+.of-scroll { overflow:auto; padding:clamp(22px, 4vw, 36px) clamp(18px, 4vw, 36px) 12px; overscroll-behavior:contain; }
+.of-title { margin:0 0 6px; font-size:clamp(24px, 4.4vw, 32px); line-height:1.15; letter-spacing:-.02em; font-weight:700; }
+.of-lead { margin:0; color:var(--muted); font-size:var(--fs-base); }
+.of-sec { margin:30px 0 0; padding-top:24px; border-top:1px solid var(--line); }
+.of-h { margin:0; font-size:var(--fs-lg); font-weight:650; letter-spacing:-.01em; color:var(--ink); }
+.of-f { margin-top:18px; }
+.of-f > label, .of-q { display:block; margin:0 0 8px; font-weight:650; font-size:var(--fs-base); color:var(--ink); }
+.of-opt { margin-left:8px; font-weight:400; font-size:12.5px; color:var(--muted); }
+.of-in { display:block; width:100%; box-sizing:border-box; padding:13px 16px; background:var(--field); color:var(--ink); border:1px solid var(--line-strong); border-radius:14px; font:inherit; font-size:var(--fs-lg); line-height:1.4; transition:border-color .2s, box-shadow .2s; }
+textarea.of-in { resize:vertical; min-height:84px; }
+.of-in:focus, .of-in:focus-visible { outline:0; border-color:var(--primary); box-shadow:0 0 0 4px color-mix(in srgb, var(--primary) 14%, transparent); }
+.of-in::placeholder { color:var(--faint); }
+select.of-in { cursor:pointer; }
+.of-hint, .of-found { margin:8px 0 0; font-size:13px; color:var(--muted); }
+.of-found { color:var(--accent); }
+.of-found:empty, .of-hint:empty { display:none; }
+.of-err { margin:8px 0 0; font-size:13px; color:var(--red, #F87171); }
+.of-err:empty { display:none; }
+.of-bad .of-in { border-color:rgba(248, 113, 113, .75); }
+.of-radios { display:flex; flex-wrap:wrap; gap:6px 26px; }
+.of-radio { display:inline-flex; align-items:center; gap:9px; min-height:36px; cursor:pointer; font-weight:600; font-size:var(--fs-base); color:var(--ink); }
+.of-radio input { width:18px; height:18px; margin:0; accent-color:var(--solid); cursor:pointer; }
+.of-row { display:flex; flex-wrap:wrap; gap:8px; margin-top:12px; }
+.of-pill { background:transparent; border:1px solid var(--line-strong); color:var(--ink); border-radius:999px; padding:8px 16px; font:inherit; font-size:14px; font-weight:550; cursor:pointer; transition:border-color .15s, color .15s, background .15s; }
+.of-pill:hover:not(:disabled) { border-color:var(--primary); color:var(--primary); background:var(--soft); }
+.of-pill.on { background:var(--solid); border-color:var(--solid); color:var(--solid-contrast); }
+.of-pill:disabled { opacity:.5; cursor:default; }
+.of-fix { margin-left:6px; padding:3px 10px; font-size:12.5px; }
+/* the button that finishes: always in view */
+.of-bar { display:flex; align-items:center; gap:14px; padding:14px clamp(18px, 4vw, 36px) 18px; border-top:1px solid var(--line); background:var(--card); }
+.of-go { flex:none; border:0; border-radius:999px; padding:14px 26px; background:var(--solid); color:var(--solid-contrast); font:inherit; font-size:var(--fs-lg); font-weight:650; cursor:pointer; transition:background .2s, transform .2s, opacity .2s; }
+.of-go:hover:not(:disabled) { background:var(--solid-h); transform:translateY(-1px); } .of-go:active:not(:disabled) { transform:scale(.98); }
+.of-go:disabled { opacity:.55; cursor:default; }
+.of-status { margin:0; font-size:13px; color:var(--muted); min-width:0; } .of-status.bad { color:var(--red, #F87171); } .of-status.ok { color:var(--accent); font-weight:600; }
 /* thin scrollbar that only shows on hover */
-.cb-log::-webkit-scrollbar { width:8px; } .cb-log::-webkit-scrollbar-thumb { background:transparent; border-radius:6px; transition:background .2s; }
-.cb-log:hover::-webkit-scrollbar-thumb, .cb-log:focus-within::-webkit-scrollbar-thumb { background:color-mix(in srgb, var(--ink) 22%, transparent); }
-@supports not selector(::-webkit-scrollbar) { .cb-log { scrollbar-width:thin; scrollbar-color:color-mix(in srgb, var(--ink) 22%, transparent) transparent; } }
+.of-scroll::-webkit-scrollbar { width:8px; } .of-scroll::-webkit-scrollbar-thumb { background:transparent; border-radius:6px; transition:background .2s; }
+.of-scroll:hover::-webkit-scrollbar-thumb, .of-scroll:focus-within::-webkit-scrollbar-thumb { background:color-mix(in srgb, var(--ink) 22%, transparent); }
+@supports not selector(::-webkit-scrollbar) { .of-scroll { scrollbar-width:thin; scrollbar-color:color-mix(in srgb, var(--ink) 22%, transparent) transparent; } }
 @keyframes cbCard { from { opacity:0; transform:translateY(14px) scale(.99); } to { opacity:1; transform:none; } }
 @keyframes cbFade { from { opacity:0; } to { opacity:1; } }
-@keyframes cbIn { from { opacity:0; transform:translateY(8px); } to { opacity:1; transform:none; } }
-@keyframes cbPop { from { opacity:0; transform:translateY(6px) scale(.96); } to { opacity:1; transform:none; } }
-@keyframes cbDot { 0%, 80%, 100% { opacity:.25; transform:translateY(0); } 40% { opacity:1; transform:translateY(-3px); } }
-@media (max-width:860px) { .cb-foot { display:none; } .cb-main { padding:0; } .cb-card { border:0; border-radius:0; box-shadow:none; } .cb-top { padding:10px 12px 12px; } .cb-log { padding:16px 14px 8px; } .cb-turn { max-width:100%; } .cb-me { max-width:88%; } .cb-chips { padding:0 14px 0 52px; } .cb-form { padding:6px 12px 12px; } }
-@media (prefers-reduced-motion:reduce) { .cb-enter .cb-card, .cb-enter .cb-head, .cb-turn.cb-new, .cb-t.cb-new, .cb-me.cb-new, .cb-chip, .cb-dots i { animation:none; } .cb-chips, .cb-bar i, .cb-leave .cb-card, .cb-leave .cb-head, .cb-send, .cb-chip { transition:none; } }
+@media (max-width:860px) { .cb-foot { display:none; } .cb-main { padding:0; } .cb-card { border:0; border-radius:0; box-shadow:none; } .of-bar { flex-direction:column-reverse; align-items:stretch; gap:8px; } .of-go { width:100%; } .of-status { text-align:center; } }
+@media (prefers-reduced-motion:reduce) { .cb-enter .cb-card, .cb-enter .cb-head { animation:none; } .cb-leave .cb-card, .cb-leave .cb-head, .of-go, .of-pill, .of-in { transition:none; } }
 
 /* ---- "Meet Chief" callout beside the Chief button ---- */
 .chief-tip { position:fixed; right:20px; bottom:84px; z-index:31; width:min(360px, calc(100vw - 32px)); background:var(--card); border:1px solid rgba(247,235,221,.12); border-radius:16px; padding:16px 16px 14px; box-shadow:0 24px 60px rgba(0,0,0,0.54); animation:ctIn .45s cubic-bezier(.2,.8,.2,1) both; }
@@ -630,7 +614,7 @@ input:focus, select:focus, textarea:focus { outline:none; border-color:var(--pri
   .btn, .btn-ghost, .btn-danger { min-height:40px; }
   .btn.big { min-height:44px; }
   .tabbar button { min-height:44px; }
-  .side select, .chief input, .chat input, .cb-in { font-size:16px; }
+  .side select, .chief input, .chat input, .of-in { font-size:16px; }
   .bot-sw { min-height:40px; }
 }
 @media (max-width:480px) {
@@ -794,165 +778,211 @@ function loginView() {
     ${meta.demoLogin?'<button class="btn-ghost" type="button" data-act="demo">Explore the sample business</button><p class="small">Local or staging only. Opens a sample owner account. No password is shown.</p>':''}
   </form></div>`}`;
 }
-// ---------- Onboarding: Chief asks, the owner types ----------
-// This page has no question order and no field rules of its own. Every question and every check comes from
-// POST /api/clinic/onboard (lib/onboarding-chat.js, which uses lib/onboarding-rules.js). The server keeps the draft, so
-// closing the tab and coming back, on any device, asks the same question again.
+// ---------- Onboarding: one scrollable form (ONB-10) ----------
+// This page has no field rules of its own. Every check is window.OBRules (lib/onboarding-rules.js), and the server runs the same file again
+// on POST /api/clinic/profile, so a wrong answer can never get past the page. The answers live in `ob.v` and in sessionStorage, so a repaint,
+// an expired session or a refresh never loses what was typed. Industry wording (examples, "customers" / "patients") comes from the pack.
 const R = window.OBRules;
-let cb = null; // { msgs: [{ who: 'chief' | 'you', text, bad }], progress, busy, done, draft, started }
-function cbReset() { cb = null; }
+const OB_KEY = 'aaas_onb_form';
+const OB_FIELDS = ['industry', 'businessType', 'biz', 'hasWeb', 'web', 'locations', 'services', 'offers', 'audience', 'phone', 'address', 'hours', 'about', 'goal'];
+const OB_GOALS = ['New customers', 'Repeat customers', 'More reviews'];
+let ob = null; // { v: answers, busy, filling, found: { field: where it was read }, entered }
+function onbReset() { ob = null; try { sessionStorage.removeItem(OB_KEY); } catch (e) {} }
 // Chief only guesses the industry when the person came in on an industry page of their own (/Realestate, /clinic, …). /Aesthetic is the
 // door every sign-in and sign-up link uses (the landing page, password reset, Google), so it says nothing about what the person runs.
 const SIGN_IN_DOOR = '/aesthetic';
-function cbPackHint() { const ep = entryPack(); return ep && ep.id !== 'other' && String(ep.path || '').toLowerCase() !== SIGN_IN_DOOR ? ep.id : ''; }
-// "3 of 8": the count comes from Chief (the question script), not from this page
-function cbNo() { const p = cb.progress || { n: 1, of: 7 }; return Math.min(p.n, p.of) + ' of ' + p.of; }
-function cbPct() { if (cb.done) return 100; const p = cb.progress || { n: 1, of: 7 }; return Math.round(((p.n - 1) / p.of) * 100); }
-// Chief's lines come in runs: one bubble per turn with one avatar, the owner's answers sit between the runs.
-function cbMsgsHtml() {
-  const av = '<span class="cb-av sm" aria-hidden="true">C</span>';
-  const dots = '<span class="cb-dots" role="status" aria-label="Chief is typing"><i></i><i></i><i></i></span>';
-  const turns = [];
-  for (const m of cb.msgs) {
-    const last = turns[turns.length - 1];
-    if (m.who !== 'you' && last && last.chief) last.lines.push(m); else turns.push({ chief: m.who !== 'you', lines: [m] });
-  }
-  if (cb.busy) { const last = turns[turns.length - 1]; if (last && last.chief) last.typing = true; else turns.push({ chief: true, lines: [], typing: true }); }
-  const wasTyping = !!cb.typingOnly; // the last paint ended on a bubble that held only the typing dots
-  const html = turns.map((t) => {
-    if (!t.chief) { const m = t.lines[0]; return `<div class="cb-me${m.bad ? ' bad' : ''}${m.seen ? '' : ' cb-new'}">${esc(m.text)}</div>`; }
-    // a whole new turn rises in; a line added to a turn (or the first line replacing the typing dots) only fades in by itself
-    const fresh = t.lines.length ? t.lines.every((m) => !m.seen) && !wasTyping : !wasTyping;
-    // structure only, no wording: a line that ends in ? is the question, and the line right after it is the quiet hint
-    const lines = t.lines.map((m, j) => { const q = /\?\s*$/.test(m.text), h = j > 0 && /\?\s*$/.test(t.lines[j - 1].text); return `<span class="cb-t${q ? ' cb-q' : ''}${h ? ' cb-h' : ''}${m.seen ? '' : ' cb-new'}">${esc(m.text)}</span>`; }).join('');
-    return `<div class="cb-turn${fresh ? ' cb-new' : ''}">${av}<div class="cb-bub${t.lines.some((m) => m.bad) ? ' bad' : ''}">${lines}${t.typing ? dots : ''}</div></div>`;
-  }).join('');
-  cb.msgs.forEach((m) => { m.seen = true; }); // only a message that has just arrived animates in, a repaint never replays the old ones
-  const tail = turns[turns.length - 1]; cb.typingOnly = !!(tail && tail.typing && !tail.lines.length);
-  return html;
+function onbPackHint() { const ep = entryPack(); return ep && ep.id !== 'other' && String(ep.path || '').toLowerCase() !== SIGN_IN_DOOR ? ep.id : ''; }
+function onbLoad() {
+  if (ob) return ob;
+  let saved = {}; try { saved = JSON.parse(sessionStorage.getItem(OB_KEY) || '{}') || {}; } catch (e) {}
+  const v = {}; for (const k of OB_FIELDS) v[k] = typeof saved[k] === 'string' ? saved[k].slice(0, 600) : '';
+  if (!v.industry) v.industry = onbPackHint();
+  ob = { v, busy: false, filling: false, found: {}, entered: false };
+  return ob;
 }
-// Tap-to-answer shortcuts. They come from Chief (the script), and each one sends the text a person could have typed.
-function cbChipsHtml() {
-  const off = cb.busy || cb.done;
-  return (cb.replies || []).map((q, i) => `<button type="button" class="cb-chip" style="--i:${i}" data-cb-say="${esc(q.send)}" data-cb-label="${esc(q.label)}" ${off ? 'disabled' : ''}>${esc(q.label)}</button>`).join('');
+function onbSave() { try { sessionStorage.setItem(OB_KEY, JSON.stringify(ob.v)); } catch (e) {} }
+const onbPacks = () => (state && state.packs) || meta.packs || [];
+// The words that follow the industry: what the owner's people are called, and example answers. Never a branch on which industry it is.
+function onbWords() {
+  const other = ob.v.industry === 'other', p = onbPacks().find((x) => x.id === ob.v.industry), k = other ? R.kitFor(ob.v.businessType) : null;
+  const src = other ? { services: k.services, audience: k.audience, offers: k.offers } : ((p && p.suggest) || {});
+  return { who: other ? (k.who || 'customers') : ((p && p.labels && p.labels.who) || 'customers'), place: (!other && p && p.labels && p.labels.place) || 'business',
+    services: src.services || [], audience: src.audience || [], offers: src.offers || [] };
 }
-const cbCalm = () => !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
-// Repaints the conversation without rebuilding the page, so the box keeps focus and what was typed.
-function cbPaint() {
-  if (!cb) return;
-  const log = root.querySelector('#cbLog'); if (!log) return;
-  log.innerHTML = cbMsgsHtml();
-  // quick answers: the row eases open for new ones, and eases shut (then empties) when there are none
-  const chips = root.querySelector('#cbChips'), inner = chips && chips.firstElementChild, has = !!(cb.replies || []).length;
-  const rowMoves = !!chips && chips.classList.contains('open') !== has && !cbCalm();
-  if (inner) {
-    clearTimeout(cb.chipT);
-    if (has) inner.innerHTML = cbChipsHtml(); else cb.chipT = setTimeout(() => { if (cb && !(cb.replies || []).length) inner.innerHTML = ''; }, 420);
-    chips.classList.toggle('open', has); chips.inert = !has;
-  }
-  // stay on the newest line: ease to it, and keep hold of the bottom while the shortcut row (which shrinks the log) is moving
-  if (rowMoves) { const end = performance.now() + 460, hold = () => { if (!log.isConnected) return; log.scrollTop = log.scrollHeight; if (performance.now() < end) requestAnimationFrame(hold); }; requestAnimationFrame(hold); }
-  else { const calm = cbCalm(); requestAnimationFrame(() => { if (log.isConnected) log.scrollTo({ top: log.scrollHeight, behavior: calm ? 'auto' : 'smooth' }); }); }
-  const bar = root.querySelector('.cb-bar'); if (bar) { bar.setAttribute('aria-valuenow', String(cbPct())); bar.firstElementChild.style.width = cbPct() + '%'; }
-  const no = root.querySelector('[data-cb-no]'); if (no) { no.textContent = cb.done ? 'All set ✓' : 'Question ' + cbNo(); no.classList.toggle('ok', !!cb.done); }
-  const off = !!(cb.busy || cb.done);
-  const inp = root.querySelector('#cbIn'), btn = root.querySelector('.cb-form button[type="submit"]');
-  if (inp) { inp.disabled = off; inp.placeholder = cb.placeholder || 'Type your answer…'; if (!off && document.activeElement !== inp) inp.focus({ preventScroll: true }); }
-  if (btn) btn.disabled = off || !(inp && inp.value.trim()); // Send wakes up when there is something to send
-  root.querySelectorAll('[data-cb]').forEach((b) => { b.disabled = off; });
+const onbEg = (list) => (list && list.length ? 'e.g. ' + list.slice(0, 3).join(', ') : '');
+const ofVal = (k) => esc(ob.v[k] || '');
+const ofFoundText = (k) => (ob.found[k] ? 'Filled in from ' + ob.found[k] + '. Please check it looks right.' : '');
+// One question: label, control, an optional hint, and a place for its error.
+function ofField(k, label, control, o = {}) {
+  return `<div class="of-f" data-of="${k}"${o.hidden ? ' hidden' : ''}><label for="of-${k}">${label}${o.opt ? '<span class="of-opt">optional</span>' : ''}</label>${control}`
+    + `${o.hint ? `<p class="of-hint" data-of-hint="${k}">${o.hint}</p>` : ''}${o.found ? `<p class="of-found" data-of-found="${k}">${esc(ofFoundText(k))}</p>` : ''}<p class="of-err" data-of-err="${k}" role="alert"></p></div>`;
+}
+const ofInput = (k, ph, extra = '') => `<input class="of-in" id="of-${k}" name="${k}" type="text" value="${ofVal(k)}" placeholder="${esc(ph)}" ${extra}>`;
+const ofArea = (k, ph, extra = '') => `<textarea class="of-in" id="of-${k}" name="${k}" rows="2" placeholder="${esc(ph)}" ${extra}>${ofVal(k)}</textarea>`;
+function onbFormHtml() {
+  const w = onbWords(), v = ob.v, packs = onbPacks();
+  const industry = `<select class="of-in" id="of-industry" name="industry"><option value="">Choose one…</option>${packs.map((p) => `<option value="${esc(p.id)}"${p.id === v.industry ? ' selected' : ''}>${esc(p.title)}</option>`).join('')}</select>`;
+  const yn = (val, text) => `<label class="of-radio"><input type="radio" name="hasWeb" value="${val}"${v.hasWeb === val ? ' checked' : ''}>${text}</label>`;
+  const goals = OB_GOALS.map((g) => `<button type="button" class="of-pill${v.goal === g ? ' on' : ''}" data-of-goal="${esc(g)}">${esc(g)}</button>`).join('');
+  return `
+    <h1 class="of-title">Tell us about your business</h1>
+    <p class="of-lead">About 2 minutes. Only the first questions are needed, the rest are optional. You can change your answers later in Settings.</p>
+    <section class="of-sec" aria-label="About your business"><h2 class="of-h">About your business</h2>
+      ${ofField('industry', 'What kind of business do you run?', industry, { hint: 'This sets up your team, so choose the closest fit.' })}
+      ${ofField('businessType', 'What kind of business is it?', ofInput('businessType', 'e.g. bakery, pet clinic, CA firm', 'maxlength="40"'), { hidden: v.industry !== 'other' })}
+      ${ofField('biz', 'What is the name of your <span data-of-place>' + esc(w.place) + '</span>?', ofInput('biz', 'The name customers know you by', 'maxlength="60" autocomplete="off"'))}
+      ${ofField('locations', 'Which cities do you work in?', ofInput('locations', 'e.g. Hyderabad, Pune', 'autocomplete="off"'), { hint: 'Separate with commas. Short forms like Hyd are fine.' })}
+    </section>
+    <section class="of-sec" aria-label="Your website"><h2 class="of-h">Your website</h2>
+      <div class="of-f" data-of="hasWeb"><div class="of-q" id="of-hasWeb">Do you already have a website or Instagram page?<span class="of-opt">optional</span></div><div class="of-radios" role="radiogroup" aria-labelledby="of-hasWeb">${yn('yes', 'Yes')}${yn('no', 'No')}</div></div>
+      ${ofField('web', 'Your website or Instagram link', ofInput('web', 'www.yourbusiness.com or @yourpage', 'maxlength="120" inputmode="url" autocomplete="off"'), { hidden: v.hasWeb !== 'yes', opt: true })}
+      <div class="of-row"><button type="button" class="of-pill" data-of-fill>Fill in the rest for me</button></div>
+      <p class="of-hint" data-of-fillmsg role="status">I can read your link, or look your business up, and fill in what I find. You check it before anything is saved.</p>
+    </section>
+    <section class="of-sec" aria-label="What you offer"><h2 class="of-h">What you offer</h2>
+      ${ofField('services', 'What do you offer?', ofArea('services', onbEg(w.services) || 'Your main services', 'data-of-ph="services"'), { hint: 'Separate with commas.', found: true })}
+      ${ofField('offers', 'Do you run any offers for new <span data-of-who>' + esc(w.who) + '</span>?', ofInput('offers', onbEg(w.offers) || 'An offer in a few words', 'data-of-ph="offers"'), { opt: true })}
+      ${ofField('audience', 'Who are your best <span data-of-who>' + esc(w.who) + '</span>?', ofInput('audience', onbEg(w.audience) || 'Your best customers', 'data-of-ph="audience"'), { hint: 'Separate with commas.', found: true })}
+    </section>
+    <section class="of-sec" aria-label="How people reach you"><h2 class="of-h">How people reach you</h2>
+      ${ofField('phone', 'Business phone', ofInput('phone', '10-digit mobile number', 'inputmode="numeric" maxlength="16" autocomplete="off"'), { opt: true, found: true })}
+      ${ofField('address', 'Address', ofInput('address', 'Street and area', 'maxlength="120" autocomplete="off"'), { opt: true, found: true })}
+      ${ofField('hours', 'Opening hours', ofInput('hours', 'e.g. Mon to Sat, 9am to 7pm', 'maxlength="160" autocomplete="off"'), { opt: true, found: true })}
+    </section>
+    <section class="of-sec" aria-label="One last thing"><h2 class="of-h">One last thing</h2>
+      ${ofField('about', 'A line about your business', ofArea('about', 'What makes you special, in a sentence or two', 'maxlength="300"'), { opt: true, found: true })}
+      ${ofField('goal', 'What do you want more of right now?', ofInput('goal', 'Tap one below, or type your own', 'maxlength="80" autocomplete="off"') + `<div class="of-row" data-of-goals>${goals}</div>`, { opt: true })}
+    </section>`;
 }
 function profileView() {
-  if (!cb) { cb = { msgs: [], progress: { n: 1, of: 7 }, replies: [], busy: true, done: false, draft: '', started: false }; setTimeout(cbStart, 0); }
-  const ep = cbPackHint() ? entryPack() : null; // no industry name in the header unless the person came in on an industry page
-  const enter = !cb.entered; cb.entered = true; // the card rises in once, a later re-render never replays it
+  onbLoad();
+  const ep = onbPackHint() ? entryPack() : null; // no industry name in the header unless the person came in on an industry page
+  const enter = !ob.entered; ob.entered = true; // the card rises in once, a later re-render never replays it
   return `<div class="cb${enter ? ' cb-enter' : ''}">
     <header class="cb-head">
       <div class="brand"><img class="brand-logo" src="/brand/aidentify-logo.svg" alt="" width="36" height="36"><div><b class="brand-name"><span class="brand-ai">AI</span><span class="brand-rest">dentify</span></b><span>${esc(ep ? ep.title : 'Your AI team')}</span></div></div>
-      <p class="cb-foot">About 2 minutes · <button type="button" class="cb-link" data-act="go" data-screen="setup" data-wiz="call">Prefer a setup call?</button> · <button type="button" class="cb-link" data-act="logout">Sign out</button></p>
+      <p class="cb-foot"><button type="button" class="cb-link" data-act="go" data-screen="setup" data-wiz="call">Prefer a setup call?</button> · <button type="button" class="cb-link" data-act="logout">Sign out</button></p>
     </header>
     <main class="cb-main">
-      <section class="cb-card" aria-label="Set up your team with Chief">
-        <div class="cb-top"><div class="cb-who"><span class="cb-av" aria-hidden="true">C</span><div><b>Chief</b><br><small data-cb-no${cb.done ? ' class="ok"' : ''}>${cb.done ? 'All set ✓' : 'Question ' + cbNo()}</small></div></div>
-          <button type="button" class="cb-mini" data-cb="back">← Back</button><button type="button" class="cb-mini" data-cb="restart">Start over</button>
-          <div class="cb-bar" role="progressbar" aria-label="Setup progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${cbPct()}"><i style="width:${cbPct()}%"></i></div></div>
-        <div class="cb-log" id="cbLog" role="log" aria-live="polite">${cbMsgsHtml()}</div>
-        <div class="cb-chips${(cb.replies || []).length ? ' open' : ''}" id="cbChips" aria-label="Quick answers"${(cb.replies || []).length ? '' : ' inert'}><div class="cb-chips-in">${cbChipsHtml()}</div></div>
-        <form class="cb-form" data-act="onboard" autocomplete="off" novalidate>
-          <div class="cb-comp">
-            <input class="cb-in" id="cbIn" name="message" type="text" maxlength="500" enterkeyhint="send" aria-label="Your answer" placeholder="${esc(cb.placeholder || 'Type your answer…')}" value="${esc(cb.draft)}" ${cb.busy || cb.done ? 'disabled' : ''}>
-            <button class="cb-send" type="submit" aria-label="Send" title="Send" ${cb.busy || cb.done || !String(cb.draft || '').trim() ? 'disabled' : ''}><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg></button>
-          </div>
-        </form>
-      </section>
+      <form class="cb-card" data-act="onb-form" autocomplete="off" novalidate aria-label="Set up your team">
+        <div class="of-scroll" id="ofScroll">${onbFormHtml()}</div>
+        <div class="of-bar"><button class="of-go" type="submit" data-of-go>Go to my dashboard →</button><p class="of-status" data-of-status role="status">Nothing is sent to anyone until you approve it.</p></div>
+      </form>
     </main>
   </div>`;
 }
-// Chief's reply is shown one line at a time, with the typing dots in between, so it reads like a person answering.
-// The composer, the shortcuts and the focus only come back once the last line is in. A click on the conversation (or
-// prefers-reduced-motion) shows everything at once.
-function cbApply(r) {
-  if (!cb) return;
-  const me = cb, lines = (Array.isArray(r.say) ? r.say : []).map(String);
-  me.progress = r.progress || me.progress; cbPaint(); // the bar eases forward while Chief is typing
-  const land = () => {
-    if (cb !== me) return;
-    me.skip = null; cb.placeholder = r.placeholder || ''; cb.replies = Array.isArray(r.replies) ? r.replies : [];
-    cb.busy = false;
-    if (r.done && r.clinic) { cb.done = true; cbPaint(); cbLeave(r.clinic); return; }
-    cbPaint();
-  };
-  const gap = lines.map((t, i) => (i ? Math.min(700, 280 + t.length * 5) : 300));
-  const total = gap.reduce((a, b) => a + b, 0), k = total > 1700 ? 1700 / total : 1; // a long reply never keeps the owner waiting
-  let i = 0, timer = 0;
-  const step = () => {
-    if (cb !== me) return;
-    if (i < lines.length) cb.msgs.push({ who: 'chief', text: lines[i++] });
-    if (i >= lines.length) { land(); return; }
-    cbPaint(); timer = setTimeout(step, gap[i] * k);
-  };
-  if (!lines.length || cbCalm()) { for (const t of lines) me.msgs.push({ who: 'chief', text: t }); land(); return; }
-  me.skip = () => { clearTimeout(timer); while (i < lines.length) me.msgs.push({ who: 'chief', text: lines[i++] }); land(); };
-  timer = setTimeout(step, gap[0] * k);
+// ---- changing the page in place (a full render would drop focus and the scroll position) ----
+const onbCalm = () => !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+const onbQ = (sel) => root.querySelector(sel);
+function onbApplyWords() {
+  const w = onbWords(), v = ob.v;
+  root.querySelectorAll('[data-of-who]').forEach((n) => { n.textContent = w.who; });
+  root.querySelectorAll('[data-of-place]').forEach((n) => { n.textContent = w.place; });
+  for (const [k, def] of [['services', 'Your main services'], ['offers', 'An offer in a few words'], ['audience', 'Your best customers']]) { const n = onbQ(`[data-of-ph="${k}"]`); if (n) n.placeholder = onbEg(w[k]) || def; }
+  const bt = onbQ('[data-of="businessType"]'); if (bt) bt.hidden = v.industry !== 'other';
+  const web = onbQ('[data-of="web"]'); if (web) web.hidden = v.hasWeb !== 'yes';
 }
-// "All set ✓" shows for a moment, then the card eases out before the dashboard replaces it.
-function cbLeave(clinic) {
-  const me = cb;
-  setTimeout(() => {
-    if (cb !== me) return;
-    const stage = root.querySelector('.cb'); if (stage && !cbCalm()) stage.classList.add('cb-leave');
-    setTimeout(() => { if (cb === me) cbFinish(clinic); }, cbCalm() ? 0 : 340);
-  }, 1100);
+function onbGoalPills() { root.querySelectorAll('[data-of-goal]').forEach((b) => b.classList.toggle('on', b.dataset.ofGoal === ob.v.goal)); }
+// Put every saved answer back into its box (after "Fill in the rest for me" or a suggested fix).
+function onbSync() {
+  root.querySelectorAll('form[data-act="onb-form"] [name]').forEach((el) => {
+    if (!OB_FIELDS.includes(el.name)) return;
+    if (el.type === 'radio') el.checked = ob.v[el.name] === el.value; else if (el.value !== ob.v[el.name]) el.value = ob.v[el.name];
+  });
+  root.querySelectorAll('[data-of-found]').forEach((n) => { n.textContent = ofFoundText(n.dataset.ofFound); });
+  onbApplyWords(); onbGoalPills();
 }
-function cbFinish(clinic) {
-  state = clinic; syncPath(); cb = null; freshSignIn = false;
+function onbClearErr(k) { const f = onbQ(`[data-of="${k}"]`), e = onbQ(`[data-of-err="${k}"]`); if (f) f.classList.remove('of-bad'); if (e) e.textContent = ''; const i = onbQ(`[name="${k}"]`); if (i) i.removeAttribute('aria-invalid'); onbStatus(''); }
+function onbStatus(text, kind) { const s = onbQ('[data-of-status]'); if (!s) return; s.textContent = text || 'Nothing is sent to anyone until you approve it.'; s.className = 'of-status' + (kind ? ' ' + kind : ''); }
+function onbShowErrors(errs) {
+  root.querySelectorAll('.of-bad').forEach((f) => f.classList.remove('of-bad'));
+  root.querySelectorAll('[data-of-err]').forEach((e) => { e.textContent = ''; });
+  let first = null;
+  for (const [k, msg] of Object.entries(errs)) {
+    const f = onbQ(`[data-of="${k}"]`), e = onbQ(`[data-of-err="${k}"]`), i = onbQ(`[name="${k}"]`);
+    if (!f || !e) continue;
+    f.classList.add('of-bad'); e.textContent = msg; if (i) i.setAttribute('aria-invalid', 'true');
+    if (!first) first = { f, i };
+  }
+  if (first) { first.f.scrollIntoView({ block: 'center', behavior: onbCalm() ? 'auto' : 'smooth' }); if (first.i && first.i.focus) first.i.focus({ preventScroll: true }); }
+}
+// "Hydrabad" is probably Hyderabad: ask, never change it silently.
+function onbCityHint() {
+  const el = onbQ('[data-of-hint="locations"]'); if (!el || !ob) return;
+  let fix = null;
+  for (const c of R.split(ob.v.locations)) { const r = R.resolveCity(c); if (r.kind === 'confirm') { fix = { from: c, to: r.value }; break; } }
+  const sig = fix ? fix.from + '>' + fix.to : ''; if ((el.dataset.fix || '') === sig && el.innerHTML) return; // clicking the suggestion blurs the box first: do not swap the button out from under the click
+  el.dataset.fix = sig;
+  el.innerHTML = fix ? `Did you mean ${esc(fix.to)}? <button type="button" class="of-pill of-fix" data-of-from="${esc(fix.from)}" data-of-to="${esc(fix.to)}">Yes, use ${esc(fix.to)}</button>` : 'Separate with commas. Short forms like Hyd are fine.';
+}
+// ---- checking and saving ----
+// Same rules as the server. Returns the answers to save, or one message per question that needs another look.
+function onbCheck() {
+  const v = ob.v, errs = {}, p = { final: true, role: v.industry };
+  const take = (k, r, into) => { if (r.ok) p[into || k] = r.value; else errs[k] = r.message; };
+  if (!onbPacks().some((x) => x.id === v.industry)) errs.industry = R.MSG.role;
+  if (v.industry === 'other') take('businessType', R.businessType(v.businessType));
+  take('biz', R.bizName(v.biz));
+  take('locations', R.list('location', v.locations, { required: true }));
+  take('services', R.list('services', v.services, { required: true, role: v.industry }));
+  take('audience', R.list('audience', v.audience, { required: true }));
+  take('offers', R.list('offers', v.offers, { role: v.industry }));
+  if (v.hasWeb === 'yes' && R.clean(v.web)) take('web', R.website(v.web), 'website');
+  if (R.clean(v.phone)) take('phone', R.phone10(v.phone, 'Business phone'));
+  if (R.clean(v.address)) p.address = R.clean(v.address).slice(0, 120);
+  for (const [k, fn] of [['hours', R.hours], ['about', R.about], ['goal', R.goal]]) if (R.clean(v[k])) take(k, fn(v[k]));
+  return { errs, payload: p };
+}
+const ONB_SERVER_FIELD = { website: 'web' };
+async function onbSubmit() {
+  if (!ob || ob.busy) return;
+  const { errs, payload } = onbCheck();
+  onbShowErrors(errs);
+  if (Object.keys(errs).length) { onbStatus('Please look at the marked answers.', 'bad'); return; }
+  ob.busy = true; const go = onbQ('[data-of-go]'); if (go) go.disabled = true; onbStatus('Setting up your team…');
+  try {
+    await api('/api/clinic/profile', payload); // the same two saves the chat made: the answers, then the industry (which builds the team)
+    const clinic = await api('/api/clinic/role', { role: payload.role });
+    const me = ob; onbStatus('All set ✓', 'ok');
+    setTimeout(() => {
+      if (ob !== me) return;
+      const stage = onbQ('.cb'); if (stage && !onbCalm()) stage.classList.add('cb-leave');
+      setTimeout(() => { if (ob === me) onbFinish(clinic); }, onbCalm() ? 0 : 340);
+    }, 500);
+  } catch (e) {
+    if (!token) { render(); return; } // the session ended: the sign-in page shows, and the answers are still saved in this tab
+    ob.busy = false; const g = onbQ('[data-of-go]'); if (g) g.disabled = false;
+    const mapped = {}; for (const [k, m] of Object.entries(e.fields || {})) mapped[ONB_SERVER_FIELD[k] || k] = m;
+    if (Object.keys(mapped).some((k) => onbQ(`[data-of-err="${k}"]`))) onbShowErrors(mapped);
+    onbStatus(e.message || 'That did not work. Please try again.', 'bad');
+  }
+}
+function onbFinish(clinic) {
+  state = clinic; syncPath(); onbReset(); freshSignIn = false;
   advanced = true; botMode = false; screen = 'dash'; setView('advanced'); chiefTipNow = true; tourAt = 0;
   flash((state.roleTitle || 'Team') + ' team is ready.'); render();
 }
-async function cbStart() {
-  if (!cb || cb.started) return;
-  cb.started = true; cb.busy = true; cbPaint();
-  try { cbApply(await api('/api/clinic/onboard', { message: '', pack: cbPackHint() })); }
-  catch (e) {
-    if (!token) { render(); return; }
-    cb.started = false; cb.busy = false; cb.msgs.push({ who: 'chief', text: 'I could not start just now (' + e.message + '). Type anything to try again.', bad: true }); cbPaint();
-  }
-}
-async function cbSend(text, shown) {
-  if (!cb || cb.busy || cb.done) return;
-  const prev = cb.replies; // the shortcuts ease away while Chief answers, and come back if the answer never arrives
-  cb.msgs.push({ who: 'you', text: shown || text }); cb.busy = true; cb.replies = []; cbPaint();
-  try { cbApply(await api('/api/clinic/onboard', { message: text, pack: cbPackHint() })); }
-  catch (e) {
-    if (!token) { render(); return; }
-    cb.busy = false; cb.replies = prev; cb.msgs.push({ who: 'chief', text: 'I could not save that (' + e.message + '). Please try again.', bad: true }); cbPaint();
-  }
-}
-async function cbSubmit(el) {
-  if (!cb || cb.busy || cb.done) return;
-  const text = String(new FormData(el).get('message') || '').trim();
-  if (!text) return;
-  cb.draft = ''; const inp = root.querySelector('#cbIn'); if (inp) inp.value = '';
-  await cbSend(text);
+// "Fill in the rest for me": read the link and/or look the business up, then put what was found into EMPTY boxes only. Nothing is saved yet.
+async function onbFill() {
+  if (!ob || ob.busy || ob.filling) return;
+  const v = ob.v, msg = onbQ('[data-of-fillmsg]'), btn = onbQ('[data-of-fill]');
+  const link = v.hasWeb === 'yes' ? R.clean(v.web) : '', city = R.split(v.locations)[0] || '';
+  if (!link && !(R.clean(v.biz) && city)) { msg.textContent = 'Add your website link, or your business name and a city, and I will look it up.'; return; }
+  if (link) { const w = R.website(link); if (!w.ok) { onbShowErrors({ web: w.message }); return; } }
+  ob.filling = true; if (btn) btn.disabled = true; msg.textContent = 'Having a look…';
+  try {
+    const r = await api('/api/clinic/onboard/prefill', { website: link, biz: v.biz, city, industry: v.industry });
+    const f = r.facts || {}, s = r.sources || {}, FROM = { website: 'your website', instagram: 'Instagram', google: 'Google' };
+    let n = 0;
+    const put = (k, val) => { if (!val || R.clean(ob.v[k])) return; ob.v[k] = val; ob.found[k] = FROM[s[k]] || 'the web'; n++; };
+    put('services', (f.services || []).join(', ')); put('audience', (f.audience || []).join(', '));
+    put('phone', f.phone ? String(f.phone) : ''); put('address', f.address); put('hours', f.hours); put('about', f.about);
+    if (f.website && !R.clean(ob.v.web)) { ob.v.web = f.website; ob.v.hasWeb = 'yes'; }
+    onbSave(); onbSync();
+    msg.textContent = n ? 'Filled in ' + n + (n === 1 ? ' answer' : ' answers') + '. Please check them, then change anything that is not right.'
+      : r.off ? 'Auto-fill is not available right now. Please type your answers.' : 'I could not read anything useful from that. Please type your answers.';
+  } catch (e) { if (!token) { render(); return; } msg.textContent = e.message || 'I could not look that up. Please type your answers.'; }
+  finally { if (ob) ob.filling = false; const b = onbQ('[data-of-fill]'); if (b) b.disabled = false; }
 }
 function setupView() {
   const packs = (state && state.packs) || meta.packs || [];
@@ -2996,7 +3026,7 @@ async function act(name, el) {
     }
     if (name === 'go') { if (el.dataset.screen === 'setup') wiz = el.dataset.wiz || 1; if (el.dataset.f) { leadFilter = el.dataset.f; if (el.dataset.f === 'open') enqFilter = 'open'; } /* a Dashboard tile opens its own list */ botMode = false; advanced = true; writeAdvanced(true); go(el.dataset.screen, el.dataset.tab); return; }
     if (name === 'chat-toggle') { chatOpen = !chatOpen; render(); return; }
-    if (name === 'logout') { profileLive = null; cbReset(); dropBot(); integ = null; tourAt = -1; modal = null; notice = ''; err = ''; if (token) fetch('/api/auth/logout', { method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + token }, body: '{}' }).catch(() => {}); try { sessionStorage.removeItem('aaas_view'); sessionStorage.removeItem('aaas_tabs'); sessionStorage.setItem('aaas_link', (state && state.rolePath) || '/clinic'); } catch (e) {} history.replaceState(null, '', (state && state.rolePath) || '/clinic'); document.title = 'AIdentify · ' + ((state && state.roleTitle) || 'Sign in'); botMode = false; miniOpen = false; dropMini(); token = ''; localStorage.removeItem('aaas_clinic_token'); state = null; screen = 'login'; skipProfile = false; render(); return; }
+    if (name === 'logout') { profileLive = null; onbReset(); dropBot(); integ = null; tourAt = -1; modal = null; notice = ''; err = ''; if (token) fetch('/api/auth/logout', { method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + token }, body: '{}' }).catch(() => {}); try { sessionStorage.removeItem('aaas_view'); sessionStorage.removeItem('aaas_tabs'); sessionStorage.setItem('aaas_link', (state && state.rolePath) || '/clinic'); } catch (e) {} history.replaceState(null, '', (state && state.rolePath) || '/clinic'); document.title = 'AIdentify · ' + ((state && state.roleTitle) || 'Sign in'); botMode = false; miniOpen = false; dropMini(); token = ''; localStorage.removeItem('aaas_clinic_token'); state = null; screen = 'login'; skipProfile = false; render(); return; }
     if (name === 'auth') {
       const f = Object.fromEntries(new FormData(el).entries());
       if (mode === 'create') {
@@ -3011,7 +3041,7 @@ async function act(name, el) {
         render(); const pw = document.getElementById('auth-password'); if (pw) pw.focus(); return;
       }
       const d = await api('/api/auth/login', { email: f.email, password: f.password });
-      token = d.token; localStorage.setItem('aaas_clinic_token', token); freshSignIn = true; err = ''; notice = ''; authEmail = ''; skipProfile = false; cbReset();
+      token = d.token; localStorage.setItem('aaas_clinic_token', token); freshSignIn = true; err = ''; notice = ''; authEmail = ''; skipProfile = false; onbReset();
       await reload(); if (state && state.role) { screen = 'dash'; applyBot(); if (tourDue()) tourAt = 0; render(); } return;
     }
     if (name === 'demo') {
@@ -3050,7 +3080,7 @@ async function act(name, el) {
       if (state) state.setupCall = r.setupCall; else state = { setupCall: r.setupCall };
       flash('Setup call saved. Nothing was emailed.'); render(); return;
     }
-    if (name === 'onboard') { await cbSubmit(el); return; }
+    if (name === 'onb-form') { await onbSubmit(); return; }
     if (name === 'plan') { const r = await api('/api/clinic/plan', { plan: el.dataset.plan }); flash(r.message || 'Done. No card was charged.'); creditsLive = null; await reload(); return; }
     if (name === 'credits-open') { go('settings', 'usage'); return; }
     if (name === 'credits-request') {
@@ -3227,7 +3257,7 @@ async function act(name, el) {
       if (confirm !== 'delete my data') throw new Error('Type “delete my data” in the box to confirm.');
       if (!window.confirm('Delete all your business records?\n\nThis removes every lead, ' + (Lb().who || 'customer') + ', booking, invoice, draft, catalogue item and your booking form from this account. It cannot be undone.\n\nYour sign-in stays. Download your data first if you need a copy.')) { flash('Nothing was deleted.'); return; }
       await api('/api/clinic/data/delete', { confirm });
-      cbReset(); usageLive = null;
+      onbReset(); usageLive = null;
       flash('Records deleted. Your sign-in is still here.');
       skipProfile = false; await reload(); return;
     }
@@ -3238,7 +3268,7 @@ async function act(name, el) {
       if (!window.confirm('Delete this account and everything in it? This cannot be undone.')) { flash('Nothing was deleted.'); return; }
       await api('/api/auth/delete', password !== null ? { password } : { confirm_email: String(confirmEmail).trim() });
       profileLive = null;
-      token = ''; localStorage.removeItem('aaas_clinic_token'); state = null; screen = 'login'; cbReset(); dropBot(); integ = null; mode = 'signin'; notice = 'Your account and its data were deleted.';
+      token = ''; localStorage.removeItem('aaas_clinic_token'); state = null; screen = 'login'; onbReset(); dropBot(); integ = null; mode = 'signin'; notice = 'Your account and its data were deleted.';
       flash('Account deleted.'); render(); return;
     }
     else if (name === 'csv') {
@@ -3270,23 +3300,24 @@ async function act(name, el) {
 }
 root.addEventListener('change', (e) => { const t = e.target; if (t && t.matches && t.matches('[data-crm-filter]')) { ACT.filter = t.value; render(); } });
 root.addEventListener('input', (e) => { const t = e.target; if (t && t.matches && t.matches('[data-crm-q]')) { crmQ = t.value; const pos = t.selectionStart; render(); const n = root.querySelector('[data-crm-q]'); if (n) { n.focus(); n.setSelectionRange(pos, pos); } } });
-// ---- onboarding (Chief chat): the form submits through act('onboard'); these two cover Back / Start over and the draft ----
-root.addEventListener('click', (e) => {
-  const b = e.target.closest && e.target.closest('[data-cb]');
-  if (!b || !cb || cb.busy) return;
-  cbSend(b.dataset.cb === 'back' ? 'back' : 'start over');
-});
-root.addEventListener('click', (e) => {
-  const q = e.target.closest && e.target.closest('[data-cb-say]');
-  if (!q || !cb || cb.busy || cb.done) return;
-  cbSend(q.dataset.cbSay, q.dataset.cbLabel);
-});
+// ---- onboarding form (ONB-10): the form submits through act('onb-form'); these cover typing, the goal pills, the city fix and auto-fill ----
 root.addEventListener('input', (e) => {
-  if (!e.target || e.target.id !== 'cbIn' || !cb) return;
-  cb.draft = e.target.value;
-  const send = root.querySelector('.cb-send'); if (send) send.disabled = !!(cb.busy || cb.done || !cb.draft.trim()); // no repaint, so focus and caret stay put
+  const t = e.target;
+  if (!ob || !t || !t.closest || !t.closest('form[data-act="onb-form"]') || !OB_FIELDS.includes(t.name)) return;
+  if (t.type === 'radio' && !t.checked) return;
+  ob.v[t.name] = t.value; onbSave(); onbClearErr(t.name); // no repaint, so focus and caret stay put
+  if (t.name === 'industry' || t.name === 'businessType' || t.name === 'hasWeb') onbApplyWords();
+  if (t.name === 'goal') onbGoalPills();
 });
-root.addEventListener('click', (e) => { if (cb && cb.skip && e.target.closest && e.target.closest('#cbLog')) cb.skip(); }); // tap the conversation to skip the pacing
+root.addEventListener('change', (e) => { if (ob && e.target && e.target.name === 'locations') onbCityHint(); });
+root.addEventListener('click', (e) => {
+  const t = e.target.closest && e.target.closest('[data-of-goal],[data-of-fill],[data-of-from]');
+  if (!t || !ob) return;
+  if (t.dataset.ofGoal !== undefined) { ob.v.goal = ob.v.goal === t.dataset.ofGoal ? '' : t.dataset.ofGoal; onbSave(); onbClearErr('goal'); onbSync(); return; }
+  if (t.dataset.ofFill !== undefined) { onbFill(); return; }
+  const parts = R.split(ob.v.locations).map((c) => (c === t.dataset.ofFrom ? t.dataset.ofTo : c)); // the suggested city replaces what was typed
+  ob.v.locations = parts.join(', '); onbSave(); onbSync(); onbCityHint();
+});
 // Browser Back / Forward: move between onboarding steps or dashboard screens. It never drops to the sign-in page
 // while the session is alive.
 window.addEventListener('popstate', (e) => {
