@@ -15,6 +15,7 @@ for (const p of PAGES) {
 for (const p of ASSETS) fs.copyFileSync(p, `${OUT}/${p}`);
 fs.copyFileSync('lib/onboarding-rules.js', `${OUT}/onboarding-rules.js`); // the onboarding page loads the same rules the server enforces
 fs.copyFileSync('lib/chief-mascot-client.js', `${OUT}/chief-mascot.js`); // Chief's face: the owner app and the Chief chat load this one file
+fs.copyFileSync('lib/home-meerkats-client.js', `${OUT}/home-meerkats.js`); // the meerkat crew on the home page
 // one clinic page per industry (/Realestate, /Institute, …), generated from the packs so new packs get a URL too
 const { PACK_PATHS } = await import('../lib/clinic-packs.js');
 for (const p of Object.values(PACK_PATHS)) if (p !== '/clinic') { fs.mkdirSync(`${OUT}${p}`, { recursive: true }); fs.copyFileSync('clinic.html', `${OUT}${p}/index.html`); }
