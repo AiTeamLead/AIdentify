@@ -56,8 +56,11 @@ test('UI-16.1: every meerkat draws blinkable eyes, is decorative, and loads noth
     assert.equal(/class="mk-prop mk-pencil"/.test(h), m.prop === 'pencil', m.id + ' pencil');
     assert.equal(/class="mk-prop mk-hand"/.test(h), m.prop === 'cheek' || m.prop === 'chin', m.id + ' hand');
   }
-  assert.match(H.html(H.CAST.find((m) => m.lead)), /class="mk-brows"/, 'only the lead is worried');
-  assert.equal(H.CAST.filter((m) => /class="mk-brows"/.test(H.html(m))).length, 1);
+  // the crew is the Chief icon repeated: its traced shapes, byte for byte
+  const chief = fs.readFileSync(new URL('../lib/chief-mascot-client.js', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
+  const mine = fs.readFileSync(FILE, 'utf8').replace(/\r\n/g, '\n');
+  const block = chief.match(/  var D = \{[\s\S]*?\n  \};\n/)[0];
+  assert.ok(mine.includes(block), 'home-meerkats-client.js carries the same traced shapes as chief-mascot-client.js');
   assert.match(H.html(H.CAST[1], { crop: true }), /viewBox="[^"]*"/, 'a cropped bust for the peekers');
   assert.notEqual(H.html(H.CAST[1], { crop: true }), H.html(H.CAST[1]));
 });
