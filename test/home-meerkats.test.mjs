@@ -217,3 +217,82 @@ test('UI-16.2 in a real browser: a crew that starts below the screen rises soon 
     await ctx.close();
   } finally { await browser.close(); await s.stop(); }
 });
+
+// ---------- UI-16.3: single meerkats that rise above the later sections ----------
+test('UI-16.3: the peeker table names real cast members (never the lead), alternates sides, and keeps two for phones', () => {
+  assert.equal(H.PEEK.length, 4);
+  assert.equal(new Set(H.PEEK.map((p) => p.host)).size, 4, 'one peeker per section');
+  for (const p of H.PEEK) {
+    const m = H.CAST.find((x) => x.id === p.id);
+    assert.ok(m, p.id + ' is in the cast');
+    assert.ok(!m.lead, 'only the lead follows the cursor, and it lives in the hero');
+    assert.ok(p.side === 'l' || p.side === 'r');
+    assert.match(p.host, /^#[\w-]+$/);
+  }
+  assert.ok(H.PEEK.every((p, i) => i === 0 || p.side !== H.PEEK[i - 1].side), 'sides alternate down the page');
+  assert.equal(H.PEEK.filter((p) => p.sm).length, 2, 'two on phones');
+  assert.ok(new Set(H.PEEK.map((p) => p.id)).size >= 3, 'different characters');
+  const h = H.html(H.CAST[1], { crop: true, gaze: 'left' });
+  assert.match(h, /data-row="1"/, 'a single peeker is drawn in the front colours');
+  assert.match(h, /data-gaze="left"/, 'and starts out looking towards the page');
+  assert.match(H.CSS, /\.mk-peek:not\(\.up\) \.mk-in \{ opacity: 0; \}/, 'hidden until it is seen');
+});
+
+const hostsOnPage = (page) => page.evaluate(() => window.HomeMeerkats.PEEK.map((p) => p.host).filter((q) => document.querySelector(q)));
+
+test('UI-16.3 in a real browser: a peeker rises when its section scrolls into view, then blinks; nothing runs once it is out of view', homeTest, async () => {
+  const s = await startServer({ RATE_LIMIT: 'off' });
+  const browser = await pw.chromium.launch({ executablePath: EXE });
+  try {
+    const { ctx, page, errors } = await openHome(s, browser);
+    const hosts = await hostsOnPage(page);
+    assert.ok(hosts.length >= 1, 'at least the pricing section exists on every version of the page: ' + hosts);
+    for (const q of hosts) assert.equal(await page.locator(q + ' .mk-peek').count(), 1, q + ' has exactly one peeker');
+    const q = hosts[hosts.length - 1];
+    const op = () => page.evaluate((sel) => { const e = document.querySelector(sel + ' .mk-peek'); return { up: e.classList.contains('up'), opacity: getComputedStyle(e.querySelector('.mk-in')).opacity, blinks: +e.querySelector('.mk').dataset.blinks, aria: e.closest('[aria-hidden]') !== null || e.getAttribute('aria-hidden') }; }, q);
+    const first = await op();
+    assert.equal(first.up, false, 'not risen before it is seen');
+    assert.equal(first.opacity, '0');
+    await page.evaluate((sel) => window.scrollTo({ top: document.querySelector(sel).getBoundingClientRect().top + scrollY - 80, behavior: 'instant' }), q); // the page smooth-scrolls by default; jump instead
+    await page.waitForFunction((sel) => { const e = document.querySelector(sel + ' .mk-peek'); return e.classList.contains('up') && getComputedStyle(e.querySelector('.mk-in')).opacity === '1'; }, q, { timeout: 2500 });
+    const seen = await op(); assert.ok(seen.aria, 'decorative');
+    await page.waitForFunction((a) => +document.querySelector(a.sel + ' .mk-peek .mk').dataset.blinks > a.n, { sel: q, n: seen.blinks }, { timeout: 9000 }); // it blinks (delay <= 6.5 s)
+    // out of view: it stops
+    await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' })); await page.waitForTimeout(900);
+    const a = await op(); await page.waitForTimeout(7500); const b = await op();
+    assert.equal(b.blinks, a.blinks, 'no blinking while nobody can see it');
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  } finally { await browser.close(); await s.stop(); }
+});
+
+test('UI-16.3 in a real browser: peekers never cover text, are not clickable, and keep two on a phone', homeTest, async () => {
+  const s = await startServer({ RATE_LIMIT: 'off' });
+  const browser = await pw.chromium.launch({ executablePath: EXE });
+  try {
+    for (const [w, h, touch] of [[1280, 900, false], [390, 844, true]]) {
+      const { ctx, page } = await openHome(s, browser, { viewport: { width: w, height: h }, touch });
+      const r = await page.evaluate(() => {
+        const out = [];
+        for (const e of document.querySelectorAll('.mk-peek')) {
+          const host = e.parentElement, pr = e.getBoundingClientRect() , hr = host.getBoundingClientRect();
+          const shown = getComputedStyle(e).display !== 'none';
+          // the first text block inside the host (label or heading): the peeker must end above it
+          const t = [...host.querySelectorAll('.kick, h2, .eyebrow, .lead, p')].find((x) => !e.contains(x) && x.getBoundingClientRect().height > 0);
+          const tr = t ? t.getBoundingClientRect() : null;
+          out.push({ host: host.id, shown, pe: getComputedStyle(e).pointerEvents, bottom: pr.bottom, textTop: tr ? tr.top : null, left: pr.left, right: pr.right, vw: innerWidth });
+        }
+        return { out, sw: document.documentElement.scrollWidth };
+      });
+      assert.ok(r.out.length >= 1, `${w}: there are peekers`);
+      assert.ok(r.sw <= w, `${w}: no sideways scroll`);
+      assert.equal(r.out.filter((p) => p.shown).length, w <= 600 ? Math.min(2, r.out.length) : r.out.length, `${w}: ${w <= 600 ? 'two' : 'all'} peekers shown`);
+      for (const p of r.out.filter((x) => x.shown)) {
+        assert.equal(p.pe, 'none', p.host + ' never blocks a click');
+        if (p.textTop != null) assert.ok(p.bottom <= p.textTop + 2, `${w} ${p.host}: peeker bottom ${p.bottom} ends above the text at ${p.textTop}`);
+        assert.ok(p.left >= -1 && p.right <= p.vw + 1, `${w} ${p.host}: inside the page width`);
+      }
+      await ctx.close();
+    }
+  } finally { await browser.close(); await s.stop(); }
+});
