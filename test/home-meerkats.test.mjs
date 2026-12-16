@@ -51,27 +51,26 @@ test('UI-16.1: every meerkat draws blinkable eyes, is decorative, and loads noth
     assert.match(h, /class="mk-head"/);
     assert.match(h, /class="mk-body"/);
     assert.match(h, new RegExp('data-id="' + m.id + '"'));
-    assert.doesNotMatch(h, /<image|<script|src=|on\w+=/i, m.id + ' draws only inline shapes');
-    assert.doesNotMatch(h.replace(/href="#mk-[\w-]+"/g, ''), /href=/i, m.id + ' only <use>s the shared fur, never a file');
-    for (const [, id] of h.matchAll(/href="#(mk-[\w-]+)"/g)) assert.ok(H.DEFS.includes('id="' + id + '"'), m.id + ' uses the shared ' + id);
-    assert.ok((h.match(/href="#mk-fringe-/g) || []).length === 2 && (h.match(/href="#mk-fur-/g) || []).length === 2, m.id + ' has fur strands inside and a fuzzy fringe around');
-    assert.doesNotMatch(h.replace(/url\(#mk-[\w-]+\)/g, ''), /url\(/, m.id + ' only points at the shared gradients, never outside');
+    assert.doesNotMatch(h, /<image|<script|href=|src=|on\w+=/i, m.id + ' draws only inline shapes');
+    assert.doesNotMatch(h.replace(/url\(#mk-[\w-]+\)/g, ''), /url\(/, m.id + ' only points at the shared glow, never outside');
     for (const [, id] of h.matchAll(/url\(#(mk-[\w-]+)\)/g)) assert.ok(H.DEFS.includes('id="' + id + '"'), m.id + ' uses ' + id + ', which the shared defs define');
-    assert.equal((h.match(/class="mk-patch"/g) || []).length, 2, m.id + ' dark eye patches (the real marking)');
+    assert.equal((h.match(/class="mk-patch"/g) || []).length, 2, m.id + ' orange patches round the eyes (the design)');
     assert.equal((h.match(/class="mk-glint"/g) || []).length, 2, m.id + ' a highlight in each eye');
-    assert.match(h, /class="mk-rim"/, m.id + ' is rim-lit by the horizon');
+    assert.match(h, /class="mk-smile"/, m.id + ' smiles');
+    assert.match(h, /class="mk-wh"/, m.id + ' has whiskers');
     assert.equal(/class="mk-prop mk-hat"/.test(h), m.prop === 'hat', m.id + ' hat');
     assert.equal(/class="mk-prop mk-pencil"/.test(h), m.prop === 'pencil', m.id + ' pencil');
     assert.equal(/class="mk-prop mk-hand"/.test(h), m.prop === 'cheek' || m.prop === 'chin', m.id + ' hand');
   }
-  // lifelike by paint: shared gradients and a hair pattern, defined once, and no filter anywhere
+  // the look: flat, with the reference palette (golden head, deep-orange body, soft cream), and no filter, image or fur texture
   assert.match(H.DEFS, /^<svg[^>]*id="mk-defs"[^>]*aria-hidden="true"/);
-  assert.ok((H.DEFS.match(/<linearGradient/g) || []).length >= 6, 'fur gradients for the depth rows');
-  for (const id of ['mk-fur-head', 'mk-fur-torso', 'mk-fringe-head', 'mk-fringe-torso']) assert.match(H.DEFS, new RegExp('<g id="' + id + '">(?:<path class="f[a-z]" d="M[^"]+"/>){3,}'), id + ' is a bundle of hair strokes in several tones');
-  assert.ok((H.DEFS.match(/q-?[\d.]+ -?[\d.]+ -?[\d.]+ -?[\d.]+/g) || []).length > 600, 'hundreds of individual strands');
-  assert.match(H.DEFS, /<clipPath id="mk-clip-head">/, 'strands stay inside the body');
-  assert.doesNotMatch(H.DEFS, /<filter|<image|href=/, 'no filters, nothing loaded');
-  assert.ok(H.DEFS.length < 80000, 'the shared fur stays small: ' + H.DEFS.length);
+  assert.ok((H.DEFS.match(/<linearGradient/g) || []).length >= 2, 'the ember glow gradients');
+  assert.doesNotMatch(H.DEFS, /<filter|<image|<pattern|href=/, 'no filters, nothing loaded');
+  for (const hex of ['#F5A82F', '#DB7414', '#FFD98B']) assert.ok(H.CSS.includes(hex), 'the reference colour ' + hex + ' is the front row');
+  const dark = (hex) => parseInt(hex.slice(1, 3), 16) + parseInt(hex.slice(3, 5), 16) + parseInt(hex.slice(5, 7), 16);
+  const rows = [...H.CSS.matchAll(/--mk-body: (#[0-9a-f]{6});/gi)].map((x) => dark(x[1]));
+  assert.ok(rows.length === 3 && rows[0] > rows[1] && rows[1] > rows[2], 'back rows are darker, so they sit further into the page');
+  assert.ok(H.DEFS.length < 2000 && !/class="f[hsrcd]"/.test(H.DEFS), 'tiny shared paint, no fur strands');
   assert.match(H.html(H.CAST[1], { crop: true }), /viewBox="[^"]*"/, 'a cropped bust for the peekers');
   assert.notEqual(H.html(H.CAST[1], { crop: true }), H.html(H.CAST[1]));
 });
@@ -169,7 +168,7 @@ test('UI-17.1 in a real browser: the shared paint is on the page once and every 
     });
     assert.equal(r.defs, 1, 'one defs block for the whole page');
     assert.deepEqual(r.missing, []);
-    assert.ok(r.n >= 6 && r.count >= 8, 'the crew and its peekers use the shared paint');
+    assert.ok(r.n >= 2 && r.count >= 8, 'the crew and its peekers use the shared glow');
     await ctx.close();
   } finally { await browser.close(); await s.stop(); }
 });
