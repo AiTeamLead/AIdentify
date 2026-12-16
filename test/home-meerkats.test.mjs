@@ -62,13 +62,13 @@ test('UI-16.1: every meerkat draws blinkable eyes, is decorative, and loads noth
     assert.equal(/class="mk-prop mk-pencil"/.test(h), m.prop === 'pencil', m.id + ' pencil');
     assert.equal(/class="mk-prop mk-hand"/.test(h), m.prop === 'cheek' || m.prop === 'chin', m.id + ' hand');
   }
-  // the look: flat, with the reference palette (golden head, deep-orange body, soft cream), and no filter, image or fur texture
+  // the look: the reference palette (peach-orange fur, cream, rust patches), and no filter, image or fur texture
   assert.match(H.DEFS, /^<svg[^>]*id="mk-defs"[^>]*aria-hidden="true"/);
   assert.ok((H.DEFS.match(/<linearGradient/g) || []).length >= 2, 'the ember glow gradients');
   assert.doesNotMatch(H.DEFS, /<filter|<image|<pattern|href=/, 'no filters, nothing loaded');
-  for (const hex of ['#F5A82F', '#DB7414', '#FFD98B']) assert.ok(H.CSS.includes(hex), 'the reference colour ' + hex + ' is the front row');
+  for (const hex of ['#EC8A55', '#FBF1E2', '#C2512E']) assert.ok(H.CSS.includes(hex), 'the reference colour ' + hex + ' is the front row');
   const dark = (hex) => parseInt(hex.slice(1, 3), 16) + parseInt(hex.slice(3, 5), 16) + parseInt(hex.slice(5, 7), 16);
-  const rows = [...H.CSS.matchAll(/--mk-body: (#[0-9a-f]{6});/gi)].map((x) => dark(x[1]));
+  const rows = [...H.CSS.matchAll(/--mk-fur: (#[0-9a-f]{6});/gi)].map((x) => dark(x[1]));
   assert.ok(rows.length === 3 && rows[0] > rows[1] && rows[1] > rows[2], 'back rows are darker, so they sit further into the page');
   assert.ok(H.DEFS.length < 2000 && !/class="f[hsrcd]"/.test(H.DEFS), 'tiny shared paint, no fur strands');
   assert.match(H.html(H.CAST[1], { crop: true }), /viewBox="[^"]*"/, 'a cropped bust for the peekers');
