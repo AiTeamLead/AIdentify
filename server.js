@@ -128,6 +128,9 @@ async function serve(req, res) {
     if (req.method === 'GET' && url.pathname === '/wa-signup.js') { // browser side of WhatsApp Embedded Signup (clinic.html and index.html)
       return send(res, 200, await fs.readFile(path.join(dir, 'lib', 'wa-signup-client.js')), 'text/javascript; charset=utf-8');
     }
+    if (req.method === 'GET' && url.pathname === '/chief-mascot.js') { // Chief's face and poses, drawn the same in the owner app and the Chief chat
+      return send(res, 200, await fs.readFile(path.join(dir, 'lib', 'chief-mascot-client.js')), 'text/javascript; charset=utf-8');
+    }
     if (req.method === 'GET' && url.pathname === '/agent-catalog.js') { // the saved-agent template rules shared by the page and the server
       return send(res, 200, await fs.readFile(path.join(dir, 'lib', 'agent-catalog.js')), 'text/javascript; charset=utf-8');
     }

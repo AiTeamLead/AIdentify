@@ -2,7 +2,7 @@
      source file's own header comment, so editing here is lost on the next run. Fix the file instead. -->
 # Architecture map
 
-103 server modules, 161 test files. Regenerate with `npm run map`.
+104 server modules, 162 test files. Regenerate with `npm run map`.
 
 ## How a request is served
 
@@ -42,7 +42,7 @@ Change these carefully: the count is how many other modules import them.
 
 ### Shared with the browser
 
-Imported by the server **and** fetched by the pages (`/onboarding-rules.js`, `/agent-catalog.js`, `/xlsx-reader.js`, `/wa-signup.js`). These must stay browser-safe: no `node:` imports, ever.
+Imported by the server **and** fetched by the pages (`/onboarding-rules.js`, `/agent-catalog.js`, `/xlsx-reader.js`, `/wa-signup.js`, `/chief-mascot.js`). These must stay browser-safe: no `node:` imports, ever.
 
 | Module | Size | In | What it does |
 | --- | --- | --- | --- |
@@ -50,6 +50,7 @@ Imported by the server **and** fetched by the pages (`/onboarding-rules.js`, `/a
 | `lib/agent-catalog.js` | 10 KB | 0 | Agent catalog (CAT-1): the ONE place the rules for saved agent templates live. The browser loads this file as a plain script (GET /agent-catalog.js); the server imports it for its side effect and trims every catalog it receives, so both… |
 | `lib/xlsx-client.js` | 5 KB | 0 | Browser side: read the first sheet of an .xlsx file and hand back CSV text, so the CRM upload takes Excel files through the same preview and upload path as a CSV. An .xlsx is a zip of XML files; the browser unzips it (DecompressionStream)… |
 | `lib/wa-signup-client.js` | 3 KB | 0 | Browser side of WhatsApp Embedded Signup (served at /wa-signup.js, loaded by clinic.html and index.html). WASignup.run({ app_id, config_id }) opens Meta's popup and resolves { code, phone_number_id, waba_id, coexistence }. The page then… |
+| `lib/chief-mascot-client.js` | 20 KB | 0 | Chief's face (UI-15): the mascot as inline SVG, its poses, and the rule "what Chief is doing -> which pose". Served at /chief-mascot.js and loaded by clinic.html (owner app) and index.html (the Chief chat), so both draw the same Chief.… |
 
 ### Platform
 
@@ -250,6 +251,7 @@ Names like `v2151` are historical — the description is what the file actually 
 | `chief-bad-prompt.test.mjs` | 5 | CHIEF-2: Chief answered "bad_prompt Try again" to every message. The plain (no tools) answer built a prompt from business context + sources + history + the owner's message and sent it to ai() with the 12,000 character limit. Big context,… |
 | `chief-control.test.mjs` | 7 | CTRL-1: Chief reads the dashboard and controls the front desk, CRM, social calendar and approvals list. Records change the way the owner's pages change them; nothing is sent; the owner still approves. |
 | `chief-followups-reviews.test.mjs` | 7 | CTRL-2/3: Chief can list who is due a follow-up or a review request and draft the message. A draft is a pending approval in the owner's queue, made by the owner app's own route (same reminder limits, same tone). Nothing is sent from here. |
+| `chief-mascot.test.mjs` | 6 | UI-15: Chief's mascot (lib/chief-mascot-client.js, served at /chief-mascot.js and drawn by clinic.html and index.html). The one shared file owns the artwork, the poses and the rule "what Chief is doing -> which pose". These tests pin that… |
 | `chief-opendot.test.mjs` | 2 | Chief works like open-dot: owner rules (allow / ask / never), "Always allow" on a card, question options, skills, and Connect cards. A fake Composio API stands in for the real one. |
 | `chief-outreach.test.mjs` | 6 | BOT-FLOW: the owner does the CRM upload and the message flow by talking to Chief. Chief reads the attached list, asks whether the people agreed to be messaged, adds them only after a yes, then writes the wording itself and QUEUES one… |
 | `chief-scope.test.mjs` | 3 | CHIEF-1.1: Chief and its agents only help with the business and the app. The mock AI hands the real system prompt back ([[mock:echo_system]]), so these tests read what a model would be told: Chief (/api/workplace/chat), one agent's own… |
