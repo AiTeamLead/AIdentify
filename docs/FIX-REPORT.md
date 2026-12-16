@@ -1,5 +1,32 @@
 # Fix report — v2.15.12 (30 Nov 2026), earlier versions below
 
+## UI-16 — A meerkat crew on the home page (branch `feat/home-meerkats`)
+
+The team's crew design is on the home page: seven vector meerkats (a worried lead, an explorer with a safari hat, one with a pencil, hand on chin, hand on cheek, two plain ones) standing staggered on the hero's glowing horizon like the group photo, each blinking and looking around at its own random times. Only the lead follows the cursor (desktop), then goes back to looking around after 2 s. Four of them reappear as small busts standing on the divider lines of later sections. One shared file, `lib/home-meerkats-client.js` (served at `/home-meerkats.js`, copied by `scripts/vercel-build.mjs`), draws and runs everything and injects its own CSS; `home.html` gets one script tag; `home.css` and `home.js` are untouched.
+
+| ID | What | Status |
+|---|---|---|
+| UI-16.1 | The file: cast table, vector drawing (head, eyes, lids, pupils, props as separate parts), pure random scheduler (blink every 2.2–6.5 s, new look every 1.8–5 s, never the same look twice), CSS (transform/opacity only, no blur), route, Vercel copy, module index. | DONE |
+| UI-16.2 | Hero crew: staggered on the horizon, lead alone follows the cursor, reduced motion = still poses, all timers stop when the hero is off-screen or the tab is hidden, five meerkats on phones, rises as soon as it is seen if it starts below the screen. The hero gets the extra bottom room the crew stands in (an injected `padding-bottom`, up to about 50 px more than before). | DONE |
+| UI-16.3 | Peekers on `#one-place`, `#pricing`, `#faq`, `#get-started` (whichever the page has; the committed `home.html` has only `#pricing`): pencil, explorer, hand on cheek, hand on chin, alternating sides, rise when first seen. Never the lead (it is the one that follows the cursor). Two kept on phones. | DONE |
+| UI-16.4 | This entry and the regenerated index. | DONE |
+
+Evidence: `test/home-meerkats.test.mjs` (14 tests, all pass): served and browser-safe, cast and markup, scheduler bounds and seeds, CSS lint (no blur, transform/opacity only, reduced motion), and real-browser checks in Edge/Chrome: all seven blink and look, only the lead follows the cursor, reduced motion and off-screen are still, no overlap with the prompt, chips or small print at 1440×900, 1280×720, 820×1100 and 390×844, the rise on scroll, peekers never cover text or clicks. The tests failed before the code (file missing; script tag missing; a deliberately reverted delay). Screenshots read at laptop, tablet and phone widths, plus a look-left frame and an all-eyes-closed frame.
+
+**Full `npm test` has not been run for this branch (tests pending), and neither have the existing suites that read the home page** (`landing-v2, landing-live-prompts, plans-landing, ui-theme, v21511, domain-routes, onboarding-script`). Do not merge to `main` until they have.
+
+Good to know:
+- `home.html`, `home.css` and `home.js` carry the team's uncommitted landing edits. They were left untouched and unstaged; the commit holds only the one script-tag line (built from the committed file).
+- On a laptop-height window (about 900 px) the hero already fills the screen, so the first screen shows only the tops of the crew's heads (the hat and three heads) peeking over the bottom edge; the whole group is in view after scrolling a little, or at once on taller windows and tablets. If the team wants the crew fully visible on the first screen, the hero needs less height above it (or the crew can flank the prompt box instead).
+
+UNVERIFIED (a person must check):
+- Whether the vector crew has the charm of the original design (redrawn, not cut from the PNG). The cast table and the drawing are in one place; a master SVG would replace them in one edit.
+- How the motion feels (pace, subtlety) and how smooth it is on a low-end phone.
+- Safari and Firefox (only Chromium/Edge was used).
+- The layout against the team's final landing edits: the crew sits in the hero's bottom space and the peekers on each section's top edge; if those sections change, positions may need a nudge.
+
+Out of scope: the app pages (UI-15 covers Chief there), sound, logo and favicon.
+
 ## UI-15 — Chief has a face: the mascot, animated by what Chief is doing (branch `feat/chief-mascot`)
 
 The supplied meerkat is Chief's icon everywhere Chief appears. One shared browser file, `lib/chief-mascot-client.js` (served at `/chief-mascot.js`, copied by `scripts/vercel-build.mjs`), owns the artwork (inline SVG traced from the PNG), nine poses (idle, greeting, thinking, reading, searching, working, waiting, success, error) and the one rule that maps what Chief is doing to a pose (`stateForSteps`, `stateForMessage`). Light and dark each have their own literal tokens; the mascot always sits on a dark tile so the cream face stays readable on the cream theme. Motion is CSS `transform`/`opacity` only, off under `prefers-reduced-motion` (the pose and badge still change), paused on a hidden tab.
