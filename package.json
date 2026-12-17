@@ -19,6 +19,7 @@
     "e2e": "node test/e2e/run.mjs",
     "db:setup": "node scripts/db-setup.mjs",
     "db:fix": "node scripts/db-fix.mjs",
+    "platform:admin": "node --env-file=.env scripts/platform-admin.mjs",
     "users": "node scripts/users-report.mjs"
   },
   "dependencies": {

@@ -2,7 +2,7 @@
      source file's own header comment, so editing here is lost on the next run. Fix the file instead. -->
 # Architecture map
 
-105 server modules, 164 test files. Regenerate with `npm run map`.
+107 server modules, 165 test files. Regenerate with `npm run map`.
 
 ## How a request is served
 
@@ -59,8 +59,8 @@ Storage, tenancy, auth, settings, logging and the HTTP layer. Imported from ever
 
 | Module | Size | In | What it does |
 | --- | --- | --- | --- |
-| `lib/backend.js` | 104 KB | 16 | AaaS backend: storage (Neon Postgres or a local file), sign-in, and access rules. Used by server.js (npm start) and by the Vercel function in api/[...path].js. Storage DATABASE_URL set -> Neon Postgres (table agentsphere_kv, created… |
-| `lib/db.js` | 33 KB | 2 | Postgres storage (Neon or any Postgres). One key-value table, the same shape as data/kv.json. Driver: Neon URLs (*.neon.tech) use @neondatabase/serverless over HTTPS (works on Vercel and behind firewalls); every other URL uses… |
+| `lib/backend.js` | 105 KB | 16 | AaaS backend: storage (Neon Postgres or a local file), sign-in, and access rules. Used by server.js (npm start) and by the Vercel function in api/[...path].js. Storage DATABASE_URL set -> Neon Postgres (table agentsphere_kv, created… |
+| `lib/db.js` | 34 KB | 3 | Postgres storage (Neon or any Postgres). One key-value table, the same shape as data/kv.json. Driver: Neon URLs (*.neon.tech) use @neondatabase/serverless over HTTPS (works on Vercel and behind firewalls); every other URL uses… |
 | `lib/tenancy.js` | 16 KB | 21 | TEN-1: tenant isolation for the key-value store (pooled pattern: one table, every row owned by a tenant). A tenant is one business account. Who owns a row is decided from its key, here, and nowhere else: • a key whose suffix is an email… |
 | `lib/text.js` | 7 KB | 38 | Small text helpers that replace regular expressions SonarQube flags as slow (super-linear backtracking, S5852). Every helper is a single left-to-right or right-to-left pass, so its time grows linearly with the input. |
 | `lib/bin.js` | 1 KB | 3 | Programs are started from fixed system folders, not looked up through PATH (SonarQube S4036: a writable folder early in PATH could shadow git, sh, bwrap or cloudflared). Falls back to the bare name only when the program is in none of these… |
@@ -70,6 +70,8 @@ Storage, tenancy, auth, settings, logging and the HTTP layer. Imported from ever
 | `lib/placeholders.js` | 1 KB | 1 | ENV-1: a value in .env that is still a placeholder (".env.example" ships keyyyy for every key you must fill in) is NOT a value. No dependencies, so server.js can use it right after it has read .env, before anything else is loaded. Only an… |
 | `lib/settings.js` | 20 KB | 2 | Server-wide settings edited in Settings (settings.html), stored in the KV store under "as_settings". Precedence: a value saved in Settings > the value from .env > the code default. Settings are applied by writing them into process.env, so… |
 | `lib/settings-api.js` | 21 KB | 3 | /api/settings/* for settings.html. Admin-only: role admin, or an email listed in SETTINGS_OWNERS (default: SLACK_ACCOUNT_EMAIL, the account the server runs for). Secrets are never returned. |
+| `lib/platform.js` | 5 KB | 1 | PLT-1: /api/platform/* for the Platform Super Admin (read-only for now: sign-in, tenants, audit). Separate from tenant roles: its own token (signed with a key derived from SESSION_SECRET, so a tenant token is never valid here and a… |
+| `lib/platform-sql.js` | 9 KB | 1 | PLT-1: the database side of the Platform Super Admin. Owner-only migrations (run by db.js init / npm run db:setup) create aaas_platform_admins who may use /api/platform (separate from tenant roles; the app login has no rights on it)… |
 | `lib/aikeys.js` | 25 KB | 2 | Customer AI keys (BYOK) and the shared platform-key budget. BYOK: a customer can paste their own OpenRouter (or OpenAI / xAI / Google Gemini / Anthropic) key, at onboarding or later from the user menu → AI key. It is checked with the… |
 | `lib/authx.js` | 9 KB | 1 | Extra sign-in methods for customers: "Continue with Google" (OAuth / OpenID Connect) and "Email me a code". Both end in the same session token as the password sign-in. Staff accounts keep password sign-in only. |
 | `lib/pwreset.js` | 6 KB | 1 | Password reset: "Forgot password?" → emailed link with a single-use token (30 min, only its SHA-256 hash is stored) → new password. Never says whether an email has an account. Without a mail sender the server logs the event (and, off… |
@@ -341,6 +343,7 @@ Names like `v2151` are historical — the description is what the file actually 
 | `placeholders.test.mjs` | 4 | ENV-1.1: a placeholder left in .env (keyyyy) is removed from the environment, so it behaves as "not set". |
 | `plans-landing.test.mjs` | 3 | PLAN-1.2: the pricing cards on the landing page (home.js) are the four plans on the pricing card, and they cannot drift from the plans the app enforces (lib/pricing.js SAAS_PLANS). |
 | `platform-helper.test.mjs` | 2 | PLT-0: the PGlite helper that the platform-admin tests (PLT-1 onwards) build on works as the real thing: the app login is under Row-Level Security, cannot change the schema, and a role switch is always undone. |
+| `platform-plt1.test.mjs` | 7 | PLT-1: the Platform Super Admin's identity, its separate database login, the append-only audit and the read-only tenant views. Real PostgreSQL (PGlite) with a non-superuser table owner, so Row-Level Security applies inside the plat_*… |
 | `remote-browser.test.mjs` | 1 | Unit checks of the remote browser limits, without starting Chrome or a tunnel. |
 | `review-pr2.test.mjs` | 4 | PR #2 review: auto email limits, no platform-mailbox fallback for workflows, HTML emails sent as HTML. |
 | `review-pr3.test.mjs` | 2 | Playbook import/export safety (lib/playbooks.js): an imported playbook is size-capped, may not carry a script and may not raise its own autonomy; an exported one has contact details scrubbed out of its text. |

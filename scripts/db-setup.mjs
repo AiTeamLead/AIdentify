@@ -17,7 +17,7 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import crypto from 'node:crypto';
-import { connect, sqlStore, appRoleSql, applyGrants, rlsProblems, assertSystemRead, SYSTEM_PRE, APP_ROLE } from '../lib/db.js';
+import { connect, sqlStore, appRoleSql, applyGrants, applyPlatformGrants, rlsProblems, assertSystemRead, SYSTEM_PRE, APP_ROLE, PLATFORM_ROLE } from '../lib/db.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const ENV_FILE = process.env.AIDENTIFY_ENV_FILE || path.join(ROOT, '.env');
@@ -124,6 +124,17 @@ async function main() {
     try { const p = await rlsProblems(a.q, process.env.DATABASE_SCHEMA || ''); if (p.length) { console.error('✗ ' + p.join(' ')); appUrl = ''; code = 6; } }
     finally { await a.close().catch(() => {}); }
   }
+  // PLT-1: the Platform Super Admin's own login. It has no table rights, only EXECUTE on the plat_* functions; it is optional,
+  // so a failure here only warns. Create the first platform admin with: npm run platform:admin -- --email you@company.com
+  let platformUrl = (process.env.DATABASE_PLATFORM_URL || '').trim() || envFileValue('DATABASE_PLATFORM_URL'), fresh = false;
+  try {
+    const exists = (await c.q('select 1 from pg_roles where rolname = $1', [PLATFORM_ROLE])).length > 0, pw = platformUrl ? '' : crypto.randomBytes(24).toString('base64url');
+    if (!exists || pw) for (const text of appRoleSql(PLATFORM_ROLE, pw)) await c.q(text);
+    if (pw) { platformUrl = withLogin(url, PLATFORM_ROLE, pw); fresh = true; }
+    await applyPlatformGrants(c.q, PLATFORM_ROLE, process.env.DATABASE_SCHEMA || '');
+    console.log('✓ Platform login "' + PLATFORM_ROLE + '" ready: no table rights, only the plat_* functions.');
+  } catch (e) { console.warn('Platform login skipped (the Platform Super Admin stays off): ' + e.message); }
+  if (fresh && !args.includes('--no-env')) { writeEnvKey(ENV_FILE, 'DATABASE_PLATFORM_URL', platformUrl); console.log('✓ DATABASE_PLATFORM_URL written to .env.'); }
   if (!args.includes('--no-env')) {
     if (plan.moveOwner) { writeEnvKey(ENV_FILE, 'DATABASE_ADMIN_URL', url); console.log('✓ DATABASE_ADMIN_URL written to .env (the owner login: tables and migrations).'); }
     if (appUrl && appUrl !== fromEnv) { writeEnvKey(ENV_FILE, 'DATABASE_URL', appUrl); console.log('✓ DATABASE_URL written to .env (the app login "' + appUser + '") — npm start uses PostgreSQL with Row-Level Security.'); }
