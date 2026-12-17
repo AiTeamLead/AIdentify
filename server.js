@@ -158,6 +158,11 @@ async function serve(req, res) {
       const type = file.endsWith('.css') ? 'text/css; charset=utf-8' : 'text/javascript; charset=utf-8';
       return send(res, 200, await fs.readFile(path.join(dir, file)), type);
     }
+    if (req.method === 'GET' && url.pathname === '/platform') { // PLT-5: the Platform Super Admin dashboard; never framed, same-origin calls only
+      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', 'X-Frame-Options': 'DENY', 'Referrer-Policy': 'no-referrer',
+        'Content-Security-Policy': "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'" });
+      return res.end(await fs.readFile(path.join(dir, 'platform.html')));
+    }
     if (req.method === 'GET' && url.pathname === '/board.html') { // groups + task boards (shown inside the Groups tab)
       return send(res, 200, await fs.readFile(path.join(dir, 'board.html')), 'text/html; charset=utf-8');
     }

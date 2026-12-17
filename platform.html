@@ -1,0 +1,186 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Platform admin</title>
+<!-- PLT-5: the Platform Super Admin dashboard, served at /platform. Its own page: no tenant code ships here. It only calls /api/platform/*;
+     the server re-checks every request, so hiding a button here protects nothing by itself. Account names and emails are user-controlled, so
+     this page builds its DOM from text nodes only (no HTML-string sinks anywhere). The token lives in memory only: a reload signs out. -->
+<style>
+:root{--bg:#f6f7f9;--card:#fff;--ink:#16181d;--mut:#5d6573;--line:#dfe3ea;--acc:#2447d6;--bad:#b3261e;--ok:#1b7a3d;--warn:#8a5a00}
+@media (prefers-color-scheme:dark){:root{--bg:#0f1115;--card:#181b21;--ink:#e8eaee;--mut:#a0a8b5;--line:#2a2f38;--acc:#7b96ff;--bad:#ff8a80;--ok:#6fd694;--warn:#f0c060}}
+*{box-sizing:border-box}body{margin:0;font:15px/1.45 system-ui,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--ink)}
+header{display:flex;gap:16px;align-items:center;padding:12px 20px;background:var(--card);border-bottom:1px solid var(--line)}
+header h1{font-size:16px;margin:0;flex:1}main{max-width:1100px;margin:0 auto;padding:20px}
+nav button{margin-right:6px}
+button{font:inherit;padding:6px 12px;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--ink);cursor:pointer}
+button.primary{background:var(--acc);border-color:var(--acc);color:#fff}button.danger{color:var(--bad);border-color:var(--bad)}button[aria-current=true]{border-color:var(--acc);color:var(--acc)}
+button:disabled{opacity:.5;cursor:default}
+input,textarea,select{font:inherit;padding:6px 8px;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--ink);width:100%}
+label{display:block;margin:10px 0 2px;color:var(--mut);font-size:13px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px;margin-bottom:16px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.row>input{width:auto;flex:1;min-width:160px}
+table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:7px 8px;border-bottom:1px solid var(--line);vertical-align:top}th{color:var(--mut);font-weight:600;font-size:13px}
+tr.click{cursor:pointer}tr.click:hover{background:var(--bg)}
+.tag{display:inline-block;padding:1px 8px;border-radius:99px;border:1px solid var(--line);font-size:12px;color:var(--mut)}.tag.bad{color:var(--bad);border-color:var(--bad)}.tag.ok{color:var(--ok);border-color:var(--ok)}
+.mut{color:var(--mut)}.err{color:var(--bad);min-height:1.4em}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}.grid b{display:block;font-size:20px}
+dialog{border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);width:min(440px,92vw)}dialog::backdrop{background:#0008}
+.login{max-width:360px;margin:12vh auto}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script>
+'use strict';
+// ---- tiny helpers: h() builds elements; strings become text nodes, never HTML ----
+const h = (tag, a = {}, ...kids) => {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(a || {})) {
+    if (v == null || v === false) continue;
+    if (k.startsWith('on')) e.addEventListener(k.slice(2), v); else e.setAttribute(k, v === true ? '' : v);
+  }
+  for (const k of kids.flat()) if (k != null && k !== false) e.append(k instanceof Node ? k : String(k));
+  return e;
+};
+const app = document.getElementById('app');
+const show = (...nodes) => { app.replaceChildren(...nodes); };
+const when = (t) => (t ? new Date(Number(t) || t).toLocaleString() : '');
+const PAGE = 25;
+let token = '', me = null, notice = '', current = ''; // current: the tenant on screen, reloaded after a change
+
+// ---- the only way to talk to the server ----
+async function api(method, path, body) {
+  const r = await fetch('/api/platform' + path, { method, headers: { 'content-type': 'application/json', ...(token ? { authorization: 'Bearer ' + token } : {}) }, body: body ? JSON.stringify(body) : undefined });
+  const d = await r.json().catch(() => ({}));
+  if (r.status === 401 && token) { signOut('Your session ended. Sign in again.'); throw new Error('signed out'); }
+  if (!r.ok) throw new Error(d.message || d.error || 'Something went wrong (' + r.status + ').');
+  return d;
+}
+function signOut(msg) { token = ''; me = null; notice = msg || ''; loginView(); }
+
+// ---- sign in ----
+function loginView() {
+  const email = h('input', { id: 'e', type: 'email', autocomplete: 'username', required: true }), pw = h('input', { id: 'p', type: 'password', autocomplete: 'current-password', required: true });
+  const err = h('div', { class: 'err', role: 'alert' }, notice); notice = '';
+  const form = h('form', { class: 'card login', onsubmit: async (ev) => {
+    ev.preventDefault(); err.textContent = '';
+    try { const d = await api('POST', '/login', { email: email.value, password: pw.value }); token = d.token; me = d; pw.value = ''; shell(); tenantsView(); }
+    catch (e) { err.textContent = e.message; }
+  } }, h('h1', {}, 'Platform admin'), h('label', { for: 'e' }, 'Email'), email, h('label', { for: 'p' }, 'Password'), pw, h('p', {}, h('button', { class: 'primary', type: 'submit' }, 'Sign in')), err);
+  show(form); email.focus();
+}
+
+// ---- layout ----
+let body;
+function shell(tab) {
+  const nav = h('nav', {}, ...[['tenants', 'Tenants', tenantsView], ['audit', 'Audit log', auditView]].map(([id, label, fn]) => h('button', { 'aria-current': String(tab === id), onclick: fn }, label)));
+  body = h('main', {});
+  show(h('header', {}, h('h1', {}, 'Platform admin'), nav, h('span', { class: 'mut' }, me && me.email), h('button', { onclick: () => signOut('Signed out.') }, 'Sign out')), body);
+}
+const failure = (e) => body.replaceChildren(h('p', { class: 'err', role: 'alert' }, e.message));
+
+// ---- tenants ----
+let q = '', offset = 0;
+async function tenantsView() {
+  current = ''; shell('tenants');
+  const search = h('input', { type: 'search', placeholder: 'Search by email or name', 'aria-label': 'Search tenants', value: q });
+  const list = h('div', {});
+  body.append(h('form', { class: 'row card', onsubmit: (ev) => { ev.preventDefault(); q = search.value; offset = 0; load(); } }, search, h('button', { class: 'primary', type: 'submit' }, 'Search')), list);
+  async function load() {
+    try {
+      const d = await api('GET', '/tenants?limit=' + PAGE + '&offset=' + offset + '&q=' + encodeURIComponent(q));
+      const prev = h('button', { disabled: offset === 0, onclick: () => { offset = Math.max(0, offset - PAGE); load(); } }, 'Previous');
+      const next = h('button', { disabled: offset + PAGE >= d.total, onclick: () => { offset += PAGE; load(); } }, 'Next');
+      list.replaceChildren(h('div', { class: 'card' },
+        h('table', {}, h('thead', {}, h('tr', {}, ...['Account', 'Name', 'Plan', 'Status', 'Joined'].map((t) => h('th', {}, t)))),
+          h('tbody', {}, d.rows.length ? d.rows.map((r) => h('tr', { class: 'click', tabindex: '0', onclick: () => tenantView(r.email), onkeydown: (ev) => { if (ev.key === 'Enter') tenantView(r.email); } },
+            h('td', {}, r.email), h('td', {}, r.name), h('td', {}, r.wallet_plan || 'free'), h('td', {}, r.suspended ? h('span', { class: 'tag bad' }, 'Suspended') : h('span', { class: 'tag ok' }, 'Active')), h('td', { class: 'mut' }, when(r.joined)))) : h('tr', {}, h('td', { colspan: 5, class: 'mut' }, 'No accounts found.')))),
+        h('p', { class: 'row' }, prev, next, h('span', { class: 'mut' }, d.total + ' account' + (d.total === 1 ? '' : 's')))));
+    } catch (e) { failure(e); }
+  }
+  load();
+}
+
+// ---- one tenant ----
+async function tenantView(email) {
+  current = email; shell('tenants');
+  try {
+    const [d, c] = await Promise.all([api('GET', '/tenants/' + encodeURIComponent(email)), api('GET', '/tenants/' + encodeURIComponent(email) + '/credits?limit=' + PAGE)]);
+    const a = d.account, w = c.wallet, members = d.members || [];
+    const stat = (label, v) => h('div', {}, h('span', { class: 'mut' }, label), h('b', {}, v == null ? '-' : String(v)));
+    const act = (label, _kind, opts = {}) => h('button', { class: opts.danger ? 'danger' : '', onclick: () => confirmDialog({ title: label + ': ' + email, ...opts, onSubmit: (f) => opts.run(f) }) }, label);
+    const credit = (kind) => (f) => api('POST', '/tenants/' + encodeURIComponent(email) + '/credits/' + kind, { password: f.password, reason: f.reason, idempotency_key: f.key, amount: f.amount });
+    const suspend = (on, user) => (f) => api('POST', '/tenants/' + encodeURIComponent(email) + '/' + (on ? 'suspend' : 'reactivate'), { password: f.password, reason: f.reason, user: user || '' });
+    const ledger = h('tbody', {}, c.rows.length ? c.rows.map(ledgerRow) : h('tr', {}, h('td', { colspan: 5, class: 'mut' }, 'No credit changes yet.')));
+    const more = h('button', { onclick: async () => {
+      const last = ledger.querySelector('tr:last-child'); const before = last && last.dataset.id;
+      if (!before) return;
+      try { const n = await api('GET', '/tenants/' + encodeURIComponent(email) + '/credits?limit=' + PAGE + '&before=' + before); n.rows.forEach((r) => ledger.append(ledgerRow(r))); if (n.rows.length < PAGE) more.disabled = true; } catch (e) { failure(e); }
+    } }, 'Load more');
+    body.append(
+      h('p', {}, h('button', { onclick: tenantsView }, '← All tenants')),
+      h('div', { class: 'card' }, h('h2', {}, a.name || a.email), h('p', { class: 'mut' }, a.email, ' ', a.suspended ? h('span', { class: 'tag bad' }, 'Suspended') : h('span', { class: 'tag ok' }, 'Active')),
+        h('div', { class: 'row' },
+          a.suspended ? act('Reactivate workspace', 'reactivate', { run: suspend(false), reasonOnly: true }) : act('Suspend workspace', 'suspend', { danger: true, run: suspend(true), reasonOnly: true }))),
+      h('div', { class: 'card' }, h('h3', {}, 'Credits'),
+        w ? h('div', { class: 'grid' }, stat('Plan', w.plan), stat('Month', w.month), stat('Used this month', w.used), stat('Extra credits', w.extra), stat('Monthly allowance', w.allowance == null ? 'plan default' : w.allowance)) : h('p', { class: 'mut' }, 'This account has not used credits yet. A grant starts its wallet on the Free plan.'),
+        h('div', { class: 'row', style: 'margin-top:12px' },
+          act('Grant credits', 'grant', { amountLabel: 'Credits to add (whole number)', run: credit('grant') }),
+          act('Adjust credits', 'adjust', { amountLabel: 'Change in extra credits (use a minus to take away)', run: credit('adjust') }),
+          act('Reset usage', 'reset', { reasonOnly: true, run: credit('reset') }),
+          act('Set allowance', 'allocation', { amountLabel: 'Monthly allowance (credits)', run: credit('allocation') }),
+          act('Clear allowance', 'allocation', { reasonOnly: true, run: credit('allocation') }))),
+      h('div', { class: 'card' }, h('h3', {}, 'Team logins and clients'),
+        h('table', {}, h('thead', {}, h('tr', {}, ...['Login', 'Name', 'Type', 'Status', ''].map((t) => h('th', {}, t)))),
+          h('tbody', {}, members.length ? members.map((m) => h('tr', {}, h('td', {}, m.email), h('td', {}, m.name), h('td', {}, m.kind === 'staff' ? 'Staff (' + (m.agencyRole || 'member') + ')' : 'Client'),
+            h('td', {}, m.suspended ? h('span', { class: 'tag bad' }, 'Deactivated') : h('span', { class: 'tag ok' }, 'Active')),
+            h('td', {}, m.suspended ? act('Reactivate', 'reactivate', { reasonOnly: true, run: suspend(false, m.email) }) : act('Deactivate', 'suspend', { danger: true, reasonOnly: true, run: suspend(true, m.email) })))) : h('tr', {}, h('td', { colspan: 5, class: 'mut' }, 'No other logins on this account.'))))),
+      h('div', { class: 'card' }, h('h3', {}, 'Credit history'), h('table', {}, h('thead', {}, h('tr', {}, ...['When', 'Action', 'Change', 'By', 'Reason'].map((t) => h('th', {}, t)))), ledger), h('p', {}, more)));
+  } catch (e) { failure(e); }
+}
+const ledgerRow = (r) => { const tr = h('tr', { 'data-id': r.id }, h('td', { class: 'mut' }, when(r.ts)), h('td', {}, r.kind), h('td', {}, (Number(r.delta) > 0 ? '+' : '') + r.delta), h('td', {}, r.actor), h('td', {}, r.reason)); return tr; };
+
+// ---- the confirm dialog: every change needs a reason and the admin's password again ----
+function confirmDialog({ title, amountLabel, reasonOnly, danger, onSubmit }) {
+  const key = crypto.randomUUID(); // one request key per opened dialog: a retry of the same submit can never apply twice
+  const amount = amountLabel ? h('input', { id: 'amt', type: 'number', step: '1', required: true }) : null;
+  const reason = h('textarea', { id: 'why', rows: '2', required: true, minlength: '3', maxlength: '500' }), pw = h('input', { id: 'pw', type: 'password', autocomplete: 'current-password', required: true });
+  const err = h('div', { class: 'err', role: 'alert' }), go = h('button', { class: danger ? 'danger' : 'primary', type: 'submit' }, 'Confirm');
+  const dlg = h('dialog', {}, h('form', { method: 'dialog', onsubmit: async (ev) => {
+    ev.preventDefault(); err.textContent = ''; go.disabled = true;
+    try { await onSubmit({ password: pw.value, reason: reason.value, key, amount: amount ? Number(amount.value) : null }); dlg.close(); dlg.remove(); tenantViewAgain(); }
+    catch (e) { err.textContent = e.message; go.disabled = false; }
+  } },
+    h('h3', {}, title), amount ? [h('label', { for: 'amt' }, amountLabel), amount] : null,
+    h('label', { for: 'why' }, 'Reason (saved in the audit log)'), reason, h('label', { for: 'pw' }, 'Your password'), pw, err,
+    h('p', { class: 'row' }, go, h('button', { type: 'button', onclick: () => { dlg.close(); dlg.remove(); } }, 'Cancel'))));
+  document.body.append(dlg); dlg.showModal(); (amount || reason).focus();
+}
+const tenantViewAgain = () => { if (current) tenantView(current); };
+
+// ---- audit log ----
+async function auditView() {
+  current = ''; shell('audit');
+  const f = { actor: h('input', { placeholder: 'Admin email', 'aria-label': 'Filter by admin' }), tenant: h('input', { placeholder: 'Tenant email', 'aria-label': 'Filter by tenant' }), action: h('input', { placeholder: 'Action, e.g. credits_grant', 'aria-label': 'Filter by action' }) };
+  const tb = h('tbody', {}), more = h('button', {}, 'Load more'); let before = '';
+  async function load(reset) {
+    if (reset) { before = ''; tb.replaceChildren(); more.disabled = false; }
+    try {
+      const d = await api('GET', '/audit?limit=' + PAGE + (before ? '&before=' + before : '') + '&actor=' + encodeURIComponent(f.actor.value) + '&tenant=' + encodeURIComponent(f.tenant.value) + '&action=' + encodeURIComponent(f.action.value));
+      for (const r of d.rows) tb.append(h('tr', {}, h('td', { class: 'mut' }, when(r.ts)), h('td', {}, r.action), h('td', {}, r.actor), h('td', {}, r.tenant_email, r.target_email ? ' → ' + r.target_email : ''), h('td', {}, r.reason || '')));
+      if (d.rows.length) before = d.rows[d.rows.length - 1].id; if (d.rows.length < PAGE) more.disabled = true;
+      if (!tb.children.length) tb.append(h('tr', {}, h('td', { colspan: 5, class: 'mut' }, 'Nothing logged yet.')));
+    } catch (e) { failure(e); }
+  }
+  more.addEventListener('click', () => load(false));
+  body.append(h('form', { class: 'row card', onsubmit: (ev) => { ev.preventDefault(); load(true); } }, f.actor, f.tenant, f.action, h('button', { class: 'primary', type: 'submit' }, 'Filter')),
+    h('div', { class: 'card' }, h('table', {}, h('thead', {}, h('tr', {}, ...['When', 'Action', 'By', 'Account', 'Reason'].map((t) => h('th', {}, t)))), tb), h('p', {}, more)));
+  load(true);
+}
+
+loginView();
+</script>
+</body>
+</html>

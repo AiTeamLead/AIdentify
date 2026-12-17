@@ -2,7 +2,7 @@
      source file's own header comment, so editing here is lost on the next run. Fix the file instead. -->
 # Architecture map
 
-107 server modules, 167 test files. Regenerate with `npm run map`.
+107 server modules, 168 test files. Regenerate with `npm run map`.
 
 ## How a request is served
 
@@ -346,6 +346,7 @@ Names like `v2151` are historical — the description is what the file actually 
 | `platform-plt1.test.mjs` | 7 | PLT-1: the Platform Super Admin's identity, its separate database login, the append-only audit and the read-only tenant views. Real PostgreSQL (PGlite) with a non-superuser table owner, so Row-Level Security applies inside the plat_*… |
 | `platform-plt3.test.mjs` | 8 | PLT-3: a platform admin grants, adjusts and resets credits and sets an account's monthly allowance. Each action changes the live wallet row, appends one immutable ledger line and one admin audit line in a single transaction. Real… |
 | `platform-plt4.test.mjs` | 5 | PLT-4: a platform admin suspends and reactivates a whole workspace (owner, staff, clients) or one login, through the same "suspended" flag the three sign-in gates already check. Real PostgreSQL (PGlite). Seat limits are tested in… |
+| `platform-plt5.test.mjs` | 3 | PLT-5: the /platform dashboard (platform.html). Two kinds of check: 1. the real server serves it with framing blocked and a locked-down CSP, and the page has no HTML-string sinks; 2. the page's own script runs in a small stand-in DOM, with… |
 | `remote-browser.test.mjs` | 1 | Unit checks of the remote browser limits, without starting Chrome or a tunnel. |
 | `review-pr2.test.mjs` | 4 | PR #2 review: auto email limits, no platform-mailbox fallback for workflows, HTML emails sent as HTML. |
 | `review-pr3.test.mjs` | 2 | Playbook import/export safety (lib/playbooks.js): an imported playbook is size-capped, may not carry a script and may not raise its own autonomy; an exported one has contact details scrubbed out of its text. |
