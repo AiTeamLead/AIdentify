@@ -2,7 +2,7 @@
      source file's own header comment, so editing here is lost on the next run. Fix the file instead. -->
 # Architecture map
 
-107 server modules, 168 test files. Regenerate with `npm run map`.
+107 server modules, 169 test files. Regenerate with `npm run map`.
 
 ## How a request is served
 
@@ -59,7 +59,7 @@ Storage, tenancy, auth, settings, logging and the HTTP layer. Imported from ever
 
 | Module | Size | In | What it does |
 | --- | --- | --- | --- |
-| `lib/backend.js` | 105 KB | 16 | AaaS backend: storage (Neon Postgres or a local file), sign-in, and access rules. Used by server.js (npm start) and by the Vercel function in api/[...path].js. Storage DATABASE_URL set -> Neon Postgres (table agentsphere_kv, created… |
+| `lib/backend.js` | 106 KB | 16 | AaaS backend: storage (Neon Postgres or a local file), sign-in, and access rules. Used by server.js (npm start) and by the Vercel function in api/[...path].js. Storage DATABASE_URL set -> Neon Postgres (table agentsphere_kv, created… |
 | `lib/db.js` | 34 KB | 3 | Postgres storage (Neon or any Postgres). One key-value table, the same shape as data/kv.json. Driver: Neon URLs (*.neon.tech) use @neondatabase/serverless over HTTPS (works on Vercel and behind firewalls); every other URL uses… |
 | `lib/tenancy.js` | 16 KB | 21 | TEN-1: tenant isolation for the key-value store (pooled pattern: one table, every row owned by a tenant). A tenant is one business account. Who owns a row is decided from its key, here, and nowhere else: • a key whose suffix is an email… |
 | `lib/text.js` | 7 KB | 38 | Small text helpers that replace regular expressions SonarQube flags as slow (super-linear backtracking, S5852). Every helper is a single left-to-right or right-to-left pass, so its time grows linearly with the input. |
@@ -347,6 +347,7 @@ Names like `v2151` are historical — the description is what the file actually 
 | `platform-plt3.test.mjs` | 8 | PLT-3: a platform admin grants, adjusts and resets credits and sets an account's monthly allowance. Each action changes the live wallet row, appends one immutable ledger line and one admin audit line in a single transaction. Real… |
 | `platform-plt4.test.mjs` | 5 | PLT-4: a platform admin suspends and reactivates a whole workspace (owner, staff, clients) or one login, through the same "suspended" flag the three sign-in gates already check. Real PostgreSQL (PGlite). Seat limits are tested in… |
 | `platform-plt5.test.mjs` | 3 | PLT-5: the /platform dashboard (platform.html). Two kinds of check: 1. the real server serves it with framing blocked and a locked-down CSP, and the page has no HTML-string sinks; 2. the page's own script runs in a small stand-in DOM, with… |
+| `platform-plt6.test.mjs` | 2 | PLT-6: PLATFORM_STRICT. Off (default) the legacy admin keeps system scope on every request, as before. On, it works like a customer plus the shared system rows: it cannot dump every row or write another account's data, and only the routes… |
 | `remote-browser.test.mjs` | 1 | Unit checks of the remote browser limits, without starting Chrome or a tunnel. |
 | `review-pr2.test.mjs` | 4 | PR #2 review: auto email limits, no platform-mailbox fallback for workflows, HTML emails sent as HTML. |
 | `review-pr3.test.mjs` | 2 | Playbook import/export safety (lib/playbooks.js): an imported playbook is size-capped, may not carry a script and may not raise its own autonomy; an exported one has contact details scrubbed out of its text. |
