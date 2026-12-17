@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import http from 'node:http';
 import { startServer } from './helpers.mjs';
 import * as C from '../lib/credits.js';
-import { SAAS_PLANS, EXTRA_PACKS, gstPrice } from '../lib/pricing.js';
+import { SAAS_PLANS, EXTRA_PACKS, gstPrice, planById, entitlements } from '../lib/pricing.js';
 
 const PW = 'Clinic-pass-123!';
 const PLATFORM = 'sk-or-v1-platform-' + 'p'.repeat(30);
@@ -14,13 +14,14 @@ const ADMIN = 'credits-admin@example.com';
 
 // ---------- the pure wallet rules (no server) ----------
 test('plans: the four plans, prices and credits are exactly the ones on the pricing card', () => {
-  assert.deepEqual(SAAS_PLANS.map((p) => p.id), ['free', 'standard', 'premium', 'agency']);
+  assert.deepEqual(SAAS_PLANS.map((p) => p.id), ['free', 'standard', 'pro', 'enterprise']);
   assert.deepEqual(SAAS_PLANS.map((p) => p.priceInr), [0, 499, 1499, 4999]);
   assert.deepEqual(SAAS_PLANS.map((p) => p.gstInr), [0, 589, 1769, 5899]);
   assert.equal(gstPrice(499), 589); assert.equal(gstPrice(1499), 1769); assert.equal(gstPrice(4999), 5899);
   assert.deepEqual(SAAS_PLANS.map((p) => p.credits.trial || 0), [150, 0, 0, 0]);
   assert.deepEqual(SAAS_PLANS.map((p) => p.credits.monthly), [0, 500, 2500, 5000]);
-  assert.equal(SAAS_PLANS.find((p) => p.id === 'agency').workspaces, 5);
+  assert.equal(SAAS_PLANS.find((p) => p.id === 'enterprise').workspaces, 5);
+  assert.deepEqual(SAAS_PLANS.map((p) => p.seats || 0), [0, 0, 0, 5], 'Enterprise: one admin and 5 more logins');
   assert.equal(SAAS_PLANS.filter((p) => p.popular).map((p) => p.id).join(), 'standard');
   assert.ok(EXTRA_PACKS.length >= 2 && EXTRA_PACKS.every((k) => k.credits > 0 && k.priceInr > 0));
 });
@@ -172,10 +173,10 @@ test('upgrade requests are saved, never switch the plan, and free is not a valid
     const t = await signup('up@example.com');
     assert.equal((await s.api('/api/credits/request', { kind: 'upgrade', plan: 'free' }, t)).status, 400);
     assert.equal((await s.api('/api/credits/request', { kind: 'upgrade', plan: 'gold' }, t)).status, 400);
-    const ok = await s.api('/api/credits/request', { kind: 'upgrade', plan: 'premium' }, t);
+    const ok = await s.api('/api/credits/request', { kind: 'upgrade', plan: 'pro' }, t);
     assert.equal(ok.status, 200, JSON.stringify(ok.d)); assert.match(ok.d.message, /nothing was charged/i);
     const r = (await s.api('/api/credits', undefined, t)).d;
-    assert.equal(r.plan.id, 'free', 'asking is not the same as having'); assert.equal(r.requests[0].plan, 'premium');
+    assert.equal(r.plan.id, 'free', 'asking is not the same as having'); assert.equal(r.requests[0].plan, 'pro');
   } finally { await stop(); }
 });
 
@@ -214,7 +215,7 @@ test('agency: client workspaces spend the agency owner\'s shared credits, and th
   try {
     const owner = await signup('agency-owner@example.com');
     assert.equal((await s.api('/api/agency', { name: 'North Desk' }, owner)).status, 200);
-    assert.equal((await s.api('/api/credits/grant', { email: 'agency-owner@example.com', plan: 'agency' }, admin)).status, 200);
+    assert.equal((await s.api('/api/credits/grant', { email: 'agency-owner@example.com', plan: 'enterprise' }, admin)).status, 200);
     const made = await s.api('/api/agency/clients', { email: 'client-1@example.com', name: 'Client One', password: PW }, owner);
     assert.equal(made.status, 200, JSON.stringify(made.d));
     const login = await s.api('/api/auth/login', { email: 'client-1@example.com', password: PW });
@@ -285,7 +286,7 @@ test('complimentary: a listed account signs up as a normal customer and reads as
   try {
     const t = await signup('team@example.com'), f = await signup('plain@example.com');
     const r = (await s.api('/api/credits', undefined, t)).d;
-    assert.equal(r.plan.id, 'agency'); assert.equal(r.monthly.allowance, 5000);
+    assert.equal(r.plan.id, 'enterprise'); assert.equal(r.monthly.allowance, 5000);
     assert.ok(r.left >= 5000, 'the Agency allowance is available');
     const free = (await s.api('/api/credits', undefined, f)).d;
     assert.equal(free.plan.id, 'free'); assert.equal(free.left, 150); assert.equal(free.monthly, null);
@@ -301,9 +302,36 @@ test('complimentary: the allowance is normal, not unlimited: spending past it st
     const stopped = await ask(s, t, 'again');
     assert.equal(stopped.status, 402, JSON.stringify(stopped.d)); assert.equal(stopped.d.error, 'credits_exhausted');
     const r = (await s.api('/api/credits', undefined, t)).d;
-    assert.equal(r.plan.id, 'agency'); assert.equal(r.reason, 'month_used');
+    assert.equal(r.plan.id, 'enterprise'); assert.equal(r.reason, 'month_used');
     assert.equal((await s.api('/api/credits/grant', { email: 'team@example.com', add: 250 }, (await s.api('/api/auth/login', { email: ADMIN, password: PW })).d.token)).status, 200, 'staff can still add extra credits');
     prov.setCost(0.01);
     assert.equal((await ask(s, t, 'after')).status, 200, 'extra credits let it run again');
+  } finally { await stop(); }
+});
+
+// ---------- PLT-2: one plan source, Free / Standard / Pro / Enterprise, entitlements read from the plan table ----------
+test('PLT-2: entitlements come from the plan table; old ids (premium, agency) still resolve and a saved wallet is rewritten to the new id', async () => {
+  assert.deepEqual(entitlements('enterprise'), { plan: 'enterprise', trialCredits: 0, monthlyCredits: 5000, monthlyLeads: 2500, workspaces: 5, seats: 5 });
+  assert.equal(entitlements('pro').seats, 0); assert.equal(entitlements('nonsense').plan, 'free', 'an unknown plan reads as Free');
+  assert.equal(planById('premium').id, 'pro'); assert.equal(planById('agency').id, 'enterprise'); assert.equal(planById('gold'), null);
+  const w = C.newWallet(); w.plan = 'agency'; C.settle(w); assert.equal(w.plan, 'enterprise');
+  assert.equal(C.leftOf(Object.assign(C.newWallet(), { plan: 'premium' })).monthly, 2500, 'a wallet saved as premium still gets its allowance');
+  assert.equal(await C.workspaceCap({ get: async () => ({ v: JSON.stringify({ plan: 'agency' }) }) }, 'old@example.com'), 5, 'the workspace cap reads the entitlement, not a plan name');
+  assert.equal(await C.workspaceCap({ get: async () => ({ v: JSON.stringify({ plan: 'pro' }) }) }, 'pro@example.com'), null);
+});
+
+test('PLT-2: a grant is stored under the new id even when an old one is sent, and PUT /api/kv can no longer set a plan', async () => {
+  const { s, signup, admin, stop } = await boot();
+  try {
+    const t = await signup('legacy@example.com');
+    assert.equal((await s.api('/api/credits/grant', { email: 'legacy@example.com', plan: 'agency' }, admin)).status, 200);
+    assert.equal((await s.api('/api/credits', undefined, t)).d.plan.id, 'enterprise');
+    assert.equal((await s.api('/api/credits/grant', { email: 'legacy@example.com', plan: 'gold' }, admin)).status, 400);
+    const put = await fetch(s.base + '/api/kv', { method: 'PUT', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + admin }, body: JSON.stringify({ k: 'as_users', v: JSON.stringify({ 'legacy@example.com': { plan: 'premium', name: 'New Name' } }) }) });
+    assert.equal(put.status, 200);
+    const users = JSON.parse((await s.api('/api/kv', undefined, admin)).d.items.find((i) => i.k === 'as_users').v);
+    assert.equal(users['legacy@example.com'].name, 'New Name', 'other admin edits still work');
+    assert.equal(users['legacy@example.com'].plan, undefined, 'the plan is not a user field any more');
+    assert.equal((await s.api('/api/credits', undefined, t)).d.plan.id, 'enterprise', 'and the wallet is untouched');
   } finally { await stop(); }
 });

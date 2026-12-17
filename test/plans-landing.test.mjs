@@ -42,5 +42,5 @@ test('the card layout follows the design: name, tagline, price, GST line, credit
 test('the note under the cards matches what the app really does, and the old token claim is gone', () => {
   const note = html.match(/<p class="note">([\s\S]*?)<\/p>/)[1];
   assert.match(note, /do not include 18% GST/); assert.match(note, /one-time trial/); assert.match(note, /reset on the 1st/); assert.match(note, /extra credits/);
-  assert.doesNotMatch(html + js, /Opus 5\.5 tokens|1,000 Opus|Models: Haiku|Enterprise|₹9,999|Basic/, 'nothing left of the old plans');
+  assert.doesNotMatch(html + js, /Opus 5\.5 tokens|1,000 Opus|Models: Haiku|₹9,999|Basic/, 'nothing left of the old plans');
 });

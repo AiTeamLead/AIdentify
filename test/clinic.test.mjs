@@ -85,7 +85,7 @@ test('dental team: seeded numbers, CRUD, approvals, import, form, and chat', asy
     assert.equal(d.biz, 'Smile Dental (sample)');
     assert.deepEqual(d.agents.map((a) => a.name), ['Front Desk', 'Patient Recall', 'Reviews & Referrals', 'Social Media', 'Owner Insights', 'Billing & Invoicing']);
     assert.equal(d.hero, "A small team's work, without hiring one");
-    assert.deepEqual(d.plans.map((p) => p.id), ['free', 'standard', 'premium', 'agency']);
+    assert.deepEqual(d.plans.map((p) => p.id), ['free', 'standard', 'pro', 'enterprise']);
     assert.deepEqual(d.plans.map((p) => p.priceInr), [0, 499, 1499, 4999]);
     assert.deepEqual(d.plans.map((p) => p.gstInr), [0, 589, 1769, 5899]);
     assert.match(d.pricing.gstNote, /18% GST/);
@@ -440,7 +440,7 @@ test('an old expiry stamp still allows writes, and the two plans do not take a c
     const clinic = await s.api('/api/clinic/role', { role: 'coach' }, signed.d.token);
     assert.equal(clinic.status, 200, JSON.stringify(clinic.d));
     assert.equal(clinic.d.trial, undefined);
-    assert.deepEqual(clinic.d.plans.map((p) => p.id), ['free', 'standard', 'premium', 'agency']);
+    assert.deepEqual(clinic.d.plans.map((p) => p.id), ['free', 'standard', 'pro', 'enterprise']);
     const write = await s.api('/api/clinic/enquiries', { name: 'Asha Rao', phone: '919000000111', message: 'Hello' }, signed.d.token);
     assert.equal(write.status, 200, JSON.stringify(write.d));
     const seen = await s.api('/api/clinic', undefined, signed.d.token);

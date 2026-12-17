@@ -9,10 +9,10 @@
       features: ['Build and preview a website', 'AI chat widget', 'Lead CRM', 'Chief, your AI manager', 'Approve every follow-up'], cta: 'Start free' },
     { id: 'standard', name: 'Standard', tagline: 'For one business that wants steady leads.', price: '₹499', period: '/ month', gst: '₹589 with 18% GST', credits: '500 AI credits / month', popular: true,
       features: ['Everything in Free', 'Publish your website on a free link', 'Connect your own domain', 'WhatsApp + email follow-ups', 'Invoices with UPI QR', 'Pay by UPI, no card needed'], cta: 'Choose Standard' },
-    { id: 'premium', name: 'Premium', tagline: '5x the credits for growing teams.', price: '₹1,499', period: '/ month', gst: '₹1,769 with 18% GST', credits: '2,500 AI credits / month',
-      features: ['Everything in Standard', '5x the AI credits', 'Best AI model for page builds', 'Social posts and replies', 'Priority WhatsApp support'], cta: 'Choose Premium' },
-    { id: 'agency', name: 'Agency', tagline: 'Run it for your clients.', price: '₹4,999', period: '/ month', gst: '₹5,899 with 18% GST', credits: '5,000 AI credits / month · 5 workspaces',
-      features: ['5 client workspaces', '5,000 credits shared', 'Your brand on client pages', 'Client usage reports', 'Add workspaces as you grow'], cta: 'Choose Agency' },
+    { id: 'pro', name: 'Pro', tagline: '5x the credits for growing teams.', price: '₹1,499', period: '/ month', gst: '₹1,769 with 18% GST', credits: '2,500 AI credits / month',
+      features: ['Everything in Standard', '5x the AI credits', 'Best AI model for page builds', 'Social posts and replies', 'Priority WhatsApp support'], cta: 'Choose Pro' },
+    { id: 'enterprise', name: 'Enterprise', tagline: 'Run it for your clients.', price: '₹4,999', period: '/ month', gst: '₹5,899 with 18% GST', credits: '5,000 AI credits / month · 5 workspaces',
+      features: ['One admin and 5 team logins', '5 client workspaces', '5,000 credits shared', 'Your brand on client pages', 'Client usage reports', 'Add workspaces as you grow'], cta: 'Choose Enterprise' },
   ];
   // Agent starters: chips under the box and the "/" menu.
   const AGENTS = [
