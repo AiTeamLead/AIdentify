@@ -335,3 +335,34 @@ test('PLT-2: a grant is stored under the new id even when an old one is sent, an
     assert.equal((await s.api('/api/credits', undefined, t)).d.plan.id, 'enterprise', 'and the wallet is untouched');
   } finally { await stop(); }
 });
+
+// ---------- PLT-4: Enterprise holds the owner plus 5 staff logins, enforced on the latest stored user list ----------
+test('PLT-4: an Enterprise owner can add 5 staff logins and the 6th is refused; other plans keep the old, uncapped behaviour', async () => {
+  const { s, signup, admin, stop } = await boot();
+  try {
+    const owner = await signup('seat-owner@example.com'), plain = await signup('seat-plain@example.com');
+    for (const t of [owner, plain]) assert.equal((await s.api('/api/agency', { name: 'Desk' }, t)).status, 200);
+    assert.equal((await s.api('/api/credits/grant', { email: 'seat-owner@example.com', plan: 'enterprise' }, admin)).status, 200);
+    const add = (t, i) => s.api('/api/agency/staff', { email: `staff-${i}@example.com`, name: 'S' + i, password: PW, role: 'member' }, t);
+    for (let i = 1; i <= 5; i++) assert.equal((await add(owner, i)).status, 200, 'seat ' + i);
+    const sixth = await add(owner, 6);
+    assert.equal(sixth.status, 402, JSON.stringify(sixth.d)); assert.equal(sixth.d.error, 'seat_limit');
+    assert.equal((await s.api('/api/agency/staff/remove', { email: 'staff-5@example.com' }, owner)).status, 200);
+    assert.equal((await add(owner, 7)).status, 200, 'removing a login frees its seat');
+    for (let i = 1; i <= 7; i++) assert.equal((await add(plain, 100 + i)).status, 200, 'a plan without seats is not capped: ' + i);
+  } finally { await stop(); }
+});
+
+test('PLT-4: ten simultaneous staff adds on Enterprise create exactly five', async () => {
+  const { s, signup, admin, stop } = await boot();
+  try {
+    const owner = await signup('race-owner@example.com');
+    assert.equal((await s.api('/api/agency', { name: 'Race' }, owner)).status, 200);
+    assert.equal((await s.api('/api/credits/grant', { email: 'race-owner@example.com', plan: 'enterprise' }, admin)).status, 200);
+    const rs = await Promise.all(Array.from({ length: 10 }, (_, i) => s.api('/api/agency/staff', { email: `r${i}@example.com`, name: 'R' + i, password: PW, role: 'member' }, owner)));
+    assert.equal(rs.filter((r) => r.status === 200).length, 5, JSON.stringify(rs.map((r) => r.status)));
+    assert.equal(rs.filter((r) => r.status === 402).length, 5);
+    const users = JSON.parse((await s.api('/api/kv', undefined, admin)).d.items.find((i) => i.k === 'as_users').v);
+    assert.equal(Object.values(users).filter((u) => u.kind === 'staff' && u.agency === 'race-owner@example.com').length, 5, 'and only five are stored');
+  } finally { await stop(); }
+});
