@@ -27,7 +27,7 @@ export async function setup() {
   const call = async (method, path, { body, token, getQ = async () => pq } = {}) => {
     const u = new URL('http://x' + path);
     const headers = token ? { authorization: 'Bearer ' + token } : {};
-    try { return { status: 200, d: await platformRoutes({ method, pathname: u.pathname, query: u.searchParams, headers, ip: '203.0.113.9', json: () => body || {}, secret, HttpError, checkPassword, throttle, noteAttempt, getQ }) }; }
+    try { return { status: 200, d: await platformRoutes({ method, pathname: u.pathname, query: u.searchParams, headers, ip: '203.0.113.9', json: () => body || {}, secret, HttpError, checkPassword, hashPassword, throttle, noteAttempt, getQ }) }; }
     catch (e) { if (e instanceof HttpError) return { status: e.status, d: { code: e.code } }; throw e; }
   };
   const login = async () => (await call('POST', '/api/platform/login', { body: { email: ROOT, password: PW } })).d.token;

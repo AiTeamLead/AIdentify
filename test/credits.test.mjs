@@ -331,7 +331,7 @@ test('PLT-2: a grant is stored under the new id even when an old one is sent, an
     assert.equal(put.status, 200);
     const users = JSON.parse((await s.api('/api/kv', undefined, admin)).d.items.find((i) => i.k === 'as_users').v);
     assert.equal(users['legacy@example.com'].name, 'New Name', 'other admin edits still work');
-    assert.equal(users['legacy@example.com'].plan, undefined, 'the plan is not a user field any more');
+    assert.equal(users['legacy@example.com'].plan, 'Enterprise', 'the plan shown is the wallet\'s; the "premium" sent in the PUT was ignored');
     assert.equal((await s.api('/api/credits', undefined, t)).d.plan.id, 'enterprise', 'and the wallet is untouched');
   } finally { await stop(); }
 });

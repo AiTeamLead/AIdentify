@@ -9,6 +9,8 @@ import vm from 'node:vm';
 import { startServer } from './helpers.mjs';
 import { skip } from './helpers-pg.mjs';
 import { setup, A, B, STAFF, ROOT, PW } from './helpers-platform.mjs';
+import { checkPassword } from '../lib/backend.js';
+import { systemStore } from '../lib/tenancy.js';
 
 const HTML = fs.readFileSync(new URL('../platform.html', import.meta.url), 'utf8');
 const SCRIPT = HTML.match(/<script>([\s\S]*)<\/script>/)[1];
@@ -63,9 +65,10 @@ async function runPage(s) {
   const idle = async () => { for (let i = 0; i < 60; i++) { await new Promise((r) => setTimeout(r, 15)); if (!inflight) { await new Promise((r) => setTimeout(r, 15)); if (!inflight) return; } } };
   const text = () => root.textContent;
   // fill the open dialog and confirm
-  const confirm = async ({ amount, choice, reason = 'support request 77', password = PW }) => {
+  const confirm = async ({ amount, choice, fields = {}, reason = 'support request 77', password = PW }) => {
     const dlg = all(body, (e) => e.tag === 'dialog').pop(); assert.ok(dlg, 'a dialog is open');
     const set = (id, v) => { const i = all(dlg, (e) => e.attrs.id === id)[0]; if (i) i.value = v; };
+    for (const [k, v] of Object.entries(fields)) set('f_' + k, v);
     if (choice !== undefined) set('plan', choice);
     if (amount !== undefined) set('amt', String(amount)); set('why', reason); set('pw', password);
     await fire(all(dlg, (e) => e.tag === 'form')[0], 'submit'); await idle();
@@ -131,4 +134,32 @@ test('PLT-5: open a tenant, grant credits, suspend and reactivate the workspace,
   for (const a of ['credits_grant', 'tenant_suspend', 'tenant_reactivate', 'tenant_view']) assert.match(page.text(), new RegExp(a), a);
   await fire(byText(page.root, 'button', 'Sign out'), 'click');
   assert.match(page.text(), /Signed out/); assert.doesNotMatch(page.text(), new RegExp(A), 'nothing from the session is left on screen');
+});
+
+test('PLT-5: create a tenant, add a team login and remove it, all through the page\'s own dialogs (a temporary password shows once)', { skip }, async () => {
+  const t = await boot(); const { page } = t;
+  await systemStore(t.d.owner, 'seed').put('as_ag:' + A, JSON.stringify({ name: 'Desk' }), 1);
+  const form = all(page.root, (e) => e.tag === 'form')[0];
+  all(form, (e) => e.attrs.id === 'e')[0].value = ROOT; all(form, (e) => e.attrs.id === 'p')[0].value = PW;
+  await fire(form, 'submit'); await page.idle();
+  const users = async () => JSON.parse((await t.d.q("select v from agentsphere_kv where k = 'as_users'"))[0].v);
+  const secret = () => all(page.body, (e) => e.attrs['data-secret'])[0];
+  const done = async () => { const d = all(page.body, (e) => e.tag === 'dialog').pop(); await fire(byText(d, 'button', 'Done'), 'click'); };
+
+  await fire(byText(page.root, 'button', 'New tenant'), 'click'); await page.idle();
+  await page.confirm({ fields: { email: 'fresh@biz.test', name: 'Fresh Co' }, choice: 'pro' }); await page.idle();
+  const fresh = (await users())['fresh@biz.test'];
+  assert.ok(fresh, 'the tenant exists; the dialog says: ' + (all(page.body, (e) => e.tag === 'dialog').map((d) => d.textContent).join(' | '))); assert.equal(secret().textContent.length, 12); assert.equal(checkPassword(secret().textContent, fresh.hash), true, 'the password on screen is the real one');
+  assert.match(page.text(), /fresh@biz.test/, 'the page opens the new tenant'); await done(); assert.equal(secret(), undefined, 'the password is gone from the page');
+
+  await fire(byText(page.root, 'button', '\u2190 All tenants'), 'click'); await page.idle();
+  await fire(all(page.root, (e) => e.tag === 'tr' && e.on.click && e.textContent.includes(A))[0], 'click'); await page.idle();
+  await fire(byText(page.root, 'button', 'Add login'), 'click');
+  await page.confirm({ fields: { email: 'zed@biz.test', name: 'Zed' }, choice: 'admin' }); await page.idle();
+  const zed = (await users())['zed@biz.test'];
+  assert.deepEqual([zed.kind, zed.agency, zed.agencyRole], ['staff', A, 'admin']); assert.equal(checkPassword(secret().textContent, zed.hash), true); await done();
+  const row = () => all(page.root, (e) => e.tag === 'tr' && e.textContent.includes('zed@biz.test'))[0];
+  assert.ok(row(), 'the new login is listed');
+  await fire(byText(row(), 'button', 'Remove'), 'click'); await page.confirm({}); await page.idle();
+  assert.equal((await users())['zed@biz.test'], undefined); assert.equal(row(), undefined, 'and it leaves the list');
 });

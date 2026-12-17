@@ -41,7 +41,7 @@ const h = (tag, a = {}, ...kids) => {
     if (v == null || v === false) continue;
     if (k.startsWith('on')) e.addEventListener(k.slice(2), v); else e.setAttribute(k, v === true ? '' : v);
   }
-  for (const k of kids.flat()) if (k != null && k !== false) e.append(k instanceof Node ? k : String(k));
+  for (const k of kids.flat(Infinity)) if (k != null && k !== false) e.append(k instanceof Node ? k : String(k));
   return e;
 };
 const app = document.getElementById('app');
@@ -87,7 +87,7 @@ async function tenantsView() {
   current = ''; shell('tenants');
   const search = h('input', { type: 'search', placeholder: 'Search by email or name', 'aria-label': 'Search tenants', value: q });
   const list = h('div', {});
-  body.append(h('form', { class: 'row card', onsubmit: (ev) => { ev.preventDefault(); q = search.value; offset = 0; load(); } }, search, h('button', { class: 'primary', type: 'submit' }, 'Search')), list);
+  body.append(h('form', { class: 'row card', onsubmit: (ev) => { ev.preventDefault(); q = search.value; offset = 0; load(); } }, search, h('button', { class: 'primary', type: 'submit' }, 'Search'), h('button', { type: 'button', onclick: newTenant }, 'New tenant')), list);
   async function load() {
     try {
       const d = await api('GET', '/tenants?limit=' + PAGE + '&offset=' + offset + '&q=' + encodeURIComponent(q));
@@ -103,6 +103,14 @@ async function tenantsView() {
   load();
 }
 
+async function newTenant() {
+  try {
+    const { plans } = await api('GET', '/plans');
+    confirmDialog({ title: 'New tenant', fields: [{ name: 'email', label: 'Account email', type: 'email' }, { name: 'name', label: 'Account name' }], choices: plans, choiceLabel: 'Plan', preselect: 'free',
+      onSubmit: (f) => api('POST', '/tenants', { password: f.password, reason: f.reason, idempotency_key: f.key, email: f.values.email, name: f.values.name, plan: f.choice }), onDone: (r) => tenantView(r.email) });
+  } catch (e) { failure(e); }
+}
+
 // ---- one tenant ----
 async function tenantView(email) {
   current = email; shell('tenants');
@@ -113,6 +121,8 @@ async function tenantView(email) {
     const act = (label, _kind, opts = {}) => h('button', { class: opts.danger ? 'danger' : '', onclick: () => confirmDialog({ title: label + ': ' + email, ...opts, onSubmit: (f) => opts.run(f) }) }, label);
     const credit = (kind) => (f) => api('POST', '/tenants/' + encodeURIComponent(email) + '/credits/' + kind, { password: f.password, reason: f.reason, idempotency_key: f.key, amount: f.amount });
     const setPlan = (f) => api('POST', '/tenants/' + encodeURIComponent(email) + '/plan', { password: f.password, reason: f.reason, idempotency_key: f.key, plan: f.choice });
+    const addUser = (f) => api('POST', '/tenants/' + encodeURIComponent(email) + '/users', { password: f.password, reason: f.reason, email: f.values.email, name: f.values.name, role: f.choice });
+    const removeUser = (user) => (f) => api('POST', '/tenants/' + encodeURIComponent(email) + '/users/remove', { password: f.password, reason: f.reason, user });
     const suspend = (on, user) => (f) => api('POST', '/tenants/' + encodeURIComponent(email) + '/' + (on ? 'suspend' : 'reactivate'), { password: f.password, reason: f.reason, user: user || '' });
     const ledger = h('tbody', {}, c.rows.length ? c.rows.map(ledgerRow) : h('tr', {}, h('td', { colspan: 5, class: 'mut' }, 'No credit changes yet.')));
     const more = h('button', { onclick: async () => {
@@ -134,32 +144,42 @@ async function tenantView(email) {
           act('Reset usage', 'reset', { reasonOnly: true, run: credit('reset') }),
           act('Set allowance', 'allocation', { amountLabel: 'Monthly allowance (credits)', run: credit('allocation') }),
           act('Clear allowance', 'allocation', { reasonOnly: true, run: credit('allocation') }))),
-      h('div', { class: 'card' }, h('h3', {}, 'Team logins and clients'),
+      h('div', { class: 'card' }, h('h3', {}, 'Team logins and clients'), h('p', {}, act('Add login', 'user', { title: 'Add a team login', fields: [{ name: 'email', label: 'Login email', type: 'email' }, { name: 'name', label: 'Name' }], choices: [{ id: 'member', name: 'Member' }, { id: 'admin', name: 'Admin' }], choiceLabel: 'Team role', preselect: 'member', run: addUser })),
         h('table', {}, h('thead', {}, h('tr', {}, ...['Login', 'Name', 'Type', 'Status', ''].map((t) => h('th', {}, t)))),
           h('tbody', {}, members.length ? members.map((m) => h('tr', {}, h('td', {}, m.email), h('td', {}, m.name), h('td', {}, m.kind === 'staff' ? 'Staff (' + (m.agencyRole || 'member') + ')' : 'Client'),
             h('td', {}, m.suspended ? h('span', { class: 'tag bad' }, 'Deactivated') : h('span', { class: 'tag ok' }, 'Active')),
-            h('td', {}, m.suspended ? act('Reactivate', 'reactivate', { reasonOnly: true, run: suspend(false, m.email) }) : act('Deactivate', 'suspend', { danger: true, reasonOnly: true, run: suspend(true, m.email) })))) : h('tr', {}, h('td', { colspan: 5, class: 'mut' }, 'No other logins on this account.'))))),
+            h('td', {}, m.suspended ? act('Reactivate', 'reactivate', { reasonOnly: true, run: suspend(false, m.email) }) : act('Deactivate', 'suspend', { danger: true, reasonOnly: true, run: suspend(true, m.email) }), ' ', act('Remove', 'remove', { danger: true, title: 'Remove ' + m.email, run: removeUser(m.email) })))) : h('tr', {}, h('td', { colspan: 5, class: 'mut' }, 'No other logins on this account.'))))),
       h('div', { class: 'card' }, h('h3', {}, 'Credit history'), h('table', {}, h('thead', {}, h('tr', {}, ...['When', 'Action', 'Change', 'By', 'Reason'].map((t) => h('th', {}, t)))), ledger), h('p', {}, more)));
   } catch (e) { failure(e); }
 }
 const ledgerRow = (r) => { const tr = h('tr', { 'data-id': r.id }, h('td', { class: 'mut' }, when(r.ts)), h('td', {}, r.kind), h('td', {}, (Number(r.delta) > 0 ? '+' : '') + r.delta), h('td', {}, r.actor), h('td', {}, r.reason)); return tr; };
 
 // ---- the confirm dialog: every change needs a reason and the admin's password again ----
-function confirmDialog({ title, amountLabel, choices, current, danger, onSubmit }) {
+function confirmDialog({ title, amountLabel, choices, choiceLabel, current, preselect, fields, danger, onSubmit, onDone }) {
   const key = crypto.randomUUID(); // one request key per opened dialog: a retry of the same submit can never apply twice
   const amount = amountLabel ? h('input', { id: 'amt', type: 'number', step: '1', required: true }) : null;
-  const choice = choices ? h('select', { id: 'plan', required: true }, choices.map((c) => h('option', { value: c.id, selected: c.id === current }, c.name + (c.id === current ? ' (current)' : '')))) : null;
+  const choice = choices ? h('select', { id: 'plan', required: true }, choices.map((c) => h('option', { value: c.id, selected: c.id === (current ?? preselect) }, c.name + (c.id === current ? ' (current)' : '')))) : null;
+  const inputs = (fields || []).map((x) => h('input', { id: 'f_' + x.name, type: x.type || 'text', required: true, maxlength: '254', autocomplete: 'off' }));
   const reason = h('textarea', { id: 'why', rows: '2', required: true, minlength: '3', maxlength: '500' }), pw = h('input', { id: 'pw', type: 'password', autocomplete: 'current-password', required: true });
   const err = h('div', { class: 'err', role: 'alert' }), go = h('button', { class: danger ? 'danger' : 'primary', type: 'submit' }, 'Confirm');
   const dlg = h('dialog', {}, h('form', { method: 'dialog', onsubmit: async (ev) => {
     ev.preventDefault(); err.textContent = ''; go.disabled = true;
-    try { await onSubmit({ password: pw.value, reason: reason.value, key, amount: amount ? Number(amount.value) : null, choice: choice ? choice.value : null }); dlg.close(); dlg.remove(); tenantViewAgain(); }
+    try {
+      const r = await onSubmit({ password: pw.value, reason: reason.value, key, amount: amount ? Number(amount.value) : null, choice: choice ? choice.value : null, values: Object.fromEntries((fields || []).map((x, i) => [x.name, inputs[i].value])) });
+      dlg.close(); dlg.remove();
+      if (r && r.temp) secretDialog('Temporary password', r.temp, 'Shown once. Give it to the person; they should change it after signing in.');
+      (onDone || tenantViewAgain)(r);
+    }
     catch (e) { err.textContent = e.message; go.disabled = false; }
   } },
-    h('h3', {}, title), choice ? [h('label', { for: 'plan' }, 'Plan'), choice] : null, amount ? [h('label', { for: 'amt' }, amountLabel), amount] : null,
+    h('h3', {}, title), (fields || []).map((x, i) => [h('label', { for: 'f_' + x.name }, x.label), inputs[i]]), choice ? [h('label', { for: 'plan' }, choiceLabel || 'Plan'), choice] : null, amount ? [h('label', { for: 'amt' }, amountLabel), amount] : null,
     h('label', { for: 'why' }, 'Reason (saved in the audit log)'), reason, h('label', { for: 'pw' }, 'Your password'), pw, err,
     h('p', { class: 'row' }, go, h('button', { type: 'button', onclick: () => { dlg.close(); dlg.remove(); } }, 'Cancel'))));
-  document.body.append(dlg); dlg.showModal(); (amount || reason).focus();
+  document.body.append(dlg); dlg.showModal(); (inputs[0] || amount || reason).focus();
+}
+function secretDialog(title, secret, note) { // the temporary password is on screen once and is never stored by this page
+  const dlg = h('dialog', {}, h('h3', {}, title), h('p', {}, h('code', { 'data-secret': '1' }, secret)), h('p', { class: 'mut' }, note), h('p', {}, h('button', { class: 'primary', onclick: () => { dlg.close(); dlg.remove(); } }, 'Done')));
+  document.body.append(dlg); dlg.showModal();
 }
 const tenantViewAgain = () => { if (current) tenantView(current); };
 

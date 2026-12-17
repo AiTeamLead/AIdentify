@@ -33,6 +33,11 @@ for (const strict of [false, true]) {
       const g = await s.api('/api/credits/grant', { email: C1, add: 10 }, admin);
       assert.equal(g.status, 200, JSON.stringify(g.d));
       assert.equal((await s.api('/api/credits', undefined, c1)).d.left, before + 10, 'the grant reached the customer\'s wallet');
+      // the admin's customer list shows the plan from the wallet (the old users-blob plan is never set any more), and only the admin gets that read
+      assert.equal((await s.api('/api/credits/grant', { email: C1, plan: 'pro' }, admin)).status, 200);
+      const list = async (t) => JSON.parse((await s.api('/api/kv', undefined, t)).d.items.find((i) => i.k === 'as_users').v);
+      assert.equal((await list(admin))[C1].plan, 'Pro', 'the Plan column');
+      assert.equal((await list(c1))[C1].plan, undefined, 'a customer\'s own view carries no wallet read');
       assert.equal((await s.api('/api/credits/requests', undefined, admin)).status, 200);
       assert.equal((await s.api('/api/settings/backup', undefined, admin)).status, 200, 'backup');
       assert.equal((await s.api('/api/auth/remove', { email: C2 }, admin)).status, 200);
