@@ -63,9 +63,10 @@ async function runPage(s) {
   const idle = async () => { for (let i = 0; i < 60; i++) { await new Promise((r) => setTimeout(r, 15)); if (!inflight) { await new Promise((r) => setTimeout(r, 15)); if (!inflight) return; } } };
   const text = () => root.textContent;
   // fill the open dialog and confirm
-  const confirm = async ({ amount, reason = 'support request 77', password = PW }) => {
+  const confirm = async ({ amount, choice, reason = 'support request 77', password = PW }) => {
     const dlg = all(body, (e) => e.tag === 'dialog').pop(); assert.ok(dlg, 'a dialog is open');
     const set = (id, v) => { const i = all(dlg, (e) => e.attrs.id === id)[0]; if (i) i.value = v; };
+    if (choice !== undefined) set('plan', choice);
     if (amount !== undefined) set('amt', String(amount)); set('why', reason); set('pw', password);
     await fire(all(dlg, (e) => e.tag === 'form')[0], 'submit'); await idle();
     return dlg;
@@ -115,6 +116,10 @@ test('PLT-5: open a tenant, grant credits, suspend and reactivate the workspace,
   const bad = await page.confirm({ amount: 5, password: 'wrong-password-123' });
   assert.match(bad.textContent, /reauth/, 'a wrong password keeps the dialog open and shows why'); assert.equal((await wallet(t)).extra, 30);
   bad.remove();
+
+  await fire(byText(page.root, 'button', 'Change plan'), 'click');
+  await page.confirm({ choice: 'pro' }); await page.idle();
+  assert.equal((await wallet(t)).plan, 'pro', 'the plan picker changed the wallet'); assert.match(page.text(), /plan/, 'and the history shows it');
 
   await fire(byText(page.root, 'button', 'Suspend workspace'), 'click'); await page.confirm({}); await page.idle();
   assert.equal((await users(t))[A].suspendedBy, 'platform'); assert.equal((await users(t))[STAFF].suspended, true);
