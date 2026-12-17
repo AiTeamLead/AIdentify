@@ -5,7 +5,7 @@ Owners never see, enter or pay for an AI key. The application's own key (set in 
 ## How an owner gets AI
 1. Nothing to do. There is no key screen for owners (onboarding is a chat with Chief, and setup has no key step).
 2. The server key is read from the provider variable (`OPENROUTER_API_KEY`, `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `XAI_API_KEY`, `GOOGLE_AI_API_KEY`, `AWS_BEARER_TOKEN_BEDROCK`). `keyyy` (see `.env.example`), an empty value or another obvious placeholder counts as **not set**: the app then answers from records and templates and shows no provider error. Replace `keyyy` with the real key to switch AI on.
-3. Every agent call for an owner uses the server key, counted per owner against the daily allowance below. A key saved through `POST /api/ai/key` (agency or staff accounts) is used instead of the server key and is not limited.
+3. Every agent call for an owner uses the server key, limited by the owner's AI credits (Free 400 one-time; Standard 500, Pro 2,500, Enterprise 5,000 a month). A key saved through `POST /api/ai/key` (agency or staff accounts) is used instead of the server key and is not limited.
 4. With no real server key, AI-written drafts fall back to ready-made templates; nothing dead-ends. A server key the provider refuses (401) falls back the same way for drafts. Set `OWNER_AI_BYOK_ONLY=1` to bring back the old rule (each owner saves their own key; without one, calls return 403 `needs_ai_key`).
 5. `CLINIC_DEMO_PLATFORM_KEY=1` only matters with `OWNER_AI_BYOK_ONLY=1`: it lets the sample business use the server key and the screen says **Demo key, demo only**.
 
@@ -44,7 +44,7 @@ debited from the cost OpenRouter reports (`usage.cost`), else a $3 / $15 per mil
   same turn 2 to 3 credits. These are list-price estimates: check a week of real usage before selling.
 
 ## Limits on the server key
-The per-owner daily allowance applies whenever the server has a real key, even with no pool budget set. The pool-wide budget and daily cap apply only when `PLATFORM_AI_BUDGET_USD` is set.
+With a real server key, AI credits are enforced and are the only per-account limit: there is no per-owner daily cap. The per-owner daily allowance below applies only on servers where credits are not enforced. The pool-wide budget and daily cap apply only when `PLATFORM_AI_BUDGET_USD` is set, and then cap everyone together.
 
 ## The cap on that server key: two layers
 ### 1. Hard cap at OpenRouter (recommended, do this once)
@@ -65,8 +65,8 @@ at $3 / $15 per million tokens in / out). Calls are refused with a friendly "try
 | `PLATFORM_AI_BUDGET_USD` | unset (off) | Total shared budget. Set to `10` on the demo. Turns the soft cap on. |
 | `PLATFORM_AI_STOP_AT` | `0.95` | Stop at this fraction of the budget (one call can overshoot). |
 | `PLATFORM_AI_DAILY_USD` | `2` | Shared pool per day (IST), so $10 lasts at least 5 days. |
-| `PLATFORM_AI_USER_DAILY_CALLS` | `60` | Model calls per owner per day on the server key (one chat can be a few calls). Applies even with no budget. |
-| `PLATFORM_AI_USER_DAILY_USD` | `0.5` | Spend per owner per day on the server key. Applies even with no budget. |
+| `PLATFORM_AI_USER_DAILY_CALLS` | `60` | Model calls per owner per day on the server key (one chat can be a few calls). Only where credits are not enforced. |
+| `PLATFORM_AI_USER_DAILY_USD` | `0.5` | Spend per owner per day on the server key. Only where credits are not enforced. |
 
 Staff accounts skip the per-customer limits but still count toward the total and daily pool. Routines and public pages count
 toward the pool too. BYOK users are not limited.

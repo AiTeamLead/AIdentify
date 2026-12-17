@@ -715,7 +715,7 @@ async function api(path, body) {
   catch (e) { throw new Error('The server could not be reached. Check your internet connection, or that the server is running, and try again.'); } // was a bare “Failed to fetch”
   const d = await r.json().catch(() => ({}));
   if (r.status === 401) { const had = !!token && !/\/api\/auth\/(login|signup)$/.test(path); token = ''; localStorage.removeItem('aaas_clinic_token'); state = null; screen = 'login'; if (had) { mode = 'signin'; notice = 'Your session expired. Sign in to continue — your progress is saved.'; dropBot(); toRoot(); } throw new Error(had ? 'Your session expired. Sign in to continue.' : (d.message || 'Your email or password is incorrect.')); }
-  if (!r.ok && d.error === 'credits_exhausted' && path !== '/api/credits') loadCredits(); // AI stopped: show the banner
+  if (!r.ok && (d.error === 'credits_exhausted' || d.error === 'platform_cap') && path !== '/api/credits') loadCredits(); // AI stopped: show the banner
   if (!r.ok) { const e = new Error(d.message || 'That did not work.'); e.fields = d.fields || null; e.code = d.error || ''; e.existing = d.existing || null; throw e; }
   return d;
 }
@@ -2449,9 +2449,14 @@ let usageLive = null, usageBusy = false;
 let creditsLive = null, creditsBusy = false;
 async function loadCredits() {
   if (creditsBusy || !token) return; creditsBusy = true;
-  try { const c = await api('/api/credits'), before = JSON.stringify(creditsLive); creditsLive = c; if (JSON.stringify(c) !== before) render(); }
+  try { const c = await api('/api/credits'), before = JSON.stringify(creditsLive); creditsLive = c; if (JSON.stringify(c) !== before) paintCredits(); }
   catch (e) { /* the meter is optional: never block a page */ }
   creditsBusy = false;
+}
+// While a field has focus, only the meter is redrawn so a live refresh never rebuilds a form being typed in; otherwise the whole page (the Usage card too).
+function paintCredits() {
+  if (!/^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement || {}).tagName || '')) { render(); return; }
+  document.querySelectorAll('.crd').forEach((el) => { el.outerHTML = creditsBar(); });
 }
 function creditsBar() {
   const c = creditsLive; if (!c || !c.enforced) return '';
@@ -3409,11 +3414,14 @@ root.addEventListener('input', (e) => { const t = e.target; if (t && t.matches &
   if (hash.get('as_reset')) { resetTok = hash.get('as_reset'); mode = 'reset'; token = ''; localStorage.removeItem('aaas_clinic_token'); history.replaceState(null, '', location.pathname); }
   try { meta = await (await fetch('/api/clinic/meta')).json(); } catch { /* offline */ }
   if (!token) { const ep = entryPack(); if (ep) { if (location.pathname !== ep.path || location.hash) history.replaceState(null, '', ep.path); document.title = 'AIdentify · ' + ep.title; } else toRoot(); }
+  const liveCredits = () => { if (document.visibilityState === 'visible') loadCredits(); }; // the meter follows spending made anywhere (Chief's frame, another tab)
+  setInterval(liveCredits, 20000); document.addEventListener('visibilitychange', liveCredits);
   window.addEventListener('message', (e) => {
     if (e.origin === location.origin && e.data && e.data.type === 'chief-state') { // the Chief chat's pose, so Ask Chief mirrors it. Only the panel's own frame counts, looked up now (render() rebuilds the page).
       const cf = document.querySelector('#chiefMini iframe');
       if (cf && e.source === cf.contentWindow && window.ChiefMascot && ChiefMascot.STATES.includes(e.data.state)) {
         chiefCur = e.data.state; ChiefMascot.setAll(chiefCur, { decay: 1600 }); clearTimeout(chiefT);
+        if (chiefCur === 'success' || chiefCur === 'error') loadCredits(); // Chief just spent credits in its own frame
         if (chiefCur === 'success' || chiefCur === 'error' || chiefCur === 'greeting') chiefT = setTimeout(() => { chiefCur = 'idle'; }, 1700);
       }
       return;

@@ -29,7 +29,7 @@ test('the landing shows exactly the four plans, in order, with the same words as
   });
   assert.deepEqual(LANDING.map((c) => c.price), ['₹0', '₹499', '₹1,499', '₹4,999']);
   assert.deepEqual(LANDING.map((c) => c.gst), ['No card needed', '₹589 with 18% GST', '₹1,769 with 18% GST', '₹5,899 with 18% GST']);
-  assert.deepEqual(LANDING.map((c) => c.credits), ['150 free AI credits to start', '500 AI credits / month', '2,500 AI credits / month', '5,000 AI credits / month · 5 workspaces']);
+  assert.deepEqual(LANDING.map((c) => c.credits), ['400 free AI credits to start', '500 AI credits / month', '2,500 AI credits / month', '5,000 AI credits / month · 5 workspaces']);
   assert.equal(LANDING.filter((c) => c.popular).map((c) => c.id).join(), 'standard');
 });
 

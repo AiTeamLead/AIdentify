@@ -23,13 +23,14 @@ test('Google sign-in is reported as not set up when GOOGLE_CLIENT_ID is missing'
   assert.equal(r.d.google, false);
 });
 
-test('new customer chats on the shared key until the daily allowance is used', async () => {
+test('new customer chats on the shared key; credits, not a per-owner daily call cap, are the limit', async () => {
   const k = await srv.api('/api/ai/key', undefined, tok);
   assert.equal(k.d.byok, null); assert.equal(k.d.platform.on, true); assert.equal(k.d.platform.today.calls, 0);
   for (let i = 0; i < 2; i++) { const r = await srv.api('/api/ai', { prompt: 'hi ' + i }, tok); assert.equal(r.status, 200, JSON.stringify(r.d)); }
   assert.equal(lastChat().auth, 'Bearer ' + PLATFORM);
-  const over = await srv.api('/api/ai', { prompt: 'third' }, tok);
-  assert.equal(over.status, 429); assert.equal(over.d.error, 'platform_cap'); assert.match(over.d.message, /try again tomorrow/i); assert.doesNotMatch(over.d.message, /own OpenRouter key|AI key/);
+  const third = await srv.api('/api/ai', { prompt: 'third' }, tok); // PLATFORM_AI_USER_DAILY_CALLS=2, yet a third call runs
+  assert.equal(third.status, 200, JSON.stringify(third.d));
+  assert.equal((await srv.api('/api/ai/key', undefined, tok)).d.platform.today.callLimit, null, 'no daily call limit is shown while credits are enforced');
 });
 
 test('BYOK: bad keys are refused, a good key is stored encrypted and used instead of the shared pool', async () => {
@@ -51,8 +52,9 @@ test('BYOK: bad keys are refused, a good key is stored encrypted and used instea
   assert.equal(r.status, 200, JSON.stringify(r.d)); assert.equal(lastChat().auth, 'Bearer ' + MINE);
 });
 
-test('removing the key goes back to the shared key and its limits', async () => {
+test('removing the key goes back to the shared key', async () => {
   assert.equal((await srv.api('/api/ai/key/delete', {}, tok)).status, 200);
   assert.equal((await srv.api('/api/ai/key', undefined, tok)).d.byok, null);
-  assert.equal((await srv.api('/api/ai', { prompt: 'again' }, tok)).status, 429);
+  assert.equal((await srv.api('/api/ai', { prompt: 'again' }, tok)).status, 200);
+  assert.equal(lastChat().auth, 'Bearer ' + PLATFORM);
 });

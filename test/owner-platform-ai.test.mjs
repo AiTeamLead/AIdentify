@@ -22,23 +22,27 @@ async function owner(s, email) {
 }
 const finishBody = { tone: 'Short and warm', phone: '919812340099', ack: true };
 
-test('per-owner daily limit holds even when no pool budget is set, and its message never tells an owner to add a key', async () => {
+test('with credits enforced (a real server key) the per-owner daily cap does not apply: the credit wallet is the limit', async () => {
   const llm = await mockLLM(() => ({ text: 'Hello from the model.' }));
   const s = await startServer({ AI_PROVIDER: 'openrouter', OPENROUTER_API_KEY: PLATFORM, OPENROUTER_BASE_URL: llm.url, OPENROUTER_MODEL: 'mock/model', PLATFORM_AI_USER_DAILY_CALLS: '2', RATE_LIMIT: 'off' });
   try {
     const { token } = await owner(s, 'cap@example.com');
-    // setting the business up already used part of today's allowance (the role step makes one call), so count what is left
+    for (let k = 0; k < 6; k++) { const r = await s.api('/api/ai', { prompt: 'hi ' + k }, token); assert.equal(r.status, 200, 'call ' + k + ': ' + JSON.stringify(r.d)); } // cap is 2 calls
+  } finally { await s.stop(); await llm.close(); }
+});
+
+test('without credits (mock AI + a pool budget) the per-owner daily cap still holds, and its message never tells an owner to add a key', async () => {
+  const s = await startServer({ AI_PROVIDER: 'mock', AI_MOCK: 'on', PLATFORM_AI_BUDGET_USD: '10', PLATFORM_AI_USER_DAILY_CALLS: '2', RATE_LIMIT: 'off' });
+  try {
+    const { token } = await owner(s, 'cap@example.com');
     let ok = 0, over;
     for (let k = 0; k < 6 && !over; k++) { const r = await s.api('/api/ai', { prompt: 'hi ' + k }, token); if (r.status === 200) ok++; else over = r; }
-    assert.ok(over, 'the cap must trip within 6 calls'); assert.ok(ok >= 1 && ok <= 2, 'allowance of 2 calls, counted: ' + ok);
-    assert.equal(over.status, 429, JSON.stringify(over.d));
-    assert.equal(over.d.error, 'platform_cap');
-    assert.match(over.d.message, /allowance/i);
-    assert.doesNotMatch(over.d.message, /AI key|OpenRouter key|Settings/);
-    // another owner has their own allowance
+    assert.ok(over, 'the cap must trip within 6 calls'); assert.ok(ok <= 2, 'allowance of 2 calls, counted: ' + ok);
+    assert.equal(over.status, 429, JSON.stringify(over.d)); assert.equal(over.d.error, 'platform_cap');
+    assert.match(over.d.message, /allowance/i); assert.doesNotMatch(over.d.message, /AI key|OpenRouter key|Settings/);
     const two = await owner(s, 'cap2@example.com');
-    assert.equal((await s.api('/api/ai', { prompt: 'hello' }, two.token)).status, 200);
-  } finally { await s.stop(); await llm.close(); }
+    assert.equal((await s.api('/api/ai', { prompt: 'hello' }, two.token)).status, 200, 'another owner has their own allowance');
+  } finally { await s.stop(); }
 });
 
 test('keyyy (placeholder) on the server: setup finishes with templates, a post draft works, no provider error reaches the owner', async () => {

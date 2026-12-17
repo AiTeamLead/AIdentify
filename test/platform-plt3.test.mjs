@@ -71,7 +71,7 @@ test('PLT-3: an account that never used credits gets a wallet the app can read (
   assert.equal((await t.post('grant', { amount: 50 }, B)).status, 200);
   const w = await t.wallet(B);
   assert.equal(w.plan, 'free');
-  assert.equal(view(plain(w)).left, 200, '150 free trial credits + the 50 granted');
+  assert.equal(view(plain(w)).left, 450, '400 free trial credits + the 50 granted');
 });
 
 test('PLT-3: a wallet still on last month is reset to this month with nothing to give back', { skip }, async () => {
