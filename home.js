@@ -213,6 +213,86 @@
     plansEl.appendChild(d);
   });
 
+  // LAND-2 story sections. Everything here reads PLANS / EXAMPLES above, so a price or an example changed there shows up here too.
+  // This file makes no network calls.
+  const rs = (n) => '₹' + Math.round(n).toLocaleString('en-IN');
+  const withGst = (p) => { const m = /₹([\d,]+)/.exec(p.gst || ''); return m ? Number(m[1].replace(/,/g, '')) : 0; };
+  const paid = PLANS.filter((p) => p.id !== 'free');
+
+  // Do the math: the visitor's own rough numbers against a plan (price with GST, like for like). The Funnel builder is listed but not counted until it ships.
+  const TOOLS = [
+    { id: 'funnel', name: 'Funnel builder', amt: 1000, soon: true },
+    { id: 'chat', name: 'Chat widget', amt: 800 },
+    { id: 'crm', name: 'CRM', amt: 1200 },
+    { id: 'wa', name: 'WhatsApp + email follow-ups', amt: 1500 },
+    { id: 'inv', name: 'Invoicing with UPI', amt: 500 },
+    { id: 'soc', name: 'Social media scheduler', amt: 700 },
+  ];
+  const rowsEl = $('calc-rows'), pickEl = $('plan-pick');
+  if (rowsEl && pickEl) {
+    let planId = (paid.find((p) => p.popular) || paid[0]).id;
+    const state = TOOLS.map((t) => ({ ...t, on: !t.soon }));
+    function calc() {
+      const live = state.filter((t) => t.on && !t.soon);
+      const total = live.reduce((s, t) => s + (Number(t.amt) || 0), 0);
+      const p = paid.find((x) => x.id === planId), g = withGst(p);
+      $('c-tools-l').textContent = 'Separate tools (' + live.length + ')';
+      $('c-tools').textContent = rs(total) + ' / month';
+      $('c-plan-l').textContent = 'AIdentify ' + p.name + ', with 18% GST';
+      $('c-plan').textContent = rs(g) + ' / month';
+      const save = (total - g) * 12;
+      $('c-save').textContent = !total ? '—' : save > 0 ? rs(save) : 'About the same';
+    }
+    state.forEach((t) => {
+      const row = document.createElement('div'); row.className = 'crow' + (t.soon ? ' off' : '');
+      const lab = document.createElement('label'); lab.className = 'nm';
+      const cb = document.createElement('input'); cb.type = 'checkbox'; cb.checked = t.on; cb.disabled = !!t.soon;
+      const nm = document.createElement('span'); nm.textContent = t.name;
+      lab.append(cb, nm);
+      if (t.soon) { const s = document.createElement('span'); s.className = 'tag-m soon'; s.textContent = 'Coming soon'; lab.append(s); }
+      const amt = document.createElement('span'); amt.className = 'amt'; amt.append('₹');
+      const inp = document.createElement('input'); inp.type = 'number'; inp.min = '0'; inp.step = '100'; inp.inputMode = 'numeric'; inp.value = String(t.amt);
+      inp.setAttribute('aria-label', t.name + ' monthly cost'); inp.disabled = !!t.soon; amt.append(inp);
+      cb.addEventListener('change', () => { t.on = cb.checked; row.classList.toggle('off', !t.on); calc(); });
+      inp.addEventListener('input', () => { t.amt = Math.max(0, Number(inp.value) || 0); calc(); });
+      row.append(lab, amt); rowsEl.appendChild(row);
+    });
+    paid.forEach((p) => {
+      const b = document.createElement('button'); b.type = 'button'; b.setAttribute('role', 'radio'); b.textContent = p.name;
+      b.setAttribute('aria-checked', String(p.id === planId));
+      b.addEventListener('click', () => { planId = p.id; [...pickEl.children].forEach((c, i) => c.setAttribute('aria-checked', String(paid[i].id === planId))); calc(); });
+      pickEl.appendChild(b);
+    });
+    calc();
+  }
+
+  // Capabilities: filter tabs over the cards already in the page (no JS = every card shows).
+  const tabEls = [...document.querySelectorAll('.tabs [role="tab"]')], capEls = [...document.querySelectorAll('#caps-grid .cap')];
+  tabEls.forEach((t) => t.addEventListener('click', () => {
+    tabEls.forEach((x) => x.setAttribute('aria-selected', String(x === t)));
+    capEls.forEach((c) => { c.hidden = t.dataset.cat !== 'all' && c.dataset.cat !== t.dataset.cat; });
+  }));
+
+  // Who it's for: one tile per industry chip above; "Use this" fills the hero box with that example, like the chip does.
+  const whoEl = $('who-tiles');
+  if (whoEl) {
+    const TITLES = { Clinic: 'Clinics', Salon: 'Salons & studios', Coach: 'Coaches', Broker: 'Real estate', Agency: 'Agencies' };
+    EXAMPLES.filter((e) => e.chip).forEach((e) => {
+      const [kind, ...rest] = e.chip.split(': '), detail = rest.join(': ');
+      const b = document.createElement('button'); b.type = 'button'; b.className = 'tile';
+      const h = document.createElement('b'); h.textContent = TITLES[kind] || kind;
+      const d = document.createElement('span'); d.textContent = detail.charAt(0).toUpperCase() + detail.slice(1);
+      const u = document.createElement('i'); u.textContent = 'Use this →';
+      b.append(h, d, u);
+      b.addEventListener('click', () => { useAgent(e); goToStart(); });
+      whoEl.appendChild(b);
+    });
+  }
+
+  // FAQ cost answer, built from the plans so it cannot drift.
+  const faqPrice = $('faq-price');
+  if (faqPrice) faqPrice.textContent = 'Free to start, no card needed. ' + paid.map((p) => p.name + ' is ' + p.price + ' a month').join(', ') + '. Prices do not include 18% GST. Each plan above lists its monthly AI credits.';
+
   // Plans animation: cards rise in when the section scrolls into view, then numbers count up. Transform/opacity only.
   const sec = $('pricing');
   if (reduce || !('IntersectionObserver' in window) || sec.getBoundingClientRect().top < window.innerHeight) return;
