@@ -2,7 +2,7 @@
      source file's own header comment, so editing here is lost on the next run. Fix the file instead. -->
 # Architecture map
 
-105 server modules, 163 test files. Regenerate with `npm run map`.
+105 server modules, 164 test files. Regenerate with `npm run map`.
 
 ## How a request is served
 
@@ -51,7 +51,7 @@ Imported by the server **and** fetched by the pages (`/onboarding-rules.js`, `/a
 | `lib/xlsx-client.js` | 5 KB | 0 | Browser side: read the first sheet of an .xlsx file and hand back CSV text, so the CRM upload takes Excel files through the same preview and upload path as a CSV. An .xlsx is a zip of XML files; the browser unzips it (DecompressionStream)… |
 | `lib/wa-signup-client.js` | 3 KB | 0 | Browser side of WhatsApp Embedded Signup (served at /wa-signup.js, loaded by clinic.html and index.html). WASignup.run({ app_id, config_id }) opens Meta's popup and resolves { code, phone_number_id, waba_id, coexistence }. The page then… |
 | `lib/chief-mascot-client.js` | 20 KB | 0 | Chief's face (UI-15): the mascot as inline SVG, its poses, and the rule "what Chief is doing -> which pose". Served at /chief-mascot.js and loaded by clinic.html (owner app) and index.html (the Chief chat), so both draw the same Chief.… |
-| `lib/home-meerkats-client.js` | 18 KB | 0 | The meerkat crew on the home page (UI-16): seven vector meerkats that sit together on the hero's horizon, blink at random and look around at random, while only the lead follows the cursor. Served at /home-meerkats.js and loaded by… |
+| `lib/home-meerkats-client.js` | 15 KB | 0 | The meerkat crew on the home page (UI-16): seven vector meerkats that sit together on the hero's horizon, blink at random and look around at random, while only the lead follows the cursor. Served at /home-meerkats.js and loaded by… |
 
 ### Platform
 
@@ -302,7 +302,7 @@ Names like `v2151` are historical — the description is what the file actually 
 | `festivals.test.mjs` | 4 | Social Media festival calendar: Google "Holidays in India" (API key) or the built-in list, and per-festival drafts. |
 | `flows.test.mjs` | 7 | End-to-end flows against a real server with mocked outside services (no real AI spend, nothing really sent). |
 | `google-places.test.mjs` | 4 | ONB-9.2: Google Business lookup. The network is stubbed; a real key and a real business are UNVERIFIED (see docs/FIX-REPORT.md). |
-| `home-meerkats.test.mjs` | 14 | UI-16: the meerkat crew on the home page (lib/home-meerkats-client.js, served at /home-meerkats.js, loaded by home.html). The one file owns the cast (seven meerkats, one lead), the drawing, the random blink / look scheduler and its CSS,… |
+| `home-meerkats.test.mjs` | 15 | UI-16: the meerkat crew on the home page (lib/home-meerkats-client.js, served at /home-meerkats.js, loaded by home.html). The one file owns the cast (seven meerkats, one lead), the drawing, the random blink / look scheduler and its CSS,… |
 | `https-needed.test.mjs` | 1 | On a plain-http public address Composio refuses the sign-in; AaaS says exactly how to fix it (deploy/https). |
 | `inbox-chief.test.mjs` | 3 | INBOX-8: Chief and the Inbox agree. Plain questions are answered from the records with no model call; Chief's tools read conversations and queue a reply for approval, and can never send one. |
 | `inbox-followup.test.mjs` | 5 | INBOX-6: a conversation waiting on us too long is flagged; a customer who asked, got our answer and went quiet is nudged once a day (up to 3 times), always through the approval queue, never for opted-out or closed conversations. |
@@ -340,6 +340,7 @@ Names like `v2151` are historical — the description is what the file actually 
 | `placeholders-server.test.mjs` | 3 | ENV-1.2: a server started with the keyyyy placeholders from .env.example behaves as if those keys were never set. |
 | `placeholders.test.mjs` | 4 | ENV-1.1: a placeholder left in .env (keyyyy) is removed from the environment, so it behaves as "not set". |
 | `plans-landing.test.mjs` | 3 | PLAN-1.2: the pricing cards on the landing page (home.js) are the four plans on the pricing card, and they cannot drift from the plans the app enforces (lib/pricing.js SAAS_PLANS). |
+| `platform-helper.test.mjs` | 2 | PLT-0: the PGlite helper that the platform-admin tests (PLT-1 onwards) build on works as the real thing: the app login is under Row-Level Security, cannot change the schema, and a role switch is always undone. |
 | `remote-browser.test.mjs` | 1 | Unit checks of the remote browser limits, without starting Chrome or a tunnel. |
 | `review-pr2.test.mjs` | 4 | PR #2 review: auto email limits, no platform-mailbox fallback for workflows, HTML emails sent as HTML. |
 | `review-pr3.test.mjs` | 2 | Playbook import/export safety (lib/playbooks.js): an imported playbook is size-capped, may not carry a script and may not raise its own autonomy; an exported one has contact details scrubbed out of its text. |
