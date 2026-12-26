@@ -2716,6 +2716,11 @@ function chiefTip() {
     <div class="ct-acts"><button type="button" class="btn" data-act="chief-tip-open">Talk to Chief</button><button type="button" class="btn-ghost" data-act="chief-tip-close">Got it</button></div>
   </div>`;
 }
+// POP-1: the first-visit windows take turns, and wait while the owner has something open: tour, then channels, then Meet Chief.
+function firstPopup() {
+  if (modal || drawer || miniOpen) return '';
+  return tourAt >= 0 ? tourHtml() : channelsDue() ? channelsStep() : chiefTip();
+}
 function applyBot() {
   const fresh = freshSignIn; freshSignIn = false;
   if (fresh) { try { sessionStorage.removeItem('aaas_view'); sessionStorage.removeItem('aaas_tabs'); } catch (e) {} writeBot(true); } // UX-1: every sign-in opens Bot Mode
@@ -2774,7 +2779,7 @@ function render() {
   else {
     screen = route(screen);
     const page = { dash, front, crm, outreach: outreachPage, skills: skillsPage, site: sitePage, guide: guidePage, social, billing, approvals, settings, setup: setupView, chat: chiefPage }[screen] || dash;
-    body = `<div class="app">${side()}<main class="main" data-screen="${esc(screen)}">${creditsBar()}${navBackHtml()}${withTools(page())}</main></div>${drawerHtml()}${modalHtml()}${tourHtml()}${tourAt < 0 ? chiefTip() : ''}${channelsDue() ? channelsStep() : ''}<button class="chat-fab bot${miniOpen ? ' open' : ''}${chiefTipShown() ? ' pulse' : ''}" type="button" data-act="chief-mini" aria-expanded="${miniOpen ? 'true' : 'false'}" aria-controls="chiefMini">${chiefIcon(26)}<span>Chief</span></button>`;
+    body = `<div class="app">${side()}<main class="main" data-screen="${esc(screen)}">${creditsBar()}${navBackHtml()}${withTools(page())}</main></div>${drawerHtml()}${modalHtml()}${firstPopup()}<button class="chat-fab bot${miniOpen ? ' open' : ''}${chiefTipShown() ? ' pulse' : ''}" type="button" data-act="chief-mini" aria-expanded="${miniOpen ? 'true' : 'false'}" aria-controls="chiefMini">${chiefIcon(26)}<span>Chief</span></button>`;
   }
   if (toast) body += `<div class="toast" role="status">${esc(toast)}</div>`;
   const navTop = (root.querySelector('.side') || {}).scrollTop || 0;
