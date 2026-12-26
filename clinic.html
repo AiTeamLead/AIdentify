@@ -1216,7 +1216,7 @@ function frontPipeline() {
   return `${waInboxHtml()}${F.catalogue.length ? '' : `<p class="notice">Your catalogue is empty, so leads cannot be matched to ${FW().items} yet. <button class="btn-ghost" type="button" data-act="go" data-screen="front" data-tab="catalogue">Add ${FW().items}</button></p>`}
     <div class="filters">${f('open', 'Open', R0.open)}${f('due', 'Due today', R0.dueToday)}${f('hot', 'Hot', R0.hot)}${f('warm', 'Warm', R0.warm)}${f('cold', 'Cold', R0.cold)}${f('won', FW().won, R0.won)}${f('lost', 'Lost', R0.lost)}${f('all', 'All')}</div>
     <div class="scroll"><table><thead><tr><th>Lead</th><th>Looking for</th><th>Score</th><th>Stage</th><th>Next step</th></tr></thead><tbody>
-      ${list.slice(0, 40).map((l) => `<tr><td><button class="link" type="button" data-act="lead-open" data-id="${l.id}"><b>${esc(l.name)}</b></button>${l.demo ? ' <span class="pill">SAMPLE</span>' : ''}${l.optOut ? ' <span class="pill">Do not contact</span>' : ''}<div class="small">${esc(l.phone)} · ${esc(l.channel)}</div></td>
+      ${list.slice(0, 40).map((l) => `<tr><td><button class="link" type="button" data-act="lead-open" data-id="${l.id}"><b>${esc(l.name)}</b></button>${l.demo ? ' <span class="pill">SAMPLE</span>' : ''}${l.optOut ? ' <span class="pill">Do not contact</span>' : ''}<div class="small">${esc(reachOf(l))} · ${esc(l.channel)}</div></td>
         <td>${esc(leadWants(l))}<div class="small">${l.matches.length ? l.matches.length + ' matching ' + (l.matches.length === 1 ? FW().item : FW().items) : (l.stage === 'nomatch' ? 'No match' : '')}</div></td>
         <td><span class="pill ${esc(l.category)}">${esc(cap(l.category))} ${l.score}</span></td>
         <td>${esc(l.stageName)}${l.due ? '<div class="small" style="color:var(--red)">Follow-up due</div>' : ''}${l.remindDue ? '<div class="small" style="color:var(--red)">Reminder due</div>' : ''}${l.stage === 'visit' && l.visit ? '<div class="small">' + esc(when(l.visit.at)) + '</div>' : ''}${l.stage === 'lost' ? '<div class="small">' + esc(l.lostReason) + '</div>' : ''}</td>
@@ -1276,7 +1276,7 @@ function leadModal() {
   if (l.stage === 'lost') box = `<div class="stepbox"><h3>Lost: ${esc(l.lostReason)}</h3><p class="small">A new enquiry from the same number reopens this lead.</p></div>`;
   const foot = closed ? '' : `<details style="margin-top:12px"><summary class="small">Close this lead or stop messages</summary><form class="stack" data-act="lead-lost" novalidate style="margin-top:8px">${hid}<label>Reason<select name="reason">${F.lostReasons.map((x) => `<option>${esc(x)}</option>`).join('')}</select></label>
       <div class="row-actions"><button class="btn-danger" type="submit">Mark as Lost</button><button class="btn-ghost" type="button" data-act="lead-do" data-a="optout" data-opt="${l.optOut ? '' : '1'}" data-id="${l.id}">${l.optOut ? 'Allow contact again' : 'Customer said stop: no more messages'}</button></div></form></details>`;
-  const body = `<p class="sub" style="margin:0">${esc(l.phone)} · ${esc(l.channel)}${l.message ? ' · “' + esc(l.message) + '”' : ''}</p>
+  const body = `<p class="sub" style="margin:0">${esc(reachOf(l))} · ${esc(l.channel)}${l.message ? ' · “' + esc(l.message) + '”' : ''}</p>
     <p style="margin:8px 0 0"><span class="pill ${esc(l.category)}">${esc(cap(l.category))} · score ${l.score}</span> ${l.optOut ? '<span class="pill">Do not contact</span>' : ''} <span class="small">${esc((l.scoreWhy || []).join(', '))}</span></p>
     ${track}${closed ? '' : reqForm}${matchBox}${box}${foot}
     <div class="hist">${(l.history || []).map((h) => `<div><b>${esc(when(h.at))}</b> ${esc(h.text)}</div>`).join('')}</div>
@@ -1289,7 +1289,7 @@ function frontEnq() {
   const f = (id, label) => `<button type="button" class="chipf${enqFilter === id ? ' on' : ''}" data-act="enq-filter" data-f="${id}">${label}</button>`;
   return `${waInboxHtml()}<div class="filters">${f('open', 'Open')}${f('booked', 'Booked')}${f('closed', 'Closed')}${f('all', 'All')}</div>
     <div class="scroll"><table><thead><tr><th>Who</th><th>Channel</th><th>Status</th><th></th></tr></thead><tbody>
-      ${list.slice(0, 25).map((e) => `<tr><td>${esc(e.name)}${e.demo ? ' <span class="pill">SAMPLE</span>' : ''}<div class="small">${esc(e.message || '')}</div></td><td>${esc(e.channel)}<div class="small">${esc(e.phone)}</div></td><td>${pill(e.status)}</td><td class="row-actions">
+      ${list.slice(0, 25).map((e) => `<tr><td>${esc(e.name)}${e.demo ? ' <span class="pill">SAMPLE</span>' : ''}<div class="small">${esc(e.message || '')}</div></td><td>${esc(e.channel)}<div class="small">${esc(reachOf(e))}</div></td><td>${pill(e.status)}</td><td class="row-actions">
         ${e.status === 'new' ? `<button class="btn" type="button" data-act="modal" data-kind="appointment" data-enquiry="${e.id}">${esc(cap(bookAct()))}</button>` : ''}
         <button class="btn-ghost" type="button" data-act="enq-status" data-id="${e.id}" data-status="${e.status === 'closed' ? 'new' : 'closed'}">${e.status === 'closed' ? 'Reopen' : 'Close'}</button>
         <button class="btn-danger" type="button" data-act="enq-del" data-id="${e.id}">Delete</button>
@@ -1324,8 +1324,8 @@ function frontFollow() {
   const enqs = hasFlow() ? [] : (state.enquiries || []).filter((e) => e.status === 'new' || e.status === 'open');
   const order = (l) => (l.due ? 0 : 1);
   const newRows = hasFlow()
-    ? leads.sort((x, y) => order(x) - order(y) || Date.parse(y.at) - Date.parse(x.at)).slice(0, 30).map((l) => `<tr><td><button class="link" type="button" data-act="lead-open" data-id="${l.id}"><b>${esc(l.name)}</b></button>${l.optOut ? ' <span class="pill">Do not contact</span>' : ''}<div class="small">${esc(l.phone)} · ${esc(l.channel)}</div></td><td>${esc(l.stageName)}${l.due ? '<div class="small" style="color:var(--red)">Follow-up due</div>' : ''}</td><td><span class="pill ${esc(l.category)}">${esc(cap(l.category))} ${l.score}</span></td><td class="row-actions">${l.optOut ? '' : `<button class="btn" type="button" data-act="modal" data-kind="msg" data-lead="${l.id}">Draft message</button>`}<button class="btn-ghost" type="button" data-act="lead-open" data-id="${l.id}">${esc(l.next.label || 'Open')}</button></td></tr>`).join('')
-    : enqs.slice(0, 30).map((e) => `<tr><td><b>${esc(e.name)}</b><div class="small">${esc(e.phone)} · ${esc(e.channel)}</div></td><td>${esc(e.message || '')}</td><td>${esc(when(e.at))}</td><td class="row-actions"><button class="btn" type="button" data-act="modal" data-kind="msg" data-enquiry="${e.id}">Draft message</button></td></tr>`).join('');
+    ? leads.sort((x, y) => order(x) - order(y) || Date.parse(y.at) - Date.parse(x.at)).slice(0, 30).map((l) => `<tr><td><button class="link" type="button" data-act="lead-open" data-id="${l.id}"><b>${esc(l.name)}</b></button>${l.optOut ? ' <span class="pill">Do not contact</span>' : ''}<div class="small">${esc(reachOf(l))} · ${esc(l.channel)}</div></td><td>${esc(l.stageName)}${l.due ? '<div class="small" style="color:var(--red)">Follow-up due</div>' : ''}</td><td><span class="pill ${esc(l.category)}">${esc(cap(l.category))} ${l.score}</span></td><td class="row-actions">${l.optOut ? '' : `<button class="btn" type="button" data-act="modal" data-kind="msg" data-lead="${l.id}">Draft message</button>`}<button class="btn-ghost" type="button" data-act="lead-open" data-id="${l.id}">${esc(l.next.label || 'Open')}</button></td></tr>`).join('')
+    : enqs.slice(0, 30).map((e) => `<tr><td><b>${esc(e.name)}</b><div class="small">${esc(reachOf(e))} · ${esc(e.channel)}</div></td><td>${esc(e.message || '')}</td><td>${esc(when(e.at))}</td><td class="row-actions"><button class="btn" type="button" data-act="modal" data-kind="msg" data-enquiry="${e.id}">Draft message</button></td></tr>`).join('');
   return `<p class="sub">${esc(a.d)}</p>
     <section><h2>New enquiries to follow up</h2>${newRows ? `<div class="scroll"><table><thead><tr><th>Name</th><th>${hasFlow() ? 'Stage' : 'Asked'}</th><th>${hasFlow() ? 'Score' : 'When'}</th><th></th></tr></thead><tbody>${newRows}</tbody></table></div>` : '<p class="small">No open enquiries. New ones appear here and in the Pipeline.</p>'}</section>
     <div class="split"><section><h2>${esc(Lb().recall || 'Gone quiet')}</h2>${peopleTable(lapsed, 'recall')}</section><section><h2>High value</h2>${peopleTable(high, 'recall')}</section></div>
@@ -1469,9 +1469,10 @@ function modalHtml() {
     title = 'New enquiry'; const fv = modal.form || {}, dp = modal.dup;
     body = `<form class="stack" data-act="add-enq" novalidate>
       <label>Name<input name="name" required maxlength="60" autocomplete="off" value="${esc(fv.name || '')}"></label>
-      <label>Phone (10-digit mobile)<input name="phone" required inputmode="numeric" maxlength="16" data-digits10 placeholder="9848012345" value="${esc(fv.phone || '')}"${dp ? ' aria-invalid="true"' : ''}></label>
+      <label>Phone (10-digit mobile)<input name="phone" inputmode="numeric" maxlength="16" data-digits10 placeholder="9848012345" value="${esc(fv.phone || '')}"${dp ? ' aria-invalid="true"' : ''}></label>
       ${dp ? `<div class="notice dup-warn" role="alert"><b>⚠ ${esc(modal.dupMsg)}</b><div class="row-actions" style="margin-top:8px">${dp.leadId ? `<button class="btn" type="button" data-act="lead-open" data-id="${dp.leadId}">Open ${esc(dp.name)}’s lead</button>` : dp.patientId ? `<button class="btn" type="button" data-act="go" data-screen="crm">Open CRM</button>` : ''}<button class="btn-ghost" type="button" data-act="dup-add">Add this enquiry to their record</button></div></div>` : ''}
       <label>Channel<select name="channel">${(hasFlow() ? FW().channels : ['Phone', 'WhatsApp', 'Website', 'Instagram', 'Facebook', 'LinkedIn', 'Walk-in', 'Referral']).map((x) => '<option' + (fv.channel === x ? ' selected' : '') + '>' + esc(x) + '</option>').join('')}</select></label>
+      <label>No phone? Their username or email<input name="contact" maxlength="120" autocomplete="off" placeholder="@username or name@example.com" value="${esc(fv.contact || '')}"></label>
       <label>What they asked<input name="message" maxlength="300" placeholder="${esc(Lb().enquiryHint || 'What they want')}" value="${esc(fv.message || '')}"></label>
       <div class="err" data-modal-err></div>
       <div class="row-actions"><button class="btn" type="submit">Save enquiry</button><button class="btn-ghost" type="button" data-act="modal-close">Cancel</button></div></form>`;
@@ -1479,7 +1480,7 @@ function modalHtml() {
     const enq = modal.enquiry ? (state.enquiries || []).find((e) => String(e.id) === String(modal.enquiry)) : null;
     title = cap(bookAct());
     body = `<form class="stack" data-act="add-appt" novalidate>
-      ${enq ? `<input type="hidden" name="enquiryId" value="${esc(enq.id)}"><p class="small">From the enquiry by <b>${esc(enq.name)}</b> (${esc(enq.phone)}). They are added to your ${esc(Lb().who || 'people')} and the enquiry is marked booked.</p>`
+      ${enq ? `<input type="hidden" name="enquiryId" value="${esc(enq.id)}"><p class="small">From the enquiry by <b>${esc(enq.name)}</b> (${esc(reachOf(enq))}). They are added to your ${esc(Lb().who || 'people')} and the enquiry is marked booked.</p>`
         : `<label>Who<select name="patientId" data-who><option value="">New person…</option>${opts(modal.patient || (people[0] && people[0].id))}</select></label>
       <div class="newp" data-newp ${people.length && !modal.newPerson ? 'hidden' : ''}><label>Name<input name="newName" maxlength="60"></label><label>Phone<input name="newPhone" inputmode="numeric" maxlength="16" data-digits10 placeholder="10-digit mobile"></label></div>`}
       ${whenFields('')}
@@ -1517,7 +1518,7 @@ function modalHtml() {
     const text = L || EL ? (L || EL).messageText : E ? `Hi ${first}, thank you for contacting ${state.biz || 'us'}. How can we help you?` : `Hi ${first}, this is ${state.biz || 'us'}. It has been a while. Would you like to book your next ${visitWord()}?`;
     title = 'Message to ' + (who ? who.name : '');
     body = !who ? '<p>That person is not on file.</p>' : `<form class="stack" data-act="msg-draft" novalidate>${L ? `<input type="hidden" name="leadId" value="${L.id}">` : ''}${E ? `<input type="hidden" name="enquiryId" value="${E.id}">` : ''}${Pp ? `<input type="hidden" name="patientId" value="${Pp.id}">` : ''}
-      <p class="small">To ${esc(who.name)} · ${esc(who.phone || who.email || '')}. Edit the words; it waits in Approvals and goes out only when you approve it.</p>
+      <p class="small">To ${esc(who.name)} · ${esc(reach)}. Edit the words; it waits in Approvals and goes out only when you approve it.</p>
       <p class="small">${state.waConnected ? '<span class="pill approved">WhatsApp connected</span> Approving sends this from your own number. Nothing opens on your phone.' : '<span class="pill pending">WhatsApp not connected</span> Approving cannot send it. <button class="linkbtn" type="button" data-act="go" data-screen="settings" data-tab="integrations">Connect WhatsApp</button> first.'}</p>
       <label>Message<textarea name="text" rows="5" maxlength="1000">${esc(text)}</textarea></label>
       <div class="err" data-modal-err></div>
@@ -1929,7 +1930,7 @@ function crmRows() {
   // LSR-2: someone found by Lead sourcing is a Lead, not a customer yet
   const people = (state.patients || []).map((p) => ({ key: 'p' + p.id, id: p.id, name: p.name, phone: p.phone, email: p.email || '', type: p.source === 'Lead sourcing' ? 'Lead' : cap(Lb().whoSingular || 'customer'), source: p.source || '', last: p.lastVisit || '', demo: p.demo, person: true }));
   const have = new Set(people.map((p) => String(p.phone).slice(-10)));
-  const leads = (state.enquiries || []).filter((e) => !have.has(String(e.phone).slice(-10))).map((e) => ({ key: 'e' + e.id, id: e.id, name: e.name, phone: e.phone, email: e.email || '', type: 'Lead', source: e.channel || '', last: e.at || '', demo: e.demo, status: e.status, message: e.message }));
+  const leads = (state.enquiries || []).filter((e) => !e.phone || !have.has(String(e.phone).slice(-10))).map((e) => ({ key: 'e' + e.id, id: e.id, name: e.name, phone: e.phone, email: e.email || '', type: 'Lead', source: e.channel || '', last: e.at || '', demo: e.demo, status: e.status, message: e.message }));
   return [...people, ...leads];
 }
 // ---- INBOX-7: Inbox tab inside CRM. Customer conversations from comments, mentions and WhatsApp in one list.
@@ -3127,8 +3128,10 @@ async function act(name, el) {
     else if (name === 'add-enq') {
       const f = Object.fromEntries(new FormData(el).entries());
       const nm = R.clean(f.name); if (nm.length < 2 || !/\p{L}/u.test(nm) || R.email(nm).ok) throw new Error('Enter the person’s name.');
-      const ph = R.phone(f.phone); if (!ph.ok) throw new Error(ph.message);
-      const payload = { name: nm, phone: ph.value.replace(/^\+/, ''), channel: f.channel, message: f.message, addToExisting: !!modal.dupOk };
+      const typed = R.clean(f.phone), contact = R.clean(f.contact), ph = typed ? R.phone(typed) : { ok: true, value: '' }; if (!ph.ok) throw new Error(ph.message);
+      if (!typed && !contact) throw new Error('Give a phone number, or their username or email if you don’t have one.');
+      const mail = contact.includes('@') && !contact.startsWith('@');
+      const payload = { name: nm, phone: ph.value.replace(/^\+/, ''), ...(contact ? (mail ? { email: contact } : { handle: contact }) : {}), channel: f.channel, message: f.message, addToExisting: !!modal.dupOk };
       try { await api('/api/clinic/enquiries', payload); }
       catch (e) { if (e.code !== 'duplicate_phone') throw e; modal.dup = e.existing || {}; modal.dupMsg = e.message; modal.form = f; render(); return; }
       modal = null; tabs.front = 'enquiries'; enqFilter = 'open'; flash(payload.addToExisting ? 'Added to the existing record.' : 'Enquiry added.');
