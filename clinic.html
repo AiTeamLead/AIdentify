@@ -1512,9 +1512,9 @@ function modalHtml() {
     const L = hasFlow() ? (state.flow.leads || []).find((x) => String(x.id) === String(modal.lead)) : null;
     const E = (state.enquiries || []).find((x) => String(x.id) === String(modal.enquiry));
     const Pp = (state.people || state.patients || []).find((x) => String(x.id) === String(modal.patient));
-    const who = L || E || Pp; const first = who ? String(who.name).split(' ')[0] : 'there';
-    const W = hasFlow() ? FW() : {};
-    const text = L ? `Hi ${first}, this is ${state.biz || 'us'}. Just checking in${L.req && L.req.need ? ' about ' + L.req.need : ''}. ${W.meet ? 'Would you like to book a ' + W.meet + ' this week?' : 'How can we help?'}` : E ? `Hi ${first}, thank you for contacting ${state.biz || 'us'}${E.message ? ' about ' + E.message : ''}. When would be a good time to talk?` : `Hi ${first}, this is ${state.biz || 'us'}. It has been a while. Would you like to book your next ${visitWord()}?`;
+    const who = L || E || Pp, reach = who ? reachOf(who) : ''; const first = who ? String(who.name).split(' ')[0] : 'there';
+    const EL = !L && E && hasFlow() ? (state.flow.leads || []).find((x) => x.enquiryId === E.id || x.id === E.leadId) : null; // LEAD-2: the server writes it from what they asked (lib/flow.js messageFor)
+    const text = L || EL ? (L || EL).messageText : E ? `Hi ${first}, thank you for contacting ${state.biz || 'us'}. How can we help you?` : `Hi ${first}, this is ${state.biz || 'us'}. It has been a while. Would you like to book your next ${visitWord()}?`;
     title = 'Message to ' + (who ? who.name : '');
     body = !who ? '<p>That person is not on file.</p>' : `<form class="stack" data-act="msg-draft" novalidate>${L ? `<input type="hidden" name="leadId" value="${L.id}">` : ''}${E ? `<input type="hidden" name="enquiryId" value="${E.id}">` : ''}${Pp ? `<input type="hidden" name="patientId" value="${Pp.id}">` : ''}
       <p class="small">To ${esc(who.name)} · ${esc(who.phone || who.email || '')}. Edit the words; it waits in Approvals and goes out only when you approve it.</p>
