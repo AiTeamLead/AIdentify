@@ -1,5 +1,25 @@
 # Fix report — v2.15.12 (30 Nov 2026), earlier versions below
 
+## First paying customers (27 Dec 2026): LEAD-1, LEAD-2, ERR-1, PHONE-1, UP-1, SOC-1, COST-1, POP-1, FIRST-1 (branch `claude/sell-ready-fixes`)
+
+Found by signing up on app.aidentify.site as a made-up dental clinic on 23 and 26 Dec. Proof for every row: `test/sell-ready.test.mjs` (13 tests; all fail on `f4c5a27`, all pass here).
+
+| ID | Problem | Fix | Status |
+|---|---|---|---|
+| LEAD-1 | "I want teeth whitening before my wedding on 28 December. My budget is ₹15k. Can I come on Saturday morning?" scored Cold 0 with nothing filled in | `lib/enquiry-read.js` reads treatment, budget, date and asked-for time from the words, by rules, with no AI call. Only empty fields are filled, the stage does not move, and the lead's history says what was read. The same enquiry is now Hot 75 | DONE |
+| LEAD-2 | The first draft ignored the question; "book a appointment" | `messageFor()` in `lib/flow.js` answers from the enquiry. A price comes only from the owner's catalogue, and no time is promised | DONE |
+| ERR-1 | Owners read "OpenRouter 401", .env and npm start hints | Plain words everywhere; the real reason goes to the server log. A developer on localhost still sees save errors | DONE |
+| PHONE-1 | New accounts carried the sample number 9000000000 | A real account starts empty; accounts that already hold it are cleared when they load | DONE |
+| UP-1 | One bad phone refused the whole contact file | Good rows are added; each skipped row is listed with its sheet row, name and reason | DONE |
+| SOC-1 | An Instagram lead with no phone could not be saved | A username or email is enough; repeats are caught by phone, email, or username on the same network | DONE |
+| COST-1 | Owners saw tokens and our cost in rupees and dollars | Hidden, except for an owner using their own AI key | DONE |
+| POP-1 | Tour, channels and Meet Chief opened together | One at a time, and never over something the owner has open | DONE |
+| FIRST-1 | Digits refused in business names; setup notes; demo API keys; greeting by server time | Digits allowed with at least 2 letters; notes and demo card removed; greeting in India time | DONE |
+
+Tests that pinned the old behaviour were changed with it: `onboarding-v280` (digits), `v213-flows` ("a appointment"), `credits` (usage heading), `inbox-leads` (intent is now read on arrival).
+
+UNVERIFIED: how the changed screens look in a real browser (none installed here), a real AI reply (the live key is refused), Postgres. Full suite: 897 tests, 848 pass, 32 skipped, and the same 17 fail as on `f4c5a27`.
+
 ## UI-16 — A meerkat crew on the home page (branch `feat/home-meerkats`)
 
 The team's crew design is on the home page: seven fluffy, cute meerkats (a bigger lead, an explorer with a safari hat, one with a pencil, hand on chin, hand on cheek, two plain ones) standing staggered on the hero's glowing horizon like the group photo, each blinking and looking around at its own random times. Only the lead follows the cursor (desktop), then goes back to looking around after 2 s. Four of them reappear as small busts standing on the divider lines of later sections. One shared file, `lib/home-meerkats-client.js` (served at `/home-meerkats.js`, copied by `scripts/vercel-build.mjs`), draws and runs everything and injects its own CSS; `home.html` gets one script tag; `home.css` and `home.js` are untouched.

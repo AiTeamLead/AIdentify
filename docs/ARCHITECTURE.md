@@ -2,7 +2,7 @@
      source file's own header comment, so editing here is lost on the next run. Fix the file instead. -->
 # Architecture map
 
-107 server modules, 171 test files. Regenerate with `npm run map`.
+108 server modules, 172 test files. Regenerate with `npm run map`.
 
 ## How a request is served
 
@@ -48,7 +48,7 @@ Imported by the server **and** fetched by the pages (`/onboarding-rules.js`, `/a
 | --- | --- | --- | --- |
 | `lib/onboarding-rules.js` | 34 KB | 0 | Onboarding field rules: the ONE place they live. The browser loads this file as a plain script (GET /onboarding-rules.js) and the server imports it for its side effect, so both sides run exactly the same checks. The server re-validates… |
 | `lib/agent-catalog.js` | 10 KB | 0 | Agent catalog (CAT-1): the ONE place the rules for saved agent templates live. The browser loads this file as a plain script (GET /agent-catalog.js); the server imports it for its side effect and trims every catalog it receives, so both… |
-| `lib/xlsx-client.js` | 5 KB | 0 | Browser side: read the first sheet of an .xlsx file and hand back CSV text, so the CRM upload takes Excel files through the same preview and upload path as a CSV. An .xlsx is a zip of XML files; the browser unzips it (DecompressionStream)… |
+| `lib/xlsx-client.js` | 4 KB | 0 | Browser side: read the first sheet of an .xlsx file and hand back CSV text, so the CRM upload takes Excel files through the same preview and upload path as a CSV. An .xlsx is a zip of XML files; the browser unzips it (DecompressionStream)… |
 | `lib/wa-signup-client.js` | 3 KB | 0 | Browser side of WhatsApp Embedded Signup (served at /wa-signup.js, loaded by clinic.html and index.html). WASignup.run({ app_id, config_id }) opens Meta's popup and resolves { code, phone_number_id, waba_id, coexistence }. The page then… |
 | `lib/chief-mascot-client.js` | 20 KB | 0 | Chief's face (UI-15): the mascot as inline SVG, its poses, and the rule "what Chief is doing -> which pose". Served at /chief-mascot.js and loaded by clinic.html (owner app) and index.html (the Chief chat), so both draw the same Chief.… |
 | `lib/home-meerkats-client.js` | 15 KB | 0 | The meerkat crew on the home page (UI-16): seven vector meerkats that sit together on the hero's horizon, blink at random and look around at random, while only the lead follows the cursor. Served at /home-meerkats.js and loaded by… |
@@ -59,7 +59,7 @@ Storage, tenancy, auth, settings, logging and the HTTP layer. Imported from ever
 
 | Module | Size | In | What it does |
 | --- | --- | --- | --- |
-| `lib/backend.js` | 107 KB | 16 | AaaS backend: storage (Neon Postgres or a local file), sign-in, and access rules. Used by server.js (npm start) and by the Vercel function in api/[...path].js. Storage DATABASE_URL set -> Neon Postgres (table agentsphere_kv, created… |
+| `lib/backend.js` | 105 KB | 16 | AaaS backend: storage (Neon Postgres or a local file), sign-in, and access rules. Used by server.js (npm start) and by the Vercel function in api/[...path].js. Storage DATABASE_URL set -> Neon Postgres (table agentsphere_kv, created… |
 | `lib/db.js` | 34 KB | 3 | Postgres storage (Neon or any Postgres). One key-value table, the same shape as data/kv.json. Driver: Neon URLs (*.neon.tech) use @neondatabase/serverless over HTTPS (works on Vercel and behind firewalls); every other URL uses… |
 | `lib/tenancy.js` | 16 KB | 21 | TEN-1: tenant isolation for the key-value store (pooled pattern: one table, every row owned by a tenant). A tenant is one business account. Who owns a row is decided from its key, here, and nowhere else: • a key whose suffix is an email… |
 | `lib/text.js` | 7 KB | 38 | Small text helpers that replace regular expressions SonarQube flags as slow (super-linear backtracking, S5852). Every helper is a single left-to-right or right-to-left pass, so its time grows linearly with the input. |
@@ -70,10 +70,10 @@ Storage, tenancy, auth, settings, logging and the HTTP layer. Imported from ever
 | `lib/placeholders.js` | 1 KB | 1 | ENV-1: a value in .env that is still a placeholder (".env.example" ships keyyyy for every key you must fill in) is NOT a value. No dependencies, so server.js can use it right after it has read .env, before anything else is loaded. Only an… |
 | `lib/settings.js` | 20 KB | 2 | Server-wide settings edited in Settings (settings.html), stored in the KV store under "as_settings". Precedence: a value saved in Settings > the value from .env > the code default. Settings are applied by writing them into process.env, so… |
 | `lib/settings-api.js` | 21 KB | 3 | /api/settings/* for settings.html. Admin-only: role admin, or an email listed in SETTINGS_OWNERS (default: SLACK_ACCOUNT_EMAIL, the account the server runs for). Secrets are never returned. |
-| `lib/platform.js` | 10 KB | 1 | PLT-1/3: /api/platform/* for the Platform Super Admin: sign-in, tenants, audit and (PLT-3) credits: read the wallet and ledger, grant, adjust, reset, set the allowance; (PLT-4) suspend / reactivate a workspace or one login; (PLT-2.1)… |
-| `lib/platform-sql.js` | 33 KB | 1 | PLT-1: the database side of the Platform Super Admin. Owner-only migrations (run by db.js init / npm run db:setup) create aaas_platform_admins who may use /api/platform (separate from tenant roles; the app login has no rights on it)… |
+| `lib/platform.js` | 9 KB | 1 | PLT-1/3: /api/platform/* for the Platform Super Admin: sign-in, tenants, audit and (PLT-3) credits: read the wallet and ledger, grant, adjust, reset, set the allowance; (PLT-4) suspend / reactivate a workspace or one login; (PLT-2.1)… |
+| `lib/platform-sql.js` | 32 KB | 1 | PLT-1: the database side of the Platform Super Admin. Owner-only migrations (run by db.js init / npm run db:setup) create aaas_platform_admins who may use /api/platform (separate from tenant roles; the app login has no rights on it)… |
 | `lib/aikeys.js` | 25 KB | 2 | Customer AI keys (BYOK) and the shared platform-key budget. BYOK: a customer can paste their own OpenRouter (or OpenAI / xAI / Google Gemini / Anthropic) key, at onboarding or later from the user menu → AI key. It is checked with the… |
-| `lib/authx.js` | 9 KB | 1 | Extra sign-in methods for customers: "Continue with Google" (OAuth / OpenID Connect) and "Email me a code". Both end in the same session token as the password sign-in. Staff accounts keep password sign-in only. |
+| `lib/authx.js` | 8 KB | 1 | Extra sign-in methods for customers: "Continue with Google" (OAuth / OpenID Connect) and "Email me a code". Both end in the same session token as the password sign-in. Staff accounts keep password sign-in only. |
 | `lib/pwreset.js` | 6 KB | 1 | Password reset: "Forgot password?" → emailed link with a single-use token (30 min, only its SHA-256 hash is stored) → new password. Never says whether an email has an account. Without a mail sender the server logs the event (and, off… |
 | `lib/llm.js` | 29 KB | 15 | One tool-calling loop for both AI providers. Anthropic (ANTHROPIC_API_KEY) — Messages API with tool_use / tool_result blocks OpenRouter (OPENROUTER_API_KEY) — OpenAI-compatible chat completions with tool_calls Amazon Bedrock… |
 | `lib/public.js` | 28 KB | 1 | Public customer pages for the agents' apps — the links agents put in their messages. /p/f/<token> FormFirst lead form → instant reply by name + the two qualifying questions /p/q/<token> FormFirst qualify page → answers + AI lead summary… |
@@ -85,17 +85,17 @@ Everything behind `clinic.html`, served at `/clinic`, `/Marketing`, `/Realestate
 
 | Module | Size | In | What it does |
 | --- | --- | --- | --- |
-| `lib/clinic.js` | 235 KB | 11 | AaaS v2 small-business team: one workspace per account (as_clinic:<email>). Six agents. Agents only draft; nothing goes out until the owner approves that exact draft. Approving then sends it (deliverApprovedDraft: the owner's WhatsApp… |
+| `lib/clinic.js` | 234 KB | 11 | AaaS v2 small-business team: one workspace per account (as_clinic:<email>). Six agents. Agents only draft; nothing goes out until the owner approves that exact draft. Approving then sends it (deliverApprovedDraft: the owner's WhatsApp… |
 | `lib/clinic-packs.js` | 29 KB | 3 | Industry packs for the AaaS small-business team. Same six screens; only names, labels, sample numbers and prompts change. Nothing in a pack sends email, SMS or a payment. |
-| `lib/clinic-payments.js` | 6 KB | 1 | Clinic invoice payment links. Razorpay Payment Links in test mode, or a UPI deep link when keys are absent. Keys stay in the environment. This file never writes them into an invoice, a log line, or a draft. Demo accounts do not call… |
+| `lib/clinic-payments.js` | 5 KB | 1 | Clinic invoice payment links. Razorpay Payment Links in test mode, or a UPI deep link when keys are absent. Keys stay in the environment. This file never writes them into an invoice, a log line, or a draft. Demo accounts do not call… |
 | `lib/clinic-visit.js` | 4 KB | 1 | Clinic-visit kit: the interview script, the free-pilot terms, and the shape of a saved visit. Answers live on the clinic record (as_clinic:<email>) and leave when that record is deleted. Saving an answer does not email, text, or charge… |
 | `lib/clinic-whatsapp.js` | 8 KB | 2 | Official WhatsApp for clinic drafts. Two providers behind one adapter: Meta Cloud API and Gupshup. Keys stay in the environment. Nothing in this file sends unless the caller has already approved the draft. With no provider key, callers… |
 | `lib/onboarding-chat.js` | 26 KB | 1 | ONB-7.2: Chief runs onboarding as a conversation. The owner types plain answers. ONB-9.7 adds tap-to-answer shortcuts (quickReplies in onboarding-script.js): each one only sends text the owner could have typed, so there are still no option… |
 | `lib/onboarding-script.js` | 12 KB | 2 | ONB-8: the one question script Chief follows when it onboards an owner. EVERY sentence Chief says in that chat is here. lib/onboarding-chat.js decides what happens next (it is the step machine); this file decides what is said. Nothing here… |
-| `lib/flow.js` | 53 KB | 2 | Lead workflow for every industry. One engine, one set of rules; each industry brings its own words, its own requirement questions and its own catalogue (the owner's flowcharts, one per industry). Enquiry -> existing customer? (update,… |
-| `lib/flow-realestate.js` | 126 B | 0 | Kept for older imports: the lead workflow now lives in lib/flow.js and serves every industry. |
+| `lib/flow.js` | 58 KB | 2 | Lead workflow for every industry. One engine, one set of rules; each industry brings its own words, its own requirement questions and its own catalogue (the owner's flowcharts, one per industry). Enquiry -> existing customer? (update,… |
+| `lib/flow-realestate.js` | 124 B | 0 | Kept for older imports: the lead workflow now lives in lib/flow.js and serves every industry. |
 | `lib/festivals.js` | 7 KB | 1 | Festival calendar for the Social Media screen. Source, in order: 1. Google's public "Holidays in India" calendar through the Google Calendar API with a server API key (GOOGLE_CALENDAR_API_KEY, or GOOGLE_API_KEY). FESTIVAL_CALENDAR_ID picks… |
-| `lib/frontdesk.js` | 32 KB | 5 | AI front desk (v2.3, pillar 8). Answers inbound WhatsApp and web chat for this account only. It uses the business profile and the FAQs the owner saved, qualifies a lead, and can offer booking slots. A reply is a draft in Approvals unless… |
+| `lib/frontdesk.js` | 31 KB | 5 | AI front desk (v2.3, pillar 8). Answers inbound WhatsApp and web chat for this account only. It uses the business profile and the FAQs the owner saved, qualifies a lead, and can offer booking slots. A reply is a draft in Approvals unless… |
 
 ### Chief / Workplace / Bot Mode
 
@@ -104,14 +104,15 @@ The agent side behind `index.html` (`/app`): what an agent is, what it may do, a
 | Module | Size | In | What it does |
 | --- | --- | --- | --- |
 | `lib/cos.js` | 31 KB | 4 | Learning Chief of Staff (v2.2, pillar 4). Once a week, on the same routines tick as workflows, each account's own timeline, tracking, workflow runs and approvals are read and turned into 3–5 plain-English suggestions. Apply creates a draft… |
-| `lib/orchestrator.js` | 59 KB | 8 | AaaS orchestrator: turns any agent — built-in or one the customer just created — into a working assistant. Each agent runs a tool loop (lib/llm.js) with: search_my_data the agent's saved knowledge, run results and records (+ memories)… |
-| `lib/workflows.js` | 61 KB | 8 | Plain-English workflows (v2.1, pillar 3). A customer describes a workflow in a sentence. The existing AI path (OpenRouter, or mock when AI_PROVIDER=mock and AI_MOCK=on) turns it into a trigger plus steps. The customer reads that back in… |
+| `lib/orchestrator.js` | 58 KB | 8 | AaaS orchestrator: turns any agent — built-in or one the customer just created — into a working assistant. Each agent runs a tool loop (lib/llm.js) with: search_my_data the agent's saved knowledge, run results and records (+ memories)… |
+| `lib/workflows.js` | 60 KB | 8 | Plain-English workflows (v2.1, pillar 3). A customer describes a workflow in a sentence. The existing AI path (OpenRouter, or mock when AI_PROVIDER=mock and AI_MOCK=on) turns it into a trigger plus steps. The customer reads that back in… |
 | `lib/playbooks.js` | 20 KB | 2 | Agent Playbooks (v2.2, pillar 5). A playbook is a snapshot of workflows, agent prompts, pipeline stages, custom fields and email templates. It never includes contacts or secrets. Installing shows a preview first. Nothing is enabled, sent,… |
-| `lib/factory.js` | 30 KB | 1 | Factory tools for agents whose `tools` list includes them (set in the Groups tab → Agents table). sandbox project_files / read_file / write_file / run_command, all inside data/projects/<project>/. Commands run in a bubblewrap sandbox (no… |
+| `lib/factory.js` | 29 KB | 1 | Factory tools for agents whose `tools` list includes them (set in the Groups tab → Agents table). sandbox project_files / read_file / write_file / run_command, all inside data/projects/<project>/. Commands run in a bubblewrap sandbox (no… |
 | `lib/skills.js` | 13 KB | 4 | Skills v2 (SKILL-1). A skill says HOW to do a task. A tool (lib/tools/*) DOES something. Chief keeps one engine and loads skills only when needed: the prompt carries "name — description" per skill; the body is read with use_skill and extra… |
 | `lib/rules.js` | 6 KB | 6 | Owner rules for agent actions: "When Chief wants to <action>, it should allow \| ask \| never". Each action that changes something outside AaaS (an app, an email, a post, a browser step) is checked against the rules before it runs. A small… |
-| `lib/intent.js` | 7 KB | 5 | What does this customer message want? (INBOX-2) Cheap rules answer first and cost no tokens. A small model is asked only when the rules cannot tell and the text looks like a real question. The model's answer is limited to a fixed list; the… |
-| `lib/freech.js` | 26 KB | 2 | Free channels (v2.5). Telegram and Slack are per account: the owner pastes a token, and a webhook is checked before any message is trusted. The owner's own messages go to Chief of Staff. Customers reach the front desk only when the owner… |
+| `lib/intent.js` | 6 KB | 6 | What does this customer message want? (INBOX-2) Cheap rules answer first and cost no tokens. A small model is asked only when the rules cannot tell and the text looks like a real question. The model's answer is limited to a fixed list; the… |
+| `lib/enquiry-read.js` | 12 KB | 1 | Reads what a customer wrote in an enquiry: what they need, their budget and how soon (LEAD-1). Rules only, no AI call, so a lead is scored the moment it arrives, also while the AI provider is down. It only reports what the words say.… |
+| `lib/freech.js` | 25 KB | 2 | Free channels (v2.5). Telegram and Slack are per account: the owner pastes a token, and a webhook is checked before any message is trusted. The owner's own messages go to Chief of Staff. Customers reach the front desk only when the owner… |
 
 ### Chief's tools (`lib/tools/`)
 
@@ -129,10 +130,10 @@ One tool per file, split out of `lib/orchestrator.js`. `tools/registry.js` is th
 | `lib/tools/customers.js` | 11 KB | 1 | Tools: the customer record, the CRM and outreach. ACT-14: the customer record. Read-only: who was messaged, who was not (and why), who replied, who commented. OUT-1: read-only view of the owner's outreach campaigns (CSV email campaigns).… |
 | `lib/tools/delegate.js` | 3 KB | 1 | Tools: hand part of a task to a teammate agent (Chief delegates to everyone; agents hand work on, max 2 hops, never back up the chain). Moved from lib/orchestrator.js (TOOL-0): the text of every description, schema and handler is… |
 | `lib/tools/inbox.js` | 3 KB | 1 | Tools: the owner's customer conversations (CRM › Inbox: comments, mentions, WhatsApp). Chief only, business accounts only. inbox_list and inbox_thread only read. inbox_draft_reply queues one WhatsApp reply for the owner's approval; it… |
-| `lib/tools/memory.js` | 6 KB | 1 | Tools: the agent's knowledge base, long-term memory and scheduled routines. Moved from lib/orchestrator.js unchanged (same descriptions, same schemas, same behaviour). `rt` is the run's shared state, built once in runAgent(). |
+| `lib/tools/memory.js` | 5 KB | 1 | Tools: the agent's knowledge base, long-term memory and scheduled routines. Moved from lib/orchestrator.js unchanged (same descriptions, same schemas, same behaviour). `rt` is the run's shared state, built once in runAgent(). |
 | `lib/tools/skills.js` | 8 KB | 1 | Tools: saving and loading skills (lib/skills.js). A skill says how; these tools only read and write skills. |
 | `lib/tools/social.js` | 6 KB | 1 | Tools: posting on social media (one approval per post) and making pictures for posts. Moved from lib/orchestrator.js (TOOL-0): the text of every description, schema and handler is unchanged. `rt` is the run's shared state, built once in… |
-| `lib/tools/web.js` | 5 KB | 1 | Tools: search the public web, read a page, and find potential clients (lead sourcing). Moved from lib/orchestrator.js (TOOL-0): the text of every description, schema and handler is unchanged. `rt` is the run's shared state, built once in… |
+| `lib/tools/web.js` | 4 KB | 1 | Tools: search the public web, read a page, and find potential clients (lead sourcing). Moved from lib/orchestrator.js (TOOL-0): the text of every description, schema and handler is unchanged. `rt` is the run's shared state, built once in… |
 
 ### Conversations
 
@@ -142,7 +143,7 @@ Messages in and out: inbox, email, WhatsApp, Slack, and the per-customer history
 | --- | --- | --- | --- |
 | `lib/inbox.js` | 16 KB | 2 | Social Inbox (INBOX-1): one conversation list over the places a customer writes to the business. This is a READ-SIDE view. It copies no messages. It joins what already exists: - comments / mentions on the owner's posts -> c.engage.items… |
 | `lib/inbox-reply.js` | 9 KB | 2 | A reply to a customer's price / booking / details question, built only from what the owner has approved (INBOX-4): - the catalogue (available rows with a price), the owner's saved FAQ answers, the profile's phone and address. The text is… |
-| `lib/channels.js` | 50 KB | 8 | India-first channels (v2.3, pillar 7). One inbox per account for WhatsApp, SMS and email. WhatsApp uses the Cloud API. SMS uses a provider adapter (Twilio, MSG91, or mock). Email inbound uses the Gmail connection this account already has.… |
+| `lib/channels.js` | 49 KB | 8 | India-first channels (v2.3, pillar 7). One inbox per account for WhatsApp, SMS and email. WhatsApp uses the Cloud API. SMS uses a provider adapter (Twilio, MSG91, or mock). Email inbound uses the Gmail connection this account already has.… |
 | `lib/mailer.js` | 20 KB | 9 | Sends email from the account's connected mailbox, whichever the owner connected (MAIL-1/3): 1. Business email (any provider): the owner's own SMTP server, address + password (connector "smtp") 2. Gmail app password: SMTP smtp.gmail.com:465… |
 | `lib/mail-presets.js` | 3 KB | 1 | MAIL-1: the mail server settings for a business address, so the owner rarely types them. A business domain (you@acme.com) does not say who hosts its mail, so the domain's MX record decides; consumer domains are known directly. Unknown… |
 | `lib/whatsapp-cloud.js` | 3 KB | 4 | WhatsApp Cloud API (Meta). The one place a WhatsApp message leaves the app. Used by approved replies (lib/channels.js), the owner app's approved drafts (lib/clinic.js) and outreach campaigns (lib/outreach.js). Each account connects its own… |
@@ -161,10 +162,10 @@ Finding businesses, scoring them, and working the pipeline.
 | Module | Size | In | What it does |
 | --- | --- | --- | --- |
 | `lib/leads.js` | 31 KB | 8 | Single-lead API: add, list, read, change and delete CRM leads without rewriting the whole workspace. POST /api/leads add one lead (409 duplicate on same email/phone unless "upsert": true) GET /api/leads list… |
-| `lib/leadsource.js` | 38 KB | 2 | LSR-1: the Lead Sourcing agent. Finds businesses that could become clients (for example "dental clinics" in "Pune") and reads each business's OWN public website for a phone number and an email. No AI call is made, so no AI credits are… |
+| `lib/leadsource.js` | 37 KB | 2 | LSR-1: the Lead Sourcing agent. Finds businesses that could become clients (for example "dental clinics" in "Pune") and reads each business's OWN public website for a phone number and an email. No AI call is made, so no AI credits are… |
 | `lib/biz-enrich.js` | 10 KB | 1 | ONB-9.1: learn about a business from a link the owner gave us, so onboarding can show "here is what I found" instead of asking every question. Reading is public-page only: lib/web.js refuses private addresses and re-checks every redirect.… |
 | `lib/google-places.js` | 3 KB | 1 | ONB-9.2: find the owner's business on Google (Places API, New) and return its public details for the onboarding "here is what I found" card. Server-side only: the key is read from GOOGLE_PLACES_KEY, never sent to the browser, never logged,… |
-| `lib/outreach.js` | 71 KB | 4 | Outreach agent (OUT-1): the owner uploads a CSV of businesses (name + email), Chief drafts one business email with merge fields, the owner approves the campaign once, and the agent then sends row by row from the owner's OWN connected… |
+| `lib/outreach.js` | 70 KB | 4 | Outreach agent (OUT-1): the owner uploads a CSV of businesses (name + email), Chief drafts one business email with merge fields, the owner approves the campaign once, and the agent then sends row by row from the owner's OWN connected… |
 | `lib/engage.js` | 22 KB | 1 | Engagement (v2.15.1): comments on the owner's own posts are read, a reply is drafted for each, people who ask about price / booking / details become enquiries (→ leads → the normal follow-up), and the owner can comment on other business… |
 | `lib/groups.js` | 21 KB | 5 | Groups, task boards and the worker loop. A group is a team of agents with a lead (it plans goals into tasks) and a limit on how many of its tasks run at once. Each group has a kanban board: todo → running → review → done, or blocked. Tasks… |
 | `lib/social.js` | 19 KB | 5 | Social posting and replies done by the app itself (fixed steps, no AI deciding how): - X (Twitter) with the owner's own X app (X_CLIENT_ID): picture upload + post, replies, mentions, search. - LinkedIn through Composio: picture uploaded as… |
@@ -176,7 +177,7 @@ Third-party toolkits. Composio managed sign-in, or an account's own OAuth app.
 
 | Module | Size | In | What it does |
 | --- | --- | --- | --- |
-| `lib/connectors.js` | 54 KB | 12 | Connectors: real sign-in with each provider's official OAuth page, or an API key for services without OAuth. Tokens and keys are encrypted (AES-256-GCM, key derived from SESSION_SECRET) and stored server-side under "as_conn:<email>". They… |
+| `lib/connectors.js` | 53 KB | 12 | Connectors: real sign-in with each provider's official OAuth page, or an API key for services without OAuth. Tokens and keys are encrypted (AES-256-GCM, key derived from SESSION_SECRET) and stored server-side under "as_conn:<email>". They… |
 | `lib/composio.js` | 30 KB | 11 | Composio managed sign-in and tool execution (https://composio.dev). With COMPOSIO_API_KEY set, connectors whose own OAuth app isn't configured sign in through Composio instead: Composio owns the OAuth apps (Google, Slack, GitHub, …),… |
 | `lib/composio-account.js` | 10 KB | 2 | Composio without a developer key: each AaaS owner signs in with their OWN Composio account (Composio's consumer sign-in, OAuth with PKCE and dynamic client registration, nothing to put in .env), and their agents reach the apps connected in… |
 | `lib/composio-catalog.js` | 12 KB | 1 | Composio's app directory without an API key: read from Composio's public pages (composio.dev/toolkits and one markdown page per app), kept on disk so a restart doesn't refetch it. - The directory page gives every app's name, description,… |
@@ -194,7 +195,7 @@ The real browser an agent drives, locally or remotely.
 | `lib/xbrowser.js` | 9 KB | 3 | X (Twitter) through the app's own browser (v2.15.4): the owner signs in to x.com once in the app's browser (live view on Settings › Integrations › X), and approved posts are made there with text + picture. Fixed steps, no AI: compose →… |
 | `lib/browse-intent.js` | 4 KB | 1 | Plain browser commands in chat ("open google", "go to x.com", "open in browser youtube", "search google for dentists in Hyderabad") go straight to the agent's own browser, as in open-dot, so they work even when no AI key is set and the… |
 | `lib/live.js` | 21 KB | 2 | Live data from the apps a customer connected (Plugins → Connectors). For each question, the readers below call the connected apps' official APIs with that customer's own access, and turn what they find into numbered sources the agents… |
-| `lib/liveapps.js` | 31 KB | 1 | Live apps: agents work inside the user's deployed apps (FormFirst, AfterJob, Nudge, PartPing, ChangeSlip) through each app's own API, signed in with the user's account for that app. What an agent does here shows up in the real app's… |
+| `lib/liveapps.js` | 30 KB | 1 | Live apps: agents work inside the user's deployed apps (FormFirst, AfterJob, Nudge, PartPing, ChangeSlip) through each app's own API, signed in with the user's account for that app. What an agent does here shows up in the real app's… |
 
 ### Media and sites
 
@@ -202,7 +203,7 @@ Images, uploads, generated sites and documents.
 
 | Module | Size | In | What it does |
 | --- | --- | --- | --- |
-| `lib/media.js` | 27 KB | 7 | Images an agent makes or picks up for a post, kept by AaaS and served at an unguessable public address (/api/media/<id>.png) so Instagram, Facebook, LinkedIn or X can fetch them, and so they can be uploaded in the agent's browser.… |
+| `lib/media.js` | 26 KB | 7 | Images an agent makes or picks up for a post, kept by AaaS and served at an unguessable public address (/api/media/<id>.png) so Instagram, Facebook, LinkedIn or X can fetch them, and so they can be uploaded in the agent's browser.… |
 | `lib/media-tunnel.js` | 5 KB | 1 | Public links for post images when AaaS runs on a laptop or any address the internet can't reach. Instagram, Facebook, LinkedIn and X download a post's image from a link. Here AaaS opens a free Cloudflare quick tunnel (no account, no key:… |
 | `lib/sites.js` | 21 KB | 3 | SITE-1.0: Chief builds a one-page website for the owner's business and, after the owner approves the preview, the app publishes it to Vercel. • The model only supplies words (cleanContent). It never writes HTML, CSS or code, and never… |
 | `lib/site-images.js` | 7 KB | 1 | SITE-1.2: the 2-3 pictures on the website Chief builds (hero, about, banner). • The model only says WHAT each picture shows (one short line, checked like every other word). The prompt sent to the image model is built here, with a fixed… |
@@ -354,6 +355,7 @@ Names like `v2151` are historical — the description is what the file actually 
 | `review-pr2.test.mjs` | 4 | PR #2 review: auto email limits, no platform-mailbox fallback for workflows, HTML emails sent as HTML. |
 | `review-pr3.test.mjs` | 2 | Playbook import/export safety (lib/playbooks.js): an imported playbook is size-capped, may not carry a script and may not raise its own autonomy; an exported one has contact details scrubbed out of its text. |
 | `security.test.mjs` | 5 | wrong code, weak passwords |
+| `sell-ready.test.mjs` | 13 | First paying customers (27 Dec 2026): enquiries are read and scored on arrival, drafts answer what was asked, owners never see server details, no made-up phone, a clean first hour, and one bad row never blocks a contact upload. |
 | `send-errors.test.mjs` | 6 | CONN-3.1: a send that can never succeed as it is (a refused Composio key, a Gmail connection that cannot send here) pauses the campaign with the reason. Only ordinary failures are retried in the background. |
 | `settings-profile.test.mjs` | 4 | UI-12 / ACC-1: theme switch lives in Settings; Settings › Profile shows the account, last sign-in, sign out, delete account. |
 | `signin-page.test.mjs` | 4 | One sign-in page: "/" (AaaS owner sign-in). /app, /app#signup, #forgot and reset links never show the workplace's own sign-in screen; the reset flow works on "/". Bot Mode frames (/app?bot=1) still open the workplace directly. |
