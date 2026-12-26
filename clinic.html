@@ -1455,12 +1455,13 @@ function modalHtml() {
     const stat = p ? `<div class="callout"><b>${esc(u.file)}: ${p.rows} rows</b>
       <p class="small" style="margin:6px 0 0">${p.toAdd} new ${esc(who)} to add${p.toUpdate ? ', ' + p.toUpdate + ' already in your CRM (their details are updated)' : ''}.
       ${p.withPhone} with a WhatsApp number, ${p.withEmail} with an email${p.both ? ' (' + p.both + ' with both)' : ''}.
-      ${p.duplicatesInFile ? p.duplicatesInFile + ' repeated in the file (counted once). ' : ''}${p.optedOut ? p.optedOut + ' asked not to be messaged and stay blocked. ' : ''}${p.errorCount ? p.errorCount + ' row' + (p.errorCount === 1 ? '' : 's') + ' skipped: ' + esc(p.errors[0].message) : ''}</p>
+      ${p.duplicatesInFile ? p.duplicatesInFile + ' repeated in the file (counted once). ' : ''}${p.optedOut ? p.optedOut + ' asked not to be messaged and stay blocked. ' : ''}</p>
+      ${upSkipped(p)}
       <p class="small" style="margin:6px 0 0">${p.sample.map((r) => esc(r.name) + ' · ' + esc(r.phone || r.email)).join('<br>')}</p></div>` : '';
     body = `<div class="stack"><p class="small">A CSV or Excel (.xlsx) file with a name column and a phone or email column (“Mobile number”, “Customer name”, “Email ID” also work). Excel is read from its first sheet. Up to 2000 rows. Nothing is sent by uploading.</p>
       <label>File<input type="file" accept=".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" data-up-file></label>
       ${u.busy ? '<p class="small">Reading the file…</p>' : ''}${u.err ? `<p class="err" role="alert">${esc(u.err)}</p>` : ''}${stat}
-      ${p ? `<form class="stack" data-act="up-save" novalidate><label class="small" style="display:flex;gap:8px;align-items:flex-start"><input type="checkbox" data-up-consent ${u.consent ? 'checked' : ''}> <span>These people agreed to be messaged by my business. WhatsApp and email providers can block an account that messages people who did not.</span></label>
+      ${p && p.toAdd + p.toUpdate ? `<form class="stack" data-act="up-save" novalidate><label class="small" style="display:flex;gap:8px;align-items:flex-start"><input type="checkbox" data-up-consent ${u.consent ? 'checked' : ''}> <span>These people agreed to be messaged by my business. WhatsApp and email providers can block an account that messages people who did not.</span></label>
         <div class="err" data-form-err></div><div class="row-actions"><button class="btn" type="submit">Add ${p.toAdd + p.toUpdate} to my CRM</button><button class="btn-ghost" type="button" data-act="modal-close">Cancel</button></div></form>` : ''}</div>`;
   }
   else if (modal.kind === 'catfill') { title = 'Prices for your services'; body = `<form class="stack" data-act="cat-fill-save" novalidate><p class="small">Type the usual price for each. Leave one empty to skip it. You can change these later.</p>${modal.list.map((x, i) => `<label>${esc(x)}<input name="p_${i}" inputmode="numeric" maxlength="12" placeholder="Price in ₹"></label>`).join('')}<div class="err" data-modal-err></div><div class="row-actions"><button class="btn" type="submit">Add to catalogue</button><button class="btn-ghost" type="button" data-act="modal-close">Cancel</button></div></form>`; }
@@ -2233,6 +2234,14 @@ root.addEventListener('change', async (e) => {
   try { const r = await api('/api/outreach/mail-from', { id: t.value }); OUT.status = { ...(OUT.status || {}), mailbox: r.mailbox }; flash('New campaigns and approved emails now go out from ' + (r.mailbox.acct || r.mailbox.name) + '. Campaigns already approved keep their mailbox.'); } catch (x) { flash(x.message); }
   render();
 });
+// SOC-1: how to reach someone: their phone, else their email, else their username on the network they wrote from
+const reachOf = (x) => x.phone || x.email || (x.handle ? '@' + x.handle : (x.social && x.social.author) || 'no phone yet');
+// UP-1: every row that will be left out, with the reason, so the owner can fix the file or go on without them
+function upSkipped(p) {
+  if (!p.errorCount) return '';
+  const more = p.errorCount - p.errors.length;
+  return `<div class="small" role="status" style="margin:8px 0 0"><b>${p.errorCount} row${p.errorCount === 1 ? '' : 's'} will be skipped${p.toAdd + p.toUpdate ? '. Everyone else can be added.' : '.'}</b><ul style="margin:4px 0 0;padding-left:18px">${p.errors.map((x) => `<li>Row ${esc(x.row)}${x.name ? ' (' + esc(x.name) + ')' : ''}: ${esc(x.message)}</li>`).join('')}</ul>${more > 0 ? `and ${more} more.` : ''}</div>`;
+}
 root.addEventListener('change', async (e) => {
   const t = e.target; if (!t || !t.matches || !t.matches('[data-up-file]') || !modal || modal.kind !== 'upload') return;
   const f = t.files && t.files[0]; if (!f) return;
@@ -3161,7 +3170,8 @@ async function act(name, el) {
       if (!u.consent) throw new Error('Tick the box to confirm these people agreed to be messaged.');
       const r = await api('/api/clinic/contacts/upload', { csv: u.csv, file: u.file, consent: true });
       state = r.clinic || state; modal = null; ACT.loaded = false;
-      flash(r.patients + ' added to your CRM' + (r.updated ? ', ' + r.updated + ' updated' : '') + '. Tick them and press Message ticked people.', true); render(); return;
+      const sk = (r.errors || []).length;
+      flash(r.patients + ' added to your CRM' + (r.updated ? ', ' + r.updated + ' updated' : '') + (sk ? ', ' + sk + ' skipped' : '') + '. Tick them and press Message ticked people.', true); render(); return;
     }
     else if (name === 'crm-bulk' || name === 'crm-bulk-all') {
       // CRM -> Outreach: tick people (or take everyone shown), then one prompt box, Chief drafts per channel, one approval each
