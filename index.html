@@ -1142,7 +1142,7 @@ function renderStatic(){
   $('#burger').innerHTML=ic('menu',24);$('#bell').innerHTML=ic('bell',22)+(hasNew()?'<span class="badge"></span>':'');
   $('#sIc').innerHTML=ic('search',16);$('#spark').innerHTML=ic('spark',20);$('#goBtn').innerHTML=ic('arrow',18);$('#micBtn').innerHTML=ic('mic',18);$('#qMic').innerHTML=ic('mic',16);$('#vaBtn').innerHTML=ic('mic',18)+'<span>Voice assistant</span>';
   $('#schedBtn').innerHTML=ic('calendar',15)+' Schedule';$('#viewAll').innerHTML='View all '+ic('arrow',14);
-  const h=new Date().getHours();$('#greet').textContent=(h<12?'Good morning':h<18?'Good afternoon':'Good evening')+(user?', '+user.name.split(' ')[0]:'');
+  const h=new Date(Date.now()+198e5).getUTCHours();/* India time, whatever the device says */$('#greet').textContent=(h<12?'Good morning':h<18?'Good afternoon':'Good evening')+(user?', '+user.name.split(' ')[0]:'');
   $('#botBack').innerHTML=ic('back',16)+'<span>Back to chat</span>';$('#botBack').classList.toggle('hide',!(botMode&&user&&tab!=='My Workplace'));botHist();
 }
 // UI-12: in Bot Mode the frame keeps one history entry while a tab other than the chat is open, so the browser Back
@@ -2259,12 +2259,11 @@ function settingsHtml(){
   const sw=(k,l,d,on)=>`<label class="sw-row"><span><b>${l}</b><small>${d}</small></span><span class="sw"><input type="checkbox" data-pref="${k}" ${on?'checked':''}><i></i></span></label>`;
   const keys=(u.keys||[]);
   return `<div class="sec first"><h2>Settings</h2></div><div class="set">
-  <section class="card panel"><h3>Server settings</h3><p class="muted" style="margin:0 0 10px">AI providers and models, keys, usage and spending, Slack, browser, approvals, backups and updates. For the server owner.</p><div class="acts l"><a class="btn gh sm" href="/settings">Open Settings</a></div></section>
+  ${cust?'':`<section class="card panel"><h3>Server settings</h3><p class="muted" style="margin:0 0 10px">AI providers and models, keys, usage and spending, Slack, browser, approvals, backups and updates. For the server owner.</p><div class="acts l"><a class="btn gh sm" href="/settings">Open Settings</a></div></section>`}
   <section class="card panel"><h3>Profile</h3><div class="u-head" style="border:0"><span class="avatar-btn big">${initials(user.name)}</span><div><b>${esc(user.name)}</b><small>${esc(user.email)}</small></div></div><div class="acts l"><button class="btn gh sm" data-act="profile">Edit profile</button></div></section>
   <section class="card panel"><h3>Password &amp; security</h3><p class="muted" style="margin:0 0 10px">Use at least 8 characters.</p><div class="acts l"><button class="btn gh sm" data-act="chpw">Change password</button><button class="btn gh sm" data-act="signout">Sign out</button></div></section>
   <section class="card panel"><h3>Appearance</h3><div class="tools" style="margin:0">${['system','light','dark'].map(v=>`<button class="fpill ${theme()===v?'on':''}" data-act="theme" data-v="${v}">${v[0].toUpperCase()+v.slice(1)}</button>`).join('')}</div></section>
   <section class="card panel"><h3>Preferences</h3>${sw('card','Show task progress card','See the steps while an agent works',pf.card!==false)}${sw('voice','Speak assistant replies','The voice assistant reads its answers aloud',pf.voice!==false)}</section>
-  ${cust?`<section class="card panel"><h3>API keys</h3><p class="muted" style="margin:0 0 10px">For your agents. Demo only: nothing checks these keys yet.</p>${keys.length?`<ul class="rows" style="margin-bottom:12px">${keys.map(k=>`<li><div><b>${esc(k.name)}</b><small>ask_…${k.last4} · created ${dt(k.at)}</small></div><button class="btn gh sm dnb" data-act="revkey" data-rid="${k.id}">Revoke</button></li>`).join('')}</ul>`:''}<div class="acts l"><button class="btn gh sm" data-act="newkey">Create API key</button></div></section>`:''}
   <section class="card panel"><h3>Your data</h3><p class="muted" style="margin:0 0 10px">Export a copy of your account data${cust?', or reset your agents and activity':''}.</p><div class="acts l"><button class="btn gh sm" data-act="export">Export my data</button>${cust?'<button class="btn gh sm" data-act="reset">Reset my agents</button>':''}</div></section>
   ${cust?`<section class="card panel danger"><h3>Danger zone</h3><p class="muted" style="margin:0 0 10px">Deleting your account removes your agents and sign-in for good.</p><div class="acts l"><button class="btn gh sm dnb" data-act="delacct">Delete my account</button></div></section>`:''}</div>`;
 }
