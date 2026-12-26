@@ -60,10 +60,10 @@ test('an opted-out lead still records what they asked, but nothing is drafted fo
 test('recordAsk ignores intents that are not asks, and the old "enquired again" reopening still works', () => {
   const c = base({ enquiries: [enq({ phone: '919876500002' })] });
   F.syncLeads(c);
-  const l = c.leads[0];
+  const l = c.leads[0], read = l.intent; // LEAD-1: what the first message itself asked
   for (const intent of ['thanks', 'spam', 'complaint', 'other', 'optout', '', undefined]) assert.equal(F.recordAsk(c, l, { intent, text: 'x' }), false, String(intent));
   assert.equal(F.recordAsk(c, null, { intent: 'price' }), false);
-  assert.equal(l.intent, undefined);
+  assert.equal(l.intent, read);
   F.markLost(c, l.id, { reason: 'Other' });
   const again = F.captureLead(c, { name: 'Ravi', phone: '919876500002', channel: 'Phone', message: 'back again' });
   assert.equal(again.existing, true); assert.notEqual(again.lead.stage, 'lost'); assert.match(again.lead.history[0].text, /Enquired again/);

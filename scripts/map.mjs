@@ -19,7 +19,7 @@ const AREAS = [
   ['owner', 'Owner app (the SMB product)', 'Everything behind `clinic.html`, served at `/clinic`, `/Marketing`, `/Realestate`, … One layout; only the pack changes.',
     ['clinic', 'clinic-packs', 'clinic-payments', 'clinic-visit', 'clinic-whatsapp', 'onboarding-chat', 'onboarding-script', 'flow', 'flow-realestate', 'festivals', 'frontdesk']],
   ['chief', 'Chief / Workplace / Bot Mode', 'The agent side behind `index.html` (`/app`): what an agent is, what it may do, and how it runs.',
-    ['cos', 'orchestrator', 'workflows', 'playbooks', 'factory', 'skills', 'rules', 'intent', 'freech']],
+    ['cos', 'orchestrator', 'workflows', 'playbooks', 'factory', 'skills', 'rules', 'intent', 'enquiry-read', 'freech']],
   ['tools', "Chief's tools (`lib/tools/`)", 'One tool per file, split out of `lib/orchestrator.js`. `tools/registry.js` is the one place that knows every tool a run can use; `risk` on each tool is what makes the approval rule testable.',
     ['tools/registry', 'tools/util', 'tools/apps', 'tools/browser', 'tools/comms', 'tools/connect', 'tools/control', 'tools/customers', 'tools/delegate', 'tools/inbox', 'tools/memory', 'tools/skills', 'tools/social', 'tools/web']],
   ['comms', 'Conversations', 'Messages in and out: inbox, email, WhatsApp, Slack, and the per-customer history.',
