@@ -2535,7 +2535,7 @@ const NOTE={research:'From the AI’s general knowledge, not a live web search. 
 const agentPrompt=(a,p)=>(AGENT_BRIEF[a.kind]||'You are an AaaS agent named '+a.name+'. Complete the request clearly and concisely.')+'\n\nAgent description: '+a.d+'\n\nRequest:\n'+p+'\n\nWrite the result directly in plain Markdown, with no preamble about being an AI.';
 const tPill=t=>({completed:'active',failed:'cancelled',running:'progress',scheduled:'pending'}[t.s]||'');
 const tLabel=t=>({completed:'Done',failed:'Failed',running:'Running…',scheduled:'Scheduled',stopped:'Stopped'}[t.s]||t.s);
-const errCopy=e=>e&&e.code==='no_key'?'AI isn’t set up on this server. Add ANTHROPIC_API_KEY to the .env file and restart it.':e&&e.code==='unavailable'?'AI isn’t connected. Start the included server (npm start) so the agents can answer.':e&&e.code==='not_granted'?'You declined Claude access. Allow it when asked to see results.':e&&e.code==='rate_limited'?'Too many requests at once. Wait a moment and try again.':'Something went wrong ('+((e&&e.code)||'error')+'). Try again.';
+const errCopy=e=>e&&e.code==='no_key'?'AI isn’t available right now. Please try again later.':e&&e.code==='unavailable'?'AI isn’t available right now. Please try again later.':e&&e.code==='not_granted'?'You declined Claude access. Allow it when asked to see results.':e&&e.code==='rate_limited'?'Too many requests at once. Wait a moment and try again.':'Something went wrong ('+((e&&e.code)||'error')+'). Try again.';
 function md(t){
   const lines=esc(t).split('\n');let h='',list=null;
   const close=()=>{if(list){h+='</'+list+'>';list=null}};
@@ -3189,7 +3189,7 @@ function wpMsgEditStop(){const id=wpEditId;wpEditId=null;const m=wpMsgFind(id),e
 function wpMsg(m){
   if(m.r==='u'&&m.sys)return `<div class="wp-sysline" id="wpm-${m.id}">${ic('spark',12)} ${esc(/approved|connected/i.test(m.t)?'Continuing after your decision…':'Continuing…')}</div>`;
   const err=m.st==='error'?`<div class="wp-err" role="alert">${esc(m.err||'Something went wrong.')} <button type="button" class="link" data-act="wpRetry" data-m="${m.id}">Try again</button></div>`:'';
-  const note=m.r==='a'&&m.mode==='extractive'?'<div class="wp-note">Saved passages only (AI not connected here).</div>':'';
+  const note=m.r==='a'&&m.mode==='extractive'?'<div class="wp-note">From your saved records only. AI isn’t available right now.</div>':'';
   const mag=m.ag!=null?agents.find(x=>x.id===m.ag):null;
   if(m.r==='u'&&wpEditId===m.id)return `<div class="wp-m me editing" id="wpm-${m.id}"><form class="wp-edit" data-m="${m.id}"><textarea name="t" rows="3" aria-label="Edit your message">${esc(m.t)}</textarea><div class="wp-edit-b"><button type="button" class="btn gh sm" data-act="wpMsgEditX">Cancel</button><button type="submit" class="btn dk sm">Send</button></div></form></div>`;
   const live=m.st==='thinking'||m.id===wpFresh; // only the answer being written (or just written) moves; history is a still pose

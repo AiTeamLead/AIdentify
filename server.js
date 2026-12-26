@@ -199,6 +199,8 @@ async function serve(req, res) {
     { const { dbLoginProblem } = await import('./lib/db.js'); const why = dbLoginProblem(e); if (why) { console.error('Database:', why); return send(res, 503, { error: 'db_login', message: why }); } }
     console.error(e);
     // local server: say what broke (e.g. data folder not writable) instead of a blank "Something went wrong"
+    // ERR-1: behind a domain the reader is a business owner, so the detail stays in the log
+    if (req.headers['x-forwarded-for'] || !/^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/i.test(String(req.headers.host || ''))) return send(res, 500, { error: 'server_error', message: 'Something went wrong on our side. Please try again in a minute.' });
     const disk = e && ['EACCES', 'EPERM', 'EROFS', 'ENOENT', 'EINVAL', 'EBUSY', 'ENOSPC', 'EEXIST', 'ENOTDIR'].includes(e.code);
     send(res, 500, { error: 'server_error', message: disk ? `Server can't save data (${e.code}). Move the AaaS folder to Desktop/Documents (not OneDrive or inside the zip), then run npm start again.` : 'Server error: ' + String(e && e.message || e).slice(0, 160) + ' (see the npm start window)' });
   }
