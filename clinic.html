@@ -2481,11 +2481,11 @@ function plansCard() {
   const packs = c.plan.id === 'free' ? '' : `<h3>Need more this month?</h3><p class="small">Extra credits do not reset. Nothing is charged here: we save your request and switch it on.</p><div class="row-actions">${(c.packs || []).map((k) => `<button class="btn-ghost" type="button" data-act="credits-request" data-kind="extra" data-pack="${esc(k.id)}">${esc(Number(k.credits).toLocaleString('en-IN'))} credits · ${inr(k.priceInr)}</button>`).join('')}</div>`;
   const asked = (c.requests || []).filter((r) => r.status === 'open').slice(-3).map((r) => `<li>${r.kind === 'upgrade' ? 'Upgrade to ' + esc((plans.find((p) => p.id === r.plan) || {}).name || r.plan) : esc(Number(r.credits).toLocaleString('en-IN')) + ' extra credits'} · asked ${esc(when(new Date(r.at).toISOString()))}</li>`).join('');
   return `<h2>Plan and AI credits</h2>
-    <p class="sub">${c.enforced ? '' : 'Counting starts once the platform AI key is switched on. '}${c.shared ? 'These credits are shared by your agency. ' : ''}${esc((state.pricing && state.pricing.creditNote) || '')}</p>
+    <p class="sub">${c.shared ? 'These credits are shared by your agency. ' : ''}${esc((state.pricing && state.pricing.creditNote) || '')}</p>
     <div class="kpis">
       <div class="tile"><div class="k">Plan</div><div class="v">${esc(c.plan.name)}</div><div class="hint">${c.plan.priceInr ? inr(c.plan.priceInr) + ' / month, ' + inr(c.plan.gstInr) + ' with GST' : 'No card needed'}</div></div>
       <div class="tile"><div class="k">Credits left</div><div class="v">${esc(Number(c.left).toLocaleString('en-IN'))}</div><div class="hint">${c.plan.id === 'free' ? 'free trial: ' + esc(c.trial.left) + ' of ' + esc(c.trial.granted) + ' left, one time' : esc(m.left) + ' of ' + esc(m.allowance) + ' this month' + (c.extra.left ? ' + ' + esc(c.extra.left) + ' extra' : '')}</div></div>
-      <div class="tile"><div class="k">AI work this month</div><div class="v">${esc(Number(t.calls || 0).toLocaleString('en-IN'))} calls</div><div class="hint">${esc(Number(t.in || 0).toLocaleString('en-IN'))} tokens in, ${esc(Number(t.out || 0).toLocaleString('en-IN'))} out</div></div>
+      <div class="tile"><div class="k">AI work this month</div><div class="v">${esc(Number(t.calls || 0).toLocaleString('en-IN'))} tasks</div><div class="hint">replies, posts and answers</div></div>
       <div class="tile"><div class="k">${m ? 'Monthly credits reset' : 'Free trial'}</div><div class="v">${m ? esc(m.resetsLabel) : 'One time'}</div><div class="hint">${m ? 'extra credits stay until used' : 'it does not come back; upgrade for monthly credits'}</div></div>
     </div>
     ${c.message ? `<p class="banner" role="status">${esc(c.message)}</p>` : ''}
@@ -2500,24 +2500,22 @@ function setUsage() {
   if (!usageLive) { loadUsage(); return '<p class="small">Loading usage…</p>'; }
   if (usageLive.error) return `<p class="err">${esc(usageLive.error)}</p><button class="btn-ghost" type="button" data-act="usage-refresh">Try again</button>`;
   const u = usageLive.usage || {}, p = usageLive.provider || {}, k = usageLive.aiKey || {};
-  const usd = (n) => (n == null ? '—' : '$' + Number(n).toFixed(4));
-  const rows = (u.runs || []).slice(0, 25).map((r) => `<tr><td>${esc(r.name)}<div class="small">${esc(when(r.at))}${r.model ? ' · ' + esc(r.model) : ''}</div></td><td>${esc(Number(r.tokensIn).toLocaleString('en-IN'))}</td><td>${esc(Number(r.tokensOut).toLocaleString('en-IN'))}</td><td>${inr(r.costInr)}<div class="small">${usd(r.costUsd)} · ${r.exact ? 'exact, from OpenRouter' : 'estimate'}</div></td></tr>`).join('');
-  const byA = (u.byAgent || []).filter((r) => r.calls).map((r) => `<tr><td><b>${esc(r.name)}</b></td><td>${esc(r.calls)}</td><td>${esc(Number(r.tokensIn + r.tokensOut).toLocaleString('en-IN'))}</td><td>${inr(r.costInr)}</td></tr>`).join('');
-  const prov = p.available
+  // COST-1: what a call costs us is not the owner's business; their plan is counted in credits. Money shows only for their own AI key.
+  const own = !!p.available, usd = (n) => (n == null ? '—' : '$' + Number(n).toFixed(4)), th = own ? '<th>Cost</th>' : '';
+  const rows = (u.runs || []).slice(0, 25).map((r) => `<tr><td>${esc(r.name)}</td><td>${esc(when(r.at))}</td>${own ? `<td>${inr(r.costInr)}<div class="small">${usd(r.costUsd)} · ${r.exact ? 'exact, from OpenRouter' : 'estimate'}</div></td>` : ''}</tr>`).join('');
+  const byA = (u.byAgent || []).filter((r) => r.calls).map((r) => `<tr><td><b>${esc(r.name)}</b></td><td>${esc(r.calls)}</td>${own ? `<td>${inr(r.costInr)}</td>` : ''}</tr>`).join('');
+  const prov = own
     ? `<div class="kpis"><div class="tile"><div class="k">Spent on this key (OpenRouter)</div><div class="v">${usd(p.usedUsd)}</div><div class="hint">${p.usedInr == null ? '' : inr(p.usedInr) + ' · '}all apps using this key</div></div>
         <div class="tile"><div class="k">This month / today</div><div class="v">${usd(p.monthUsd)} / ${usd(p.todayUsd)}</div><div class="hint">as reported by OpenRouter</div></div>
-        <div class="tile"><div class="k">Credit left</div><div class="v">${p.remainingUsd == null ? 'No limit set' : usd(p.remainingUsd)}</div><div class="hint">${p.limitUsd == null ? 'Set a limit on openrouter.ai to cap spend' : 'limit ' + usd(p.limitUsd)}</div></div></div>`
-    : `<p class="small" role="status">${p.reason === 'no_key' ? 'AI is included with your plan. The numbers below are counted by AIdentify from every call this account made.' : p.reason === 'not_reported' ? 'This provider does not report spend for a key. The numbers below are counted from every call this account made.' : p.reason === 'test_key' ? 'Test key: provider spend is not read.' : 'OpenRouter could not be reached just now (' + esc(p.reason || 'unknown') + '). The numbers below are counted by AIdentify.'}</p>`;
-  return `${plansCard()}<h2>AI usage and cost</h2><p class="sub">${esc(k.label || 'AI is included with your plan.')} <button class="btn-ghost" type="button" data-act="usage-refresh">Refresh</button></p>
+        <div class="tile"><div class="k">Credit left</div><div class="v">${p.remainingUsd == null ? 'No limit set' : usd(p.remainingUsd)}</div><div class="hint">${p.limitUsd == null ? 'Set a limit on openrouter.ai to cap spend' : 'limit ' + usd(p.limitUsd)}</div></div></div>` : '';
+  return `${plansCard()}<h2>${own ? 'AI usage and cost' : 'AI usage'}</h2><p class="sub">${esc(k.label || 'AI is included with your plan.')} <button class="btn-ghost" type="button" data-act="usage-refresh">Refresh</button></p>
     ${prov}
-    <h2>Counted by AIdentify this month</h2>
     <div class="kpis">
-      <div class="tile"><div class="k">AI calls</div><div class="v">${esc(u.calls || 0)}</div><div class="hint">Chief and every agent</div></div>
-      <div class="tile"><div class="k">Tokens in / out</div><div class="v">${esc(Number(u.tokensIn || 0).toLocaleString('en-IN'))} / ${esc(Number(u.tokensOut || 0).toLocaleString('en-IN'))}</div><div class="hint">${esc(Number(u.tokens || 0).toLocaleString('en-IN'))} total</div></div>
-      <div class="tile"><div class="k">Cost</div><div class="v">${inr(u.costInr || 0)}</div><div class="hint">${usd(u.costUsd)} at ₹${esc(u.inrPerUsd || 84)} per $</div></div>
+      <div class="tile"><div class="k">AI tasks this month</div><div class="v">${esc(u.calls || 0)}</div><div class="hint">Chief and every agent</div></div>
+      ${own ? `<div class="tile"><div class="k">Cost</div><div class="v">${inr(u.costInr || 0)}</div><div class="hint">${usd(u.costUsd)} on your own key</div></div>` : ''}
     </div>
-    ${byA ? `<h2>By agent</h2><div class="scroll"><table><thead><tr><th>Agent</th><th>AI calls</th><th>Tokens</th><th>Cost</th></tr></thead><tbody>${byA}</tbody></table></div><h2>Every call</h2>` : ''}
-    <div class="scroll"><table><thead><tr><th>Who used it</th><th>Tokens in</th><th>Tokens out</th><th>Cost</th></tr></thead><tbody>${rows || '<tr><td colspan="4">No AI calls yet this month. Ask Chief a question or draft a post, then press Refresh.</td></tr>'}</tbody></table></div>`;
+    ${byA ? `<h2>By agent</h2><div class="scroll"><table><thead><tr><th>Agent</th><th>AI tasks</th>${th}</tr></thead><tbody>${byA}</tbody></table></div><h2>Latest</h2>` : ''}
+    <div class="scroll"><table><thead><tr><th>Who used it</th><th>When</th>${th}</tr></thead><tbody>${rows || `<tr><td colspan="${own ? 3 : 2}">Nothing yet this month. Ask Chief a question or draft a post, then press Refresh.</td></tr>`}</tbody></table></div>`;
 }
 function drawerHtml() {
   if (!drawer) return '';

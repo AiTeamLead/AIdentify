@@ -273,7 +273,7 @@ test('owner app: a credits meter on every page, a Plan and credits card, request
   const h = read('clinic.html');
   assert.match(h, /\$\{creditsBar\(\)\}\$\{navBackHtml\(\)\}\$\{withTools\(page\(\)\)\}/, 'the meter sits above every screen (UI-7: the page title row carries the Bot Mode / theme controls)');
   assert.match(h, /aria-label="Chief">\$\{creditsBar\(\)\}/, 'and above Chief');
-  assert.match(h, /return `\$\{plansCard\(\)\}<h2>AI usage and cost<\/h2>/, 'the plan card is the top of Settings > Usage');
+  assert.match(h, /return `\$\{plansCard\(\)\}<h2>\$\{own \? 'AI usage and cost' : 'AI usage'\}<\/h2>/, 'the plan card is the top of Settings > Usage');
   assert.match(h, /data-act="credits-request" data-kind="upgrade"/); assert.match(h, /data-act="credits-request" data-kind="extra"/);
   assert.match(h, /d\.error === 'credits_exhausted'[^\n]*loadCredits\(\)/, 'a refused AI call refreshes the meter');
   assert.doesNotMatch(h, /Choose this plan|Plan saved\. No card was charged/, 'no button switches a paid plan by itself');
