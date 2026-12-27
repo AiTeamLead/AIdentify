@@ -14,7 +14,7 @@ concurrency:
 jobs:
   check:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 20 # the full suite passed 10 minutes in December 2026
     services: # Postgres for the storage tests (DATABASE_URL_TEST); Neon is not needed in CI
       postgres:
         image: postgres:16-alpine
