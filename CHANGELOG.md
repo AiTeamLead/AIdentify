@@ -3,6 +3,14 @@
 All notable changes to AaaS are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 and the project uses [Semantic Versioning](https://semver.org/).
 
+## First paying customers: enquiries read on arrival, plain errors, a clean first hour
+- LEAD-1 / LEAD-2: treatment, budget, date and asked-for time are read from an enquiry when it arrives, without AI, and scored at once; the first reply draft answers what was asked.
+- UP-1: one bad row no longer refuses a contact file; skipped rows are listed with their number, name and reason.
+- SOC-1: a lead can be saved with a username or email when there is no phone.
+- ERR-1: owners read plain words instead of server and AI provider errors; the cause stays in the server log.
+- PHONE-1, COST-1, POP-1, FIRST-1: no made-up business phone, no tokens or AI cost, first-visit windows one at a time, digits allowed in business names.
+- Tests in `test/sell-ready.test.mjs`. UNVERIFIED in a real browser and with a real AI reply.
+
 ## updates.docx: leads reach the CRM, select-all, short integration cards, X sign-in, Website, Back
 - LSR-2: "Add selected to CRM" and Chief's "Send to CRM" put sourced leads in the owner app's CRM (Type "Lead", consent unknown, nothing sent). New Chief tool `lead_sourcing_add`.
 - CRM-SEL: a "tick everyone shown" box in the CRM table header.
