@@ -27,13 +27,13 @@ test('owner app: login and app open in cream (light), a saved choice always wins
   assert.match(html, /localStorage\.setItem\('as_theme', next\)/);
 });
 
-test('sign-in form keeps its hooks; nav keeps the same 8 items (Outreach is the CRM Campaigns tab), each with an icon', () => {
+test('sign-in form keeps its hooks; nav keeps the same 9 items (Outreach is the CRM Campaigns tab, Website is its own), each with an icon', () => {
   const html = read('clinic.html');
   assert.match(html, /<form class="panel stack" data-act="auth">/);
   assert.match(html, /href="\/api\/auth\/google\/start\?next=clinic"/);
   const nav = html.match(/const NAV = \[(.*?)\];/)[1];
   const ids = [...nav.matchAll(/\['(\w+)',/g)].map((m) => m[1]);
-  assert.deepEqual(ids, ['dash', 'front', 'crm', 'social', 'billing', 'approvals', 'skills', 'settings']);
+  assert.deepEqual(ids, ['dash', 'front', 'crm', 'social', 'site', 'billing', 'approvals', 'skills', 'settings']);
   const icons = html.match(/const NAV_ICON = \{([\s\S]*?)\n\};/)[1];
   for (const id of ids) assert.ok(new RegExp('\\n  ' + id + ': \'').test('\n' + icons), 'icon for ' + id);
 });

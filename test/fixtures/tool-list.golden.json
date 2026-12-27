@@ -6478,7 +6478,7 @@
   },
   {
    "name": "use_skill",
-   "description": "Load the full instructions of one of your saved skills: Billing and invoices, Front desk, Weekly insights, Follow-up, Reviews and referrals, Social media.",
+   "description": "Load the full instructions of one of your saved skills: Billing and invoices, Front desk, Weekly insights, Follow-up, Reviews and referrals, Social media, Website.",
    "schema": {
     "type": "object",
     "properties": {

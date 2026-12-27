@@ -68,7 +68,7 @@ test('#2 when every image model fails, a designed picture is made so a post is n
 });
 
 test('#5 Chief does not open a browser for a network that is connected through Composio', () => {
-  const orch = fs.readFileSync(ROOT + '/lib/orchestrator.js', 'utf8');
+  const orch = fs.readFileSync(ROOT + '/lib/tools/browser.js', 'utf8');
   assert.match(orch, /linkedin\.com/); assert.match(orch, /connected/i);
   assert.match(orch, /not the browser|instead of the browser|never the browser|not a browser/i);
 });
@@ -118,7 +118,8 @@ test('#6 mobile numbers are exactly 10 digits everywhere', async () => {
 
 test('#3 #7 Integrations explain the Facebook label and how to connect X', () => {
   const app = fs.readFileSync(ROOT + '/clinic.html', 'utf8');
-  assert.match(app, /Published by Composio” line only to Page admins/);
+  // UI-13 cut the integration cards to one line, so the Facebook label is explained in the docs
+  assert.match(fs.readFileSync(ROOT + '/docs/LOCAL-TESTING.md', 'utf8'), /\*\*Facebook "Published by Composio"\*\*: Facebook shows that small line only to Page admins/);
   assert.match(app, /developer\.x\.com/); assert.match(app, /X_CLIENT_ID and X_CLIENT_SECRET/);
   assert.ok(NO_SHARED_APP.has('twitter'));
 });

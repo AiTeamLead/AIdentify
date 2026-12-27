@@ -21,28 +21,28 @@ const memStore = () => { const m = new Map(); return { m, get: async (k) => (m.h
 const secret = async () => 'skb-secret';
 const withBusiness = (st, email, paused = {}) => st.m.set('as_clinic:' + email, JSON.stringify({ role: 'dental', biz: 'Smile Clinic', paused }));
 
-test('the six built-in skills use the old agent keys as ids and only name tools that exist', () => {
+test('the built-in skills are the six old agent keys plus Website (SITE-2) and only name tools that exist', () => {
   const b = builtinSkills(path.join(ROOT, 'skills'));
-  assert.deepEqual(b.map((k) => k.id).sort(), [...AGENT_KEYS].sort());
+  assert.deepEqual(b.map((k) => k.id).sort(), [...AGENT_KEYS, 'website'].sort());
   for (const k of b) {
     assert.equal(k.source, 'builtin'); assert.equal(k.needs, 'business'); assert.ok(k.description.length > 10, k.id);
     assert.ok(k.body.length > 200 && k.body.length < MAX_BODY, k.id + ' body size');
     assert.ok(k.tools.length >= 2, k.id + ' lists its tools');
     for (const t of k.tools) assert.ok(RISK_OF[t], `${k.id} names a tool that does not exist: ${t}`);
-    for (const t of k.body.match(/`([a-z_]{4,})`/g) || []) { const n = t.slice(1, -1); if (n.includes('_')) assert.ok(RISK_OF[n] || ['list_enquiries', 'set_enquiry_status', 'list_appointments', 'set_appointment_status', 'mark_lost', 'opt_out', 'update_person'].includes(n), `${k.id} mentions unknown ${n}`); }
+    for (const t of k.body.match(/`([a-z_]{4,})`/g) || []) { const n = t.slice(1, -1); if (n.includes('_')) assert.ok(RISK_OF[n] || ['list_enquiries', 'set_enquiry_status', 'list_appointments', 'set_appointment_status', 'mark_lost', 'opt_out', 'update_person', 'contact_channel', 'contact_value'].includes(n), `${k.id} mentions unknown ${n}`); }
   }
   assert.deepEqual(b.find((k) => k.id === 'front').refs, [{ name: 'enquiry-checklist.md' }]); assert.deepEqual(b.find((k) => k.id === 'social').refs, [{ name: 'post-checklist.md' }]);
 });
 
-test('an account without a business has no built-ins; with one it has six; a paused one is hidden from Chief but still listed', async () => {
+test('an account without a business has no built-ins; with one it has seven; a paused one is hidden from Chief but still listed', async () => {
   const st = memStore();
   assert.deepEqual(await allSkills(st, 'x@example.com'), []);
   withBusiness(st, 'x@example.com');
-  assert.equal((await allSkills(st, 'x@example.com')).length, 6);
+  assert.equal((await allSkills(st, 'x@example.com')).length, 7);
   withBusiness(st, 'x@example.com', { front: true });
   assert.equal((await allSkills(st, 'x@example.com')).some((k) => k.id === 'front'), false);
   const all = await allSkills(st, 'x@example.com', undefined, { all: true });
-  assert.equal(all.length, 6); assert.equal(all.find((k) => k.id === 'front').off, true);
+  assert.equal(all.length, 7); assert.equal(all.find((k) => k.id === 'front').off, true);
   st.m.set('as_skills:x@example.com', JSON.stringify([{ id: 'sk1', name: 'Mine', description: 'd', body: 'b'.repeat(30), disabled: true }]));
   assert.equal((await allSkills(st, 'x@example.com')).some((k) => k.name === 'Mine'), false); assert.equal((await allSkills(st, 'x@example.com', undefined, { all: true })).find((k) => k.name === 'Mine').off, true);
 });
@@ -63,7 +63,7 @@ test('owner app: the Skills page data, pause = skill off, Chief-made skills can 
   try {
     const tok = (await s.api('/api/clinic/demo', {})).d.token, api = (p, b) => s.api(p, b, tok);
     const d = (await api('/api/clinic/role', { role: 'dental' })).d;
-    assert.deepEqual(d.skillbook.builtin.map((k) => k.id).sort(), [...AGENT_KEYS].sort());
+    assert.deepEqual(d.skillbook.builtin.map((k) => k.id).sort(), [...AGENT_KEYS, 'website'].sort());
     assert.deepEqual(d.skillbook.mine, []);
     assert.ok(d.agents.every((a) => d.skillbook.builtin.some((k) => k.id === a.key)), 'every team card is a skill');
     const p = (await api('/api/clinic/agent', { key: 'front', paused: true })).d; assert.equal(p.paused, true);

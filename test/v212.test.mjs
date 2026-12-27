@@ -85,7 +85,7 @@ test('skills: clear messages, real sentences saved and kept', { timeout: 120000 
 test('screens: Back is readable, booking has date + time + Save booking, Settings confirms connections, marketing Guide', () => {
   const app = fs.readFileSync(ROOT + '/clinic.html', 'utf8'), wp = fs.readFileSync(ROOT + '/index.html', 'utf8');
   assert.match(app, /\.tour \.btn-ghost \{ background:transparent; color:#fff;/);
-  assert.match(app, /Save booking<\/button>/); assert.doesNotMatch(app, /type="datetime-local"/);
+  assert.match(app, /Save booking<\/button>/); assert.equal((app.match(/type="datetime-local"/g) || []).length, 1, 'only a campaign start time uses it (OUT-SCHED), never a booking');
   assert.match(app, /\/api\/connectors\/account\/check\?slug=/); assert.match(app, /\/api\/connectors\/account\/signin/);
   for (const t of ['Lead generation', 'Lead qualification', 'Client onboarding', 'Strategy planning', 'Content creation', 'Client approval', 'Campaign management', 'Performance monitoring', 'Reporting', 'Billing & payments', 'Customer retention', 'How the AI team works']) assert.ok(app.includes(`['${t}'`), t);
   assert.match(wp, /if\(!botMode&&tab==='My Workplace'&&wpSet===a\.id\)say\('Knowledge base ready for '/);

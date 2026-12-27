@@ -304,7 +304,7 @@ test('owner app: Outreach is the Campaigns tab of the CRM, the old address still
   assert.ok(!/'outreach'/.test(nav), 'Outreach is not a sidebar item any more');
   assert.match(html, /const MOVED = \{ outreach: \['crm', 'campaigns'\]/, 'the old #outreach address opens CRM > Campaigns');
   assert.match(html, /\['campaigns', 'Campaigns'/, 'the CRM has a Campaigns tab');
-  assert.match(html, /const SCREENS = \['crm','outreach',/);
+  assert.match(html, /const SCREENS = \['site', 'crm','outreach',/);
   assert.match(html, /crm, outreach: outreachPage/);
   const block = html.slice(html.indexOf('// ---- OUT-1: Outreach'), html.indexOf('// Skills: standing instructions'));
   assert.ok(block.length > 3000);

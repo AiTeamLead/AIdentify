@@ -18,12 +18,12 @@ test('UX-1: password login, demo and the Google redirect each mark a fresh sign-
   assert.match(clinic, /if \(hash\.get\('as_auth'\)\) \{ token = hash\.get\('as_auth'\); localStorage\.setItem\('aaas_clinic_token', token\); freshSignIn = true;/, 'Google redirect');
   const apply = clinic.slice(clinic.indexOf('function applyBot()'), clinic.indexOf('function applyBot()') + 600);
   assert.match(apply, /const fresh = freshSignIn; freshSignIn = false;/);
-  assert.match(apply, /if \(fresh\) \{ try \{ sessionStorage\.removeItem\('aaas_view'\); \} catch \(e\) \{\} writeBot\(true\);/);
+  assert.match(apply, /if \(fresh\) \{ try \{ sessionStorage\.removeItem\('aaas_view'\); sessionStorage\.removeItem\('aaas_tabs'\); \} catch \(e\) \{\} writeBot\(true\);/);
   assert.match(apply, /const h = fresh \? 'bot' : viewHint\(\);/);
   // a plain page load with a stored token never sets the flag, so a reload keeps the tab's view
   assert.equal((clinic.match(/freshSignIn = true/g) || []).length, 3);
   // finishing onboarding still lands on the Dashboard and clears the flag
-  assert.match(clinic, /state = clinic; syncPath\(\); cb = null; freshSignIn = false;\s*advanced = true; botMode = false;/);
+  assert.match(clinic, /state = clinic; syncPath\(\); onbReset\(\); freshSignIn = false;\s*advanced = true; botMode = false;/);
 });
 
 test('UX-1 in a real browser: sign in → Bot Mode; Dashboard sticks on reload; the next sign-in is Bot Mode again', { skip: (!EXE || !pw) && 'no browser', timeout: 180000 }, async () => {

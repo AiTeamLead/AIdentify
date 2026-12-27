@@ -31,7 +31,7 @@ test('the CRM starts the message: people are ticked or taken from the list, chan
 test('Chief drafts per channel from the owner\u2019s words, and one campaign per channel is created and submitted', () => {
   assert.match(html, /api\('\/api\/outreach\/draft', \{ goal: w\.goal, note: w\.note, channel: ch \}\)/);
   assert.match(html, /api\('\/api\/outreach\/campaigns', \{ name: base0[^}]*channel: ch, subject: wa \? '' : m\.subject, body: m\.body, csv \}\)/);
-  assert.match(html, /submit`, wa \? \{ consent: true \} : \{\}\)/, 'WhatsApp is submitted with the consent confirmation');
+  assert.match(html, /submit`, \{ \.\.\.\(wa \? \{ consent: true \} : \{\}\), \.\.\.\(startAt \? \{ startAt \} : \{\}\) \}\)/, 'WhatsApp is submitted with the consent confirmation');
   assert.match(html, /Tick the box to confirm these people agreed to receive WhatsApp messages/);
 });
 

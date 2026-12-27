@@ -149,6 +149,6 @@ test('the page has the schedule choice, the test button and {{name}}; Chief’s 
   assert.match(html, /data-out-when="later"/); assert.match(html, /type="datetime-local"/); assert.match(html, /data-out="test"/); assert.match(html, /Send me a test/);
   assert.match(html, /\{\{name\}\} becomes each person/); assert.match(html, /startAt \? \{ startAt \} : \{\}/);
   assert.match(html, /const outStateOf = /);
-  const orch = fs.readFileSync(new URL('../lib/orchestrator.js', import.meta.url), 'utf8');
-  assert.match(orch, /send_at: \{ type: 'string'/);
+  const tools = fs.readFileSync(new URL('../lib/tools/customers.js', import.meta.url), 'utf8');
+  assert.match(tools, /send_at: \{ type: 'string'/);
 });

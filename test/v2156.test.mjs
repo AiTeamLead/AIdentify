@@ -45,6 +45,6 @@ test('Post on X (free) copies the picture for Ctrl+V and opens X with the text',
   const app = fs.readFileSync(ROOT + '/clinic.html', 'utf8');
   assert.match(app, /data-act="x-share"/); assert.match(app, /navigator\.clipboard\.write\(\[new ClipboardItem\(\{ 'image\/png': png \}\)\]\)/);
   assert.match(app, /press Ctrl\+V/); assert.match(app, /window\.open\(href, '_blank', 'noopener'\)/);
-  const orch = fs.readFileSync(ROOT + '/lib/orchestrator.js', 'utf8');
+  const orch = fs.readFileSync(ROOT + '/lib/tools/social.js', 'utf8');
   assert.match(orch, /posts automatically with the picture through the app's browser/); assert.match(orch, /X is not connected: after approval the user presses "Post on X \(free\)"/);
 });

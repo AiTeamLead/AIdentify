@@ -15,7 +15,7 @@ const req = async (s, method, p, body, token) => { const r = await fetch(s.base 
 
 test('the page still parses and the Inbox tab is wired: tab, filters, actions, nav badge, no industry branching', () => {
   for (const code of [...html.matchAll(/<script(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/g)].map((m) => m[1])) if (!/^\s*import\s/m.test(code)) assert.doesNotThrow(() => new vm.Script(code));
-  assert.match(html, /let tabs = \{ front: 'enquiries', settings: 'business', crm: 'contacts' \}/);
+  assert.match(html, /let tabs = \{ front: 'enquiries', settings: 'business', crm: 'contacts', \.\.\.readTabs\(\) \}/);
   assert.match(html, /tabBar\('crm', \[\['contacts', 'Contacts'\], \['campaigns', 'Campaigns'.*?\], \['inbox', 'Inbox', ixWaiting\(\) \|\| ''\]\]\)/);
   for (const a of ['inbox-open', 'inbox-filter', 'inbox-intent', 'inbox-close', 'inbox-draft', 'inbox-sla']) assert.ok(html.includes(`name === '${a}'`), a);
   for (const p of ['/api/clinic/inbox/close', '/api/clinic/inbox/draft', '/api/clinic/inbox/settings']) assert.ok(html.includes(p), p);

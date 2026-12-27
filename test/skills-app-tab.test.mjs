@@ -23,7 +23,7 @@ test('skillbook API for the /app page: list, toggle, delete; refusals; one accou
     const A = await account(s, 'tab-a@example.com'), B = await account(s, 'tab-b@example.com', false);
     assert.equal((await fetch(s.base + '/api/agents/skillbook')).status, 401, 'needs sign-in');
     let book = (await A.get('/api/agents/skillbook')).skillbook;
-    assert.equal(book.builtin.length, 6); assert.deepEqual(book.mine, []); assert.ok(book.builtin.find((k) => k.id === 'insights').recipe >= 2);
+    assert.equal(book.builtin.length, 7); assert.deepEqual(book.mine, []); assert.ok(book.builtin.find((k) => k.id === 'insights').recipe >= 2);
     assert.deepEqual((await B.get('/api/agents/skillbook')).skillbook.builtin, [], 'no business yet: no built-in skills');
     await A.post('/api/clinic/chat', { message: '[[mock:save_skill {"name":"Tone of voice","description":"How I write","instructions":"Write short warm messages. Use first names. End with the clinic name."}]]' });
     const pend = (await A.get('/api/agents/approvals?status=pending')).items.find((a) => a.kind === 'skill');
