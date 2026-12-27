@@ -2,7 +2,7 @@
      source file's own header comment, so editing here is lost on the next run. Fix the file instead. -->
 # Architecture map
 
-108 server modules, 172 test files. Regenerate with `npm run map`.
+108 server modules, 173 test files. Regenerate with `npm run map`.
 
 ## How a request is served
 
@@ -355,6 +355,7 @@ Names like `v2151` are historical — the description is what the file actually 
 | `review-pr2.test.mjs` | 4 | PR #2 review: auto email limits, no platform-mailbox fallback for workflows, HTML emails sent as HTML. |
 | `review-pr3.test.mjs` | 2 | Playbook import/export safety (lib/playbooks.js): an imported playbook is size-capped, may not carry a script and may not raise its own autonomy; an exported one has contact details scrubbed out of its text. |
 | `security.test.mjs` | 5 | wrong code, weak passwords |
+| `sell-ready-ui.test.mjs` | 1 | The first-customer fixes on the owner's screen, in a real browser (docs/FIX-REPORT.md, 27 Dec 2026): first-visit windows one at a time, an Instagram enquiry without a phone that comes out Hot with a draft that answers it, a contact file… |
 | `sell-ready.test.mjs` | 13 | First paying customers (27 Dec 2026): enquiries are read and scored on arrival, drafts answer what was asked, owners never see server details, no made-up phone, a clean first hour, and one bad row never blocks a contact upload. |
 | `send-errors.test.mjs` | 6 | CONN-3.1: a send that can never succeed as it is (a refused Composio key, a Gmail connection that cannot send here) pauses the campaign with the reason. Only ordinary failures are retried in the background. |
 | `settings-profile.test.mjs` | 4 | UI-12 / ACC-1: theme switch lives in Settings; Settings › Profile shows the account, last sign-in, sign out, delete account. |

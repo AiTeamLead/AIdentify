@@ -18,7 +18,7 @@ Found by signing up on app.aidentify.site as a made-up dental clinic on 23 and 2
 
 Tests that pinned the old behaviour were changed with it: `onboarding-v280` (digits), `v213-flows` ("a appointment"), `credits` (usage heading), `inbox-leads` (intent is now read on arrival).
 
-UNVERIFIED: how the changed screens look in a real browser (none installed here), a real AI reply (the live key is refused), Postgres. Full suite: 897 tests, 865 pass, 32 skipped (browser and Postgres), none fail.
+The changed screens are checked in a real browser, at laptop and phone width, by `test/sell-ready-ui.test.mjs` in GitHub's test run. UNVERIFIED: a real AI reply (the live key is refused). Full suite without a browser or Postgres: 898 tests, 865 pass, 33 skipped, none fail. CI-1: GitHub's run stopped at its own 10-minute limit with every test so far passing, so the limit is now 20 minutes.
 
 TEST-1: 17 tests already failed on `f4c5a27`. All of them checked wording, places or counts that earlier work had changed: Website as a seventh built-in skill and a menu item (SITE-2), the Back link (UI-14), campaign start times (OUT-SCHED), one-line integration cards (UI-13), the onboarding form (ONB-10.1) and Chief's tools moved into `lib/tools/`. They now check the current code. None was removed or skipped, and no app code changed for them.
 
