@@ -37,7 +37,8 @@ async function toolsFor(cfg) {
     if (cfg.skill) st.m.set('as_skills:' + email, JSON.stringify([{ id: 'sk1', name: 'Parking info', description: 'Where to park', body: 'Free behind the clinic.', aid: null, at: 1 }]));
     const data = { agents: cfg.agent ? [cfg.agent] : [] };
     const r = await runAgent({ st, email, userName: 'Phani', data, agent: cfg.agent || null, message: '[[mock:echo_tools]]', history: [], tz: 'Asia/Kolkata', mode: cfg.mode || 'chat', secret, wpSearch: async () => [], wpChunks: () => [], siteTools: !!cfg.siteTools });
-    return JSON.parse(r.answer);
+    // the only words that depend on the machine: lib/factory.js says whether bwrap is installed there (GitHub has it, most laptops do not)
+    return JSON.parse(r.answer.replace('project folder (sandboxed, no network)', 'project folder (every command waits for approval)'));
   } finally { for (const [k, v] of Object.entries(saved)) { if (v === undefined) delete process.env[k]; else process.env[k] = v; } }
 }
 

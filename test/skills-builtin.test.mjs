@@ -94,7 +94,7 @@ test('the owner page: skill cards and tabs are wired, wording says skills', () =
 
 const EXE = [process.env.BROWSER_EXECUTABLE, '/opt/pw-browsers/chromium-1243/chrome-linux64/chrome', 'C:/Program Files/Google/Chrome/Application/chrome.exe', 'C:/Program Files (x86)/Google/Chrome/Application/chrome.exe', '/usr/bin/google-chrome'].find((p) => p && fs.existsSync(p));
 let pw = null; try { pw = await import('playwright'); } catch { /* not installed */ }
-test('SKILL-4 in a real browser: the Skills page shows the six skills, Pause switches one off, the tabs switch', { skip: (!EXE || !pw) && 'no browser', timeout: 180000 }, async () => {
+test('SKILL-4 in a real browser: the Skills page shows the seven skills, Pause switches one off, the tabs switch', { skip: (!EXE || !pw) && 'no browser', timeout: 180000 }, async () => {
   const s = await startServer({ RATE_LIMIT: 'off', AI_PROVIDER: 'mock', AI_MOCK: 'on' });
   const browser = await pw.chromium.launch({ executablePath: EXE });
   const post = async (p, body, token) => (await fetch(s.base + p, { method: 'POST', headers: { 'content-type': 'application/json', ...(token ? { authorization: 'Bearer ' + token } : {}) }, body: JSON.stringify(body) })).json();
@@ -111,7 +111,7 @@ test('SKILL-4 in a real browser: the Skills page shows the six skills, Pause swi
     const skip = page.locator('[data-act=ch-skip]'); await skip.waitFor({ timeout: 4000 }).then(() => skip.click()).catch(() => { /* not shown */ });
     await page.click('button[data-act=go][data-screen=skills]');
     await page.locator('.main h1', { hasText: 'Skills' }).waitFor();
-    assert.equal(await page.locator('.main article.draft').count(), 6, 'six built-in skills');
+    assert.equal(await page.locator('.main article.draft').count(), 7, 'seven built-in skills');
     assert.match(await page.locator('.main').innerText(), /Built into your team/);
     await page.locator('button[data-act=pause][data-key=social]').click();
     await page.locator('button[data-act=pause][data-key=social]', { hasText: 'Resume' }).waitFor({ timeout: 6000 });
