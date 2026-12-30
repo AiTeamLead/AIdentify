@@ -2,20 +2,20 @@
 
 ## MKT — Chief runs a marketing plan end to end (branch `Siva_workflows`)
 
-The owner tells Chief a goal; Chief saves one plan (audience, offer, posts, a message to CRM contacts, ad wording) and the owner approves it once. That creates drafts only: every post and campaign still waits for its own approval. Plan: `docs/MARKETING-PLAN.md`.
+The owner tells Chief a goal; Chief saves one plan (audience, offer, posts, a message to CRM contacts) and the owner approves it once. That creates drafts only: every post and campaign still waits for its own approval. Plan: `docs/MARKETING-PLAN.md`.
 
 | ID | What | Status |
 |---|---|---|
 | MKT-1 | The booking link records which plan brought the person and now triggers new-lead workflows. A web-chat visitor who leaves a phone or email is added to the owner CRM (before, they never appeared there). | DONE |
 | MKT-2 | Plan record per account (`lib/campaigns.js`, `as_mkt:`). | DONE |
-| MKT-3 | Chief tools (save, list, report, spend) and the "Marketing plans" skill. | DONE |
+| MKT-3 | Chief tools (save, list, report) and the "Marketing plans" skill. | DONE |
 | MKT-4 | One approval for the plan, then post drafts and outreach campaigns; a retry creates nothing twice. | DONE |
-| MKT-5 | Report from records: leads, bookings, paid revenue; cost per lead and return only when spend is entered. One line in Chief's opener. | DONE |
-| MKT-6 | Click-to-WhatsApp: a message from an ad whose headline matches the plan counts towards that plan. | DONE (mock payload) |
+| MKT-5 | Report from records: leads, bookings, paid revenue. One line in Chief's opener. | DONE |
+| MKT-6 | Meta ads (ad wording, spend, cost per lead, click-to-WhatsApp matching) were built and then taken out on the team's request. They are in commit `71fdc08`. | DEFERRED |
 
 Evidence: `test/mkt-attribution.test.mjs`, `test/mkt-plan.test.mjs`.
 
-UNVERIFIED (a person must check): real posting to social networks; a real WhatsApp send and template approval; a real click-to-WhatsApp ad (the owner must use the plan's headline in the ad); plan quality with a real AI model; the plan approval card in the browser.
+UNVERIFIED (a person must check): real posting to social networks; a real WhatsApp send and template approval; plan quality with a real AI model; the plan approval card in the browser.
 
 ## UI-16 — A meerkat crew on the home page (branch `feat/home-meerkats`)
 

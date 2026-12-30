@@ -6996,7 +6996,7 @@
   },
   {
    "name": "marketing_plan_save",
-   "description": "Save a marketing plan (campaign plan) and queue it for the owner's approval. First call marketing_plan_list to learn what earlier plans brought, and use web_search if you need facts. Write every word yourself from the business's real services and offers: no invented prices, numbers or testimonials, no [placeholders]. Put {{link}} where the booking link belongs. posts: up to 8. outreach: a message to people already in the CRM; set consent true ONLY after the owner said those people agreed to be messaged. ad: wording and suggested daily budget in rupees; the owner runs the ad themselves. Approving creates drafts only; each post and message still waits for its own approval. Pass id to change a plan that is not launched.",
+   "description": "Save a marketing plan (campaign plan) and queue it for the owner's approval. First call marketing_plan_list to learn what earlier plans brought, and use web_search if you need facts. Write every word yourself from the business's real services and offers: no invented prices, numbers or testimonials, no [placeholders]. Put {{link}} where the booking link belongs. posts: up to 8. outreach: a message to people already in the CRM; set consent true ONLY after the owner said those people agreed to be messaged. Approving creates drafts only; each post and message still waits for its own approval. Pass id to change a plan that is not launched.",
    "schema": {
     "type": "object",
     "properties": {
@@ -7076,20 +7076,6 @@
         "type": "boolean"
        }
       }
-     },
-     "ad": {
-      "type": "object",
-      "properties": {
-       "headline": {
-        "type": "string"
-       },
-       "text": {
-        "type": "string"
-       },
-       "daily_budget": {
-        "type": "number"
-       }
-      }
      }
     },
     "required": [
@@ -7100,7 +7086,7 @@
   },
   {
    "name": "marketing_plan_list",
-   "description": "The marketing plans so far with what each brought: leads, bookings, paid revenue, ad spend, cost per lead, return, and the booking link. Read-only.",
+   "description": "The marketing plans so far with what each brought: leads, bookings, paid revenue and the booking link. Read-only.",
    "schema": {
     "type": "object",
     "properties": {}
@@ -7108,7 +7094,7 @@
   },
   {
    "name": "marketing_report",
-   "description": "Results of one marketing plan, counted from the business records. Cost per lead and return are only there when the ad spend was recorded; never estimate them.",
+   "description": "Results of one marketing plan, counted from the business records. Never estimate a number that is not there.",
    "schema": {
     "type": "object",
     "properties": {
@@ -7118,25 +7104,6 @@
     },
     "required": [
      "id"
-    ]
-   }
-  },
-  {
-   "name": "marketing_spend",
-   "description": "Record the total the owner says they have spent on ads for a plan, in rupees (replaces the earlier figure). Use only a number the owner gave.",
-   "schema": {
-    "type": "object",
-    "properties": {
-     "id": {
-      "type": "string"
-     },
-     "amount": {
-      "type": "number"
-     }
-    },
-    "required": [
-     "id",
-     "amount"
     ]
    }
   },

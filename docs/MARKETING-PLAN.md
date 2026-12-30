@@ -1,6 +1,6 @@
 # Chief runs marketing campaigns as one workflow
 
-Status: built (MKT-1 to MKT-6). See docs/FIX-REPORT.md for what is verified.
+Status: built (MKT-1 to MKT-5). Meta ads (paid ads and MKT-6) are deferred; ignore those parts below. See docs/FIX-REPORT.md for what is verified.
 
 ## Context
 The team wants Chief to run your diagram for clients: research → plan → posts and ads → leads → CRM → replies → booking → payment → report → next plan.

@@ -1,7 +1,6 @@
 // MKT-2..5: Chief saves a marketing plan, the owner approves it once, drafts appear, a booking is counted back to the plan. Nothing is sent.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import crypto from 'node:crypto';
 import { startServer } from './helpers.mjs';
 import { mockLLM } from './mocks.mjs';
 
@@ -10,7 +9,6 @@ const PLAN = {
   name: 'August bookings', goal: '20 new bookings in August', audience: 'Local business owners', offer: 'Free first audit',
   posts: [{ text: 'Free first audit this August. Book here: {{link}}', networks: ['Instagram', 'Facebook'] }, { text: 'Three fixes for your local search. {{link}}', networks: ['LinkedIn'] }],
   outreach: { audience: 'all', channels: ['whatsapp'], consent: true, whatsapp_message: 'Hello {{business_name}}, we have a free first audit this month. Would you like a slot?' },
-  ad: { headline: 'Free first audit', text: 'Book yours this August.', daily_budget: 500 },
 };
 // no consent given, while one person in the CRM has none on file: the messages are refused, the post is still drafted
 const SECOND = { name: 'September', goal: 'More enquiries', posts: [{ text: 'September slots are open. {{link}}', networks: ['Facebook'] }], outreach: { audience: 'all', channels: ['whatsapp'], whatsapp_message: PLAN.outreach.whatsapp_message } };
@@ -21,7 +19,7 @@ const script = (r) => {
   if (r.user.includes('[[save]]')) return tool('marketing_plan_save', PLAN);
   const retry = r.user.match(/\[\[retry (\w+)\]\]/); if (retry) return tool('marketing_plan_save', { ...SECOND, id: retry[1], outreach: { ...SECOND.outreach, consent: true } });
   if (r.user.includes('[[second]]')) return tool('marketing_plan_save', SECOND);
-  const spend = r.user.match(/\[\[spend (\w+)\]\]/); if (spend) return tool('marketing_spend', { id: spend[1], amount: 3000 });
+  if (r.user.includes('[[list]]')) return tool('marketing_plan_list', {});
   return { text: 'OK.' };
 };
 const ok = async (p, body, token = tok) => { const r = await srv.api(p, body, token); assert.equal(r.status, 200, p + ' ' + JSON.stringify(r.d)); return r.d; };
@@ -78,7 +76,7 @@ test('approving creates drafts that each still wait, once only', async () => {
   assert.equal(list[0].counts.sent, 0);
 });
 
-test('a booking from the link, a paid invoice and the spend give the report', async () => {
+test('a booking from the link, a paid invoice give the report', async () => {
   const id = (await planApprovals())[0].body.match(/utm_campaign=(mp\w+)/)[1];
   const form = (await clinic()).formPath;
   await ok('/api/clinic/form/' + form.split('/').pop() + '?utm_campaign=' + id, { name: 'New Client', phone: '919000001234', when: '2027-01-20T10:00' });
@@ -88,10 +86,9 @@ test('a booking from the link, a paid invoice and the spend give the report', as
   const made = (await clinic()).invoices.find((x) => x.patientId === person.id);
   assert.ok(made, JSON.stringify(inv));
   await ok('/api/clinic/invoices/update', { id: made.id, status: 'paid' });
-  await chat(`[[spend ${id}]] I spent 3000 on the ad`);
-  const [row] = JSON.parse(lastTool().replace(/^Recorded\. /, ''));
-  assert.deepEqual({ leads: row.leads, bookings: row.bookings, revenue: row.revenue, spend: row.spend, costPerLead: row.costPerLead, roiPercent: row.roiPercent },
-    { leads: 1, bookings: 1, revenue: 12000, spend: 3000, costPerLead: 3000, roiPercent: 300 });
+  await chat('[[list]] how did it go');
+  const [row] = JSON.parse(lastTool());
+  assert.deepEqual({ leads: row.leads, bookings: row.bookings, revenue: row.revenue }, { leads: 1, bookings: 1, revenue: 12000 });
   assert.match((await clinic()).chief.opener, /1 person came from your marketing plans this week/);
 });
 
@@ -109,19 +106,4 @@ test('a partly launched plan can be saved and approved again without doubling wh
   assert.equal(again.approval.status, 'done', again.approval.result);
   assert.equal(await count(), 1);
   assert.equal((await campaigns()).length, 2);
-});
-
-test('MKT-6: a click-to-WhatsApp ad with the plan headline counts as a lead of that plan once accepted', async () => {
-  const id = (await planApprovals()).find((a) => a.summary.includes('August')).body.match(/utm_campaign=(mp\w+)/)[1];
-  const payload = JSON.stringify({ entry: [{ changes: [{ value: { metadata: { phone_number_id: '100200300' }, contacts: [{ wa_id: '919000009999', profile: { name: 'Ad Person' } }],
-    messages: [{ from: '919000009999', id: 'wamid.ad1', timestamp: String(Math.floor(Date.now() / 1000)), type: 'text', text: { body: 'Hi, is the audit still free?' }, referral: { source_type: 'ad', source_id: '123', headline: PLAN.ad.headline } }] } }] }] });
-  const sig = 'sha256=' + crypto.createHmac('sha256', 'wa-secret-mkt1').update(payload).digest('hex');
-  const res = await fetch(srv.base + '/api/channels/whatsapp/webhook', { method: 'POST', headers: { 'content-type': 'application/json', 'x-hub-signature-256': sig }, body: payload });
-  assert.equal(res.status, 200, await res.clone().text());
-  const card = (await clinic()).waInbox.triage.find((x) => x.phone === '919000009999');
-  assert.equal(card.campaign, id);
-  await ok('/api/clinic/wa/triage', { id: card.id, decision: 'accept' });
-  const enq = (await clinic()).enquiries.find((e) => e.phone === '919000009999');
-  assert.equal(enq.source, 'WhatsApp ad');
-  assert.equal(enq.campaign, id);
 });
