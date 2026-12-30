@@ -1,5 +1,22 @@
 # Fix report — v2.15.12 (30 Nov 2026), earlier versions below
 
+## MKT — Chief runs a marketing plan end to end (branch `Siva_workflows`)
+
+The owner tells Chief a goal; Chief saves one plan (audience, offer, posts, a message to CRM contacts, ad wording) and the owner approves it once. That creates drafts only: every post and campaign still waits for its own approval. Plan: `docs/MARKETING-PLAN.md`.
+
+| ID | What | Status |
+|---|---|---|
+| MKT-1 | The booking link records which plan brought the person and now triggers new-lead workflows. A web-chat visitor who leaves a phone or email is added to the owner CRM (before, they never appeared there). | DONE |
+| MKT-2 | Plan record per account (`lib/campaigns.js`, `as_mkt:`). | DONE |
+| MKT-3 | Chief tools (save, list, report, spend) and the "Marketing plans" skill. | DONE |
+| MKT-4 | One approval for the plan, then post drafts and outreach campaigns; a retry creates nothing twice. | DONE |
+| MKT-5 | Report from records: leads, bookings, paid revenue; cost per lead and return only when spend is entered. One line in Chief's opener. | DONE |
+| MKT-6 | Click-to-WhatsApp: a message from an ad whose headline matches the plan counts towards that plan. | DONE (mock payload) |
+
+Evidence: `test/mkt-attribution.test.mjs`, `test/mkt-plan.test.mjs`.
+
+UNVERIFIED (a person must check): real posting to social networks; a real WhatsApp send and template approval; a real click-to-WhatsApp ad (the owner must use the plan's headline in the ad); plan quality with a real AI model; the plan approval card in the browser.
+
 ## UI-16 — A meerkat crew on the home page (branch `feat/home-meerkats`)
 
 The team's crew design is on the home page: seven fluffy, cute meerkats (a bigger lead, an explorer with a safari hat, one with a pencil, hand on chin, hand on cheek, two plain ones) standing staggered on the hero's glowing horizon like the group photo, each blinking and looking around at its own random times. Only the lead follows the cursor (desktop), then goes back to looking around after 2 s. Four of them reappear as small busts standing on the divider lines of later sections. One shared file, `lib/home-meerkats-client.js` (served at `/home-meerkats.js`, copied by `scripts/vercel-build.mjs`), draws and runs everything and injects its own CSS; `home.html` gets one script tag; `home.css` and `home.js` are untouched.
