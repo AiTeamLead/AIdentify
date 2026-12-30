@@ -16,7 +16,7 @@ const saveEnv = {};
 const setEnv = (k, v) => { if (!(k in saveEnv)) saveEnv[k] = process.env[k]; if (v === undefined) delete process.env[k]; else process.env[k] = v; };
 const connect = (st, fields) => connectorRoutes({ method: 'POST', pathname: '/api/connectors/key', query: new URLSearchParams(), headers: {}, st, secret, who: { email: OWNER }, HttpError, json: () => ({ c: 'smtp', fields }) });
 
-before(async () => { smtp = await fakeSMTP(); setEnv('SMTP_ALLOW_PRIVATE', 'on'); setEnv('SMTP_IGNORE_TLS', 'true'); setEnv('SMTP_SECURE', 'false'); });
+before(async () => { smtp = await fakeSMTP(); setEnv('EMAIL_PROVIDER', 'connected'); setEnv('SMTP_ALLOW_PRIVATE', 'on'); setEnv('SMTP_IGNORE_TLS', 'true'); setEnv('SMTP_SECURE', 'false'); });
 after(async () => { for (const [k, v] of Object.entries(saveEnv)) { if (v === undefined) delete process.env[k]; else process.env[k] = v; } await smtp.close(); });
 
 test('the mail server is known from the address, or from the domain\'s MX record for a business domain', async () => {

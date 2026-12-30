@@ -2,7 +2,7 @@
      source file's own header comment, so editing here is lost on the next run. Fix the file instead. -->
 # Architecture map
 
-109 server modules, 173 test files. Regenerate with `npm run map`.
+110 server modules, 174 test files. Regenerate with `npm run map`.
 
 ## How a request is served
 
@@ -25,18 +25,18 @@ Change these carefully: the count is how many other modules import them.
 
 | Module | Imported by | What it is |
 | --- | --- | --- |
-| `lib/text.js` | 38 | Small text helpers that replace regular expressions SonarQube flags as slow (super-linear backtracking,… |
-| `lib/tenancy.js` | 21 | TEN-1: tenant isolation for the key-value store (pooled pattern: one table, every row owned by a tenant). A… |
+| `lib/text.js` | 39 | Small text helpers that replace regular expressions SonarQube flags as slow (super-linear backtracking,… |
+| `lib/tenancy.js` | 22 | TEN-1: tenant isolation for the key-value store (pooled pattern: one table, every row owned by a tenant). A… |
 | `lib/backend.js` | 17 | AaaS backend: storage (Neon Postgres or a local file), sign-in, and access rules. Used by server.js (npm… |
 | `lib/llm.js` | 15 | One tool-calling loop for both AI providers. Anthropic (ANTHROPIC_API_KEY) — Messages API with tool_use /… |
+| `lib/connectors.js` | 13 | Connectors: real sign-in with each provider's official OAuth page, or an API key for services without OAuth.… |
 | `lib/tools/util.js` | 13 | Small helpers shared by Chief's tools (lib/orchestrator.js and lib/tools/*). Moved here unchanged from… |
 | `lib/appr-store.js` | 12 | The approvals list ("as_appr:<email>") is written from many places: Chief, the owner app, channels,… |
 | `lib/clinic.js` | 12 | AaaS v2 small-business team: one workspace per account (as_clinic:<email>). Six agents. Agents only draft;… |
-| `lib/connectors.js` | 12 | Connectors: real sign-in with each provider's official OAuth page, or an API key for services without OAuth.… |
 | `lib/composio.js` | 11 | Composio managed sign-in and tool execution (https://composio.dev). With COMPOSIO_API_KEY set, connectors… |
+| `lib/mailer.js` | 10 | Sends email from the account's connected mailbox, whichever the owner connected (MAIL-1/3): 1. Business email… |
 | `lib/agency.js` | 9 | Agency white-label (v2.4, pillar 6) on the current per-account store. An agency owns client workspaces. Each… |
 | `lib/credits.js` | 9 | PLAN-1: the AI credit wallet. One row per account, as_credits:<email>. A credit is a fixed amount of real… |
-| `lib/mailer.js` | 9 | Sends email from the account's connected mailbox, whichever the owner connected (MAIL-1/3): 1. Business email… |
 
 ## Modules by area
 
@@ -61,8 +61,8 @@ Storage, tenancy, auth, settings, logging and the HTTP layer. Imported from ever
 | --- | --- | --- | --- |
 | `lib/backend.js` | 107 KB | 17 | AaaS backend: storage (Neon Postgres or a local file), sign-in, and access rules. Used by server.js (npm start) and by the Vercel function in api/[...path].js. Storage DATABASE_URL set -> Neon Postgres (table agentsphere_kv, created… |
 | `lib/db.js` | 34 KB | 3 | Postgres storage (Neon or any Postgres). One key-value table, the same shape as data/kv.json. Driver: Neon URLs (*.neon.tech) use @neondatabase/serverless over HTTPS (works on Vercel and behind firewalls); every other URL uses… |
-| `lib/tenancy.js` | 16 KB | 21 | TEN-1: tenant isolation for the key-value store (pooled pattern: one table, every row owned by a tenant). A tenant is one business account. Who owns a row is decided from its key, here, and nowhere else: • a key whose suffix is an email… |
-| `lib/text.js` | 7 KB | 38 | Small text helpers that replace regular expressions SonarQube flags as slow (super-linear backtracking, S5852). Every helper is a single left-to-right or right-to-left pass, so its time grows linearly with the input. |
+| `lib/tenancy.js` | 16 KB | 22 | TEN-1: tenant isolation for the key-value store (pooled pattern: one table, every row owned by a tenant). A tenant is one business account. Who owns a row is decided from its key, here, and nowhere else: • a key whose suffix is an email… |
+| `lib/text.js` | 7 KB | 39 | Small text helpers that replace regular expressions SonarQube flags as slow (super-linear backtracking, S5852). Every helper is a single left-to-right or right-to-left pass, so its time grows linearly with the input. |
 | `lib/bin.js` | 1 KB | 3 | Programs are started from fixed system folders, not looked up through PATH (SonarQube S4036: a writable folder early in PATH could shadow git, sh, bwrap or cloudflared). Falls back to the bare name only when the program is in none of these… |
 | `lib/obs.js` | 3 KB | 2 | Lightweight request observability. One JSON line per API request on stdout (Vercel and the local server log capture it): {"t":"req","m":"POST","route":"/api/ai","status":200,"ms":812,"ai":1,"cost":0.00004,"mock":0,"uid":"3f2a…"} uid is a… |
 | `lib/logbuf.js` | 665 B | 1 | Keeps the last 2000 server log lines in memory for Settings → Logs & diagnostics (shown redacted). |
@@ -85,7 +85,7 @@ Everything behind `clinic.html`, served at `/clinic`, `/Marketing`, `/Realestate
 
 | Module | Size | In | What it does |
 | --- | --- | --- | --- |
-| `lib/clinic.js` | 236 KB | 12 | AaaS v2 small-business team: one workspace per account (as_clinic:<email>). Six agents. Agents only draft; nothing goes out until the owner approves that exact draft. Approving then sends it (deliverApprovedDraft: the owner's WhatsApp… |
+| `lib/clinic.js` | 240 KB | 12 | AaaS v2 small-business team: one workspace per account (as_clinic:<email>). Six agents. Agents only draft; nothing goes out until the owner approves that exact draft. Approving then sends it (deliverApprovedDraft: the owner's WhatsApp… |
 | `lib/clinic-packs.js` | 29 KB | 3 | Industry packs for the AaaS small-business team. Same six screens; only names, labels, sample numbers and prompts change. Nothing in a pack sends email, SMS or a payment. |
 | `lib/clinic-payments.js` | 6 KB | 1 | Clinic invoice payment links. Razorpay Payment Links in test mode, or a UPI deep link when keys are absent. Keys stay in the environment. This file never writes them into an invoice, a log line, or a draft. Demo accounts do not call… |
 | `lib/clinic-visit.js` | 4 KB | 1 | Clinic-visit kit: the interview script, the free-pilot terms, and the shape of a saved visit. Answers live on the clinic record (as_clinic:<email>) and leave when that record is deleted. Saving an answer does not email, text, or charge… |
@@ -145,7 +145,8 @@ Messages in and out: inbox, email, WhatsApp, Slack, and the per-customer history
 | `lib/inbox.js` | 16 KB | 2 | Social Inbox (INBOX-1): one conversation list over the places a customer writes to the business. This is a READ-SIDE view. It copies no messages. It joins what already exists: - comments / mentions on the owner's posts -> c.engage.items… |
 | `lib/inbox-reply.js` | 9 KB | 2 | A reply to a customer's price / booking / details question, built only from what the owner has approved (INBOX-4): - the catalogue (available rows with a price), the owner's saved FAQ answers, the profile's phone and address. The text is… |
 | `lib/channels.js` | 50 KB | 8 | India-first channels (v2.3, pillar 7). One inbox per account for WhatsApp, SMS and email. WhatsApp uses the Cloud API. SMS uses a provider adapter (Twilio, MSG91, or mock). Email inbound uses the Gmail connection this account already has.… |
-| `lib/mailer.js` | 20 KB | 9 | Sends email from the account's connected mailbox, whichever the owner connected (MAIL-1/3): 1. Business email (any provider): the owner's own SMTP server, address + password (connector "smtp") 2. Gmail app password: SMTP smtp.gmail.com:465… |
+| `lib/mailer.js` | 24 KB | 10 | Sends email from the account's connected mailbox, whichever the owner connected (MAIL-1/3): 1. Business email (any provider): the owner's own SMTP server, address + password (connector "smtp") 2. Gmail app password: SMTP smtp.gmail.com:465… |
+| `lib/ses.js` | 6 KB | 2 | MAIL-5: the two public doors of SES email (sending itself is in lib/mailer.js). /p/u/<token> unsubscribe. The token is encrypted: which business, which address. GET asks, POST does it (mail scanners open links). /api/ses/events Amazon SNS… |
 | `lib/mail-presets.js` | 3 KB | 1 | MAIL-1: the mail server settings for a business address, so the owner rarely types them. A business domain (you@acme.com) does not say who hosts its mail, so the domain's MX record decides; consumer domains are known directly. Unknown… |
 | `lib/whatsapp-cloud.js` | 3 KB | 4 | WhatsApp Cloud API (Meta). The one place a WhatsApp message leaves the app. Used by approved replies (lib/channels.js), the owner app's approved drafts (lib/clinic.js) and outreach campaigns (lib/outreach.js). Each account connects its own… |
 | `lib/whatsapp-signup.js` | 4 KB | 2 | WhatsApp Embedded Signup (Meta). The owner clicks Connect on the page, a Meta popup lets them pick or create their WhatsApp Business account and verify their number, and the page hands us a one-time `code` plus the ids. We turn that into a… |
@@ -166,7 +167,7 @@ Finding businesses, scoring them, and working the pipeline.
 | `lib/leadsource.js` | 38 KB | 2 | LSR-1: the Lead Sourcing agent. Finds businesses that could become clients (for example "dental clinics" in "Pune") and reads each business's OWN public website for a phone number and an email. No AI call is made, so no AI credits are… |
 | `lib/biz-enrich.js` | 10 KB | 1 | ONB-9.1: learn about a business from a link the owner gave us, so onboarding can show "here is what I found" instead of asking every question. Reading is public-page only: lib/web.js refuses private addresses and re-checks every redirect.… |
 | `lib/google-places.js` | 3 KB | 1 | ONB-9.2: find the owner's business on Google (Places API, New) and return its public details for the onboarding "here is what I found" card. Server-side only: the key is read from GOOGLE_PLACES_KEY, never sent to the browser, never logged,… |
-| `lib/outreach.js` | 71 KB | 5 | Outreach agent (OUT-1): the owner uploads a CSV of businesses (name + email), Chief drafts one business email with merge fields, the owner approves the campaign once, and the agent then sends row by row from the owner's OWN connected… |
+| `lib/outreach.js` | 73 KB | 6 | Outreach agent (OUT-1): the owner uploads a CSV of businesses (name + email), Chief drafts one business email with merge fields, the owner approves the campaign once, and the agent then sends row by row from the owner's OWN connected… |
 | `lib/engage.js` | 22 KB | 1 | Engagement (v2.15.1): comments on the owner's own posts are read, a reply is drafted for each, people who ask about price / booking / details become enquiries (→ leads → the normal follow-up), and the owner can comment on other business… |
 | `lib/groups.js` | 21 KB | 5 | Groups, task boards and the worker loop. A group is a team of agents with a lead (it plans goals into tasks) and a limit on how many of its tasks run at once. Each group has a kanban board: todo → running → review → done, or blocked. Tasks… |
 | `lib/social.js` | 19 KB | 5 | Social posting and replies done by the app itself (fixed steps, no AI deciding how): - X (Twitter) with the owner's own X app (X_CLIENT_ID): picture upload + post, replies, mentions, search. - LinkedIn through Composio: picture uploaded as… |
@@ -178,7 +179,7 @@ Third-party toolkits. Composio managed sign-in, or an account's own OAuth app.
 
 | Module | Size | In | What it does |
 | --- | --- | --- | --- |
-| `lib/connectors.js` | 54 KB | 12 | Connectors: real sign-in with each provider's official OAuth page, or an API key for services without OAuth. Tokens and keys are encrypted (AES-256-GCM, key derived from SESSION_SECRET) and stored server-side under "as_conn:<email>". They… |
+| `lib/connectors.js` | 55 KB | 13 | Connectors: real sign-in with each provider's official OAuth page, or an API key for services without OAuth. Tokens and keys are encrypted (AES-256-GCM, key derived from SESSION_SECRET) and stored server-side under "as_conn:<email>". They… |
 | `lib/composio.js` | 30 KB | 11 | Composio managed sign-in and tool execution (https://composio.dev). With COMPOSIO_API_KEY set, connectors whose own OAuth app isn't configured sign in through Composio instead: Composio owns the OAuth apps (Google, Slack, GitHub, …),… |
 | `lib/composio-account.js` | 10 KB | 2 | Composio without a developer key: each AaaS owner signs in with their OWN Composio account (Composio's consumer sign-in, OAuth with PKCE and dynamic client registration, nothing to put in .env), and their agents reach the apps connected in… |
 | `lib/composio-catalog.js` | 12 KB | 1 | Composio's app directory without an API key: read from Composio's public pages (composio.dev/toolkits and one markdown page per app), kept on disk so a restart doesn't refetch it. - The directory page gives every app's name, description,… |
@@ -359,6 +360,7 @@ Names like `v2151` are historical — the description is what the file actually 
 | `review-pr3.test.mjs` | 2 | Playbook import/export safety (lib/playbooks.js): an imported playbook is size-capped, may not carry a script and may not raise its own autonomy; an exported one has contact details scrubbed out of its text. |
 | `security.test.mjs` | 5 | wrong code, weak passwords |
 | `send-errors.test.mjs` | 6 | CONN-3.1: a send that can never succeed as it is (a refused Composio key, a Gmail connection that cannot send here) pauses the campaign with the reason. Only ordinary failures are retried in the background. |
+| `ses.test.mjs` | 7 | MAIL-5: AWS SES sends every email. A fake SMTP server stands in for SES; SNS messages are signed with a throwaway key. |
 | `settings-profile.test.mjs` | 4 | UI-12 / ACC-1: theme switch lives in Settings; Settings › Profile shows the account, last sign-in, sign out, delete account. |
 | `signin-page.test.mjs` | 4 | One sign-in page: "/" (AaaS owner sign-in). /app, /app#signup, #forgot and reset links never show the workplace's own sign-in screen; the reset flow works on "/". Bot Mode frames (/app?bot=1) still open the workplace directly. |
 | `site-images.test.mjs` | 12 | SITE-1.2 (pure parts): the pictures on the website. No live AI key is used: the image functions are injected. |

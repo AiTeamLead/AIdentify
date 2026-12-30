@@ -23,7 +23,7 @@ const AREAS = [
   ['tools', "Chief's tools (`lib/tools/`)", 'One tool per file, split out of `lib/orchestrator.js`. `tools/registry.js` is the one place that knows every tool a run can use; `risk` on each tool is what makes the approval rule testable.',
     ['tools/registry', 'tools/util', 'tools/apps', 'tools/browser', 'tools/comms', 'tools/connect', 'tools/control', 'tools/customers', 'tools/delegate', 'tools/inbox', 'tools/marketing', 'tools/memory', 'tools/skills', 'tools/social', 'tools/web']],
   ['comms', 'Conversations', 'Messages in and out: inbox, email, WhatsApp, Slack, and the per-customer history.',
-    ['inbox', 'inbox-reply', 'channels', 'mailer', 'mail-presets', 'whatsapp-cloud', 'whatsapp-signup', 'whatsapp-templates', 'wa-triage', 'slack', 'timeline', 'activity', 'customer-activity']],
+    ['inbox', 'inbox-reply', 'channels', 'mailer', 'ses', 'mail-presets', 'whatsapp-cloud', 'whatsapp-signup', 'whatsapp-templates', 'wa-triage', 'slack', 'timeline', 'activity', 'customer-activity']],
   ['growth', 'Leads and outreach', 'Finding businesses, scoring them, and working the pipeline.',
     ['leads', 'leadsource', 'biz-enrich', 'google-places', 'outreach', 'engage', 'groups', 'social', 'tracking']],
   ['connectors', 'Connectors', 'Third-party toolkits. Composio managed sign-in, or an account\'s own OAuth app.',

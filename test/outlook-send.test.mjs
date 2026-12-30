@@ -31,6 +31,7 @@ before(async () => {
   });
   await new Promise((r) => srv.listen(0, '127.0.0.1', r));
   process.env.COMPOSIO_BASE_URL = `http://127.0.0.1:${srv.address().port}/api/v3.1`; process.env.COMPOSIO_API_KEY = 'test-key';
+  process.env.EMAIL_PROVIDER = 'connected'; // MAIL-5: the retained mailbox path
 });
 after(async () => { delete process.env.COMPOSIO_BASE_URL; delete process.env.COMPOSIO_API_KEY; await new Promise((r) => srv.close(r)); });
 

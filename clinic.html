@@ -1763,6 +1763,7 @@ async function loadInteg(force) {
 // The server and port are filled in from the address when the provider is known; the server checks the login before saving.
 let smtpDraft = { user: '', host: '', port: '465', note: '' };
 function smtpCard(items) {
+  if (integ && integ.mail_by_server) return ''; // MAIL-5
   const it = items.find((x) => x.id === 'smtp'), m = integMsg.smtp, d = smtpDraft;
   if (it) return `<div class="draft conn"><div><b>Business email</b> <span class="pill ${it.status === 'error' ? 'overdue' : 'approved'}">${it.status === 'error' ? 'Error — reconnect' : 'Connected as ' + esc(it.acct || '')}</span><div class="small">Approved emails and outreach go out from this mailbox.</div></div>
     <div class="actions"><button class="btn-danger" type="button" data-act="integ-disconnect" data-id="smtp" data-name="Business email">Disconnect</button></div></div>`;
@@ -1777,7 +1778,7 @@ function smtpCard(items) {
 }
 function setIntegrations() {
   if (!integ) { loadInteg(); return '<p class="small">Loading your connections…</p>'; }
-  const items = integ.items || [], wa = state.whatsapp || {};
+  const items = integ.items || [], wa = state.whatsapp || {}, byServer = !!integ.mail_by_server; // MAIL-5: no mailbox to connect
   const row = ([id, name, note]) => {
     const it = items.find((x) => OWN_ALIAS[id] && x.id === OWN_ALIAS[id]) || items.find((x) => x.id === id);
     const st = it ? (it.error || it.expired || it.status === 'error' ? ['overdue', 'Error — reconnect'] : ['approved', 'Connected' + (it.acct ? ' as ' + it.acct : '')]) : ['pending', 'Not connected'];
@@ -1789,8 +1790,8 @@ function setIntegrations() {
     ${integ.error ? `<p class="err">${esc(integ.error)}</p>` : ''}
     <h2>WhatsApp</h2>
     ${waCard()}
-    <h2>Email, calendar and social</h2>${INTEGRATIONS.map(row).join('')}
-    ${items.find((x) => x.id === 'gmail') ? '' : `<details class="draft conn"${integMsg.gmailpw ? ' open' : ''}><summary><b>Gmail without Composio: use an app password</b> <span class="small">(works on your own computer, http://localhost, and on any server)</span></summary>
+    <h2>${byServer ? 'Calendar and social' : 'Email, calendar and social'}</h2>${byServer ? '<p class="small">Email is sent by AIdentify with your business name, and replies come to your business email. There is nothing to connect.</p>' : ''}${INTEGRATIONS.filter(([id]) => !(byServer && (id === 'gmail' || id === 'outlook'))).map(row).join('')}
+    ${byServer || items.find((x) => x.id === 'gmail') ? '' : `<details class="draft conn"${integMsg.gmailpw ? ' open' : ''}><summary><b>Gmail without Composio: use an app password</b> <span class="small">(works on your own computer, http://localhost, and on any server)</span></summary>
       <form class="stack" data-act="gmail-pw" novalidate style="margin-top:10px"><p class="small">1. Turn on 2-Step Verification for your Google account. 2. Open <a class="link" href="https://myaccount.google.com/apppasswords" target="_blank" rel="noopener">myaccount.google.com/apppasswords</a>, create an app password named “AIdentify”. 3. Paste it here. Approved emails then go out from this Gmail.</p>
         <div class="two"><label>Gmail address<input name="user" type="email" maxlength="120" placeholder="you@gmail.com" autocomplete="off"></label><label>App password (16 letters)<input name="pass" type="password" maxlength="40" autocomplete="new-password" placeholder="abcd efgh ijkl mnop"></label></div>
         ${integMsg.gmailpw ? `<div class="small ${integMsg.gmailpw.err ? 'bad' : ''}" role="status">${esc(integMsg.gmailpw.t)}</div>` : ''}<div class="row-actions"><button class="btn" type="submit">Connect Gmail</button></div></form></details>`}
@@ -1815,7 +1816,7 @@ function channelsStep() {
     <h2 id="chTitle">Connect your channels</h2>
     <p class="small">Optional. Connect now, or skip and do it later in Settings › Integrations.</p>
     <div class="draft"><div><b>WhatsApp (your business number)</b> <span class="pill">Cloud API</span></div>${waBody}</div>
-    <div class="draft"><div><b>Gmail</b></div>${gmBody}</div>
+    ${state.mailByServer ? '' : `<div class="draft"><div><b>Gmail</b></div>${gmBody}</div>`}
     <div class="row-actions"><button class="btn-ghost" type="button" data-act="ch-skip">${wa || gm ? 'Continue' : 'Skip for now'}</button></div>
   </div></div>`;
 }
@@ -2065,10 +2066,10 @@ function outreachPage() {
   if (!OUT.poll) OUT.poll = setInterval(() => { if (outActive() && OUT.view === 'list' && !OUT.loading && !OUT.busy && OUT.d && ['running', 'awaiting_approval', 'awaiting_template'].includes(OUT.d.status) && document.visibilityState === 'visible' && !(document.activeElement && document.activeElement.matches && document.activeElement.matches('input,textarea,select'))) outLoad(); }, 8000);
   const st = OUT.status, L = (st && st.limits) || {};
   const head = `<p class="sub">Tick people in Contacts and press Message ticked people (upload a CSV or Excel list there first). Say what you want to tell them, Chief writes it for WhatsApp, email or both, you approve it once, and it is sent within safe daily limits. Every person shows whether it was sent, delivered, read, is still pending, or failed.</p>
-    ${st && !st.mailbox && !(OUT.d && OUT.d.channel === 'whatsapp') ? '<div class="notice" role="alert" style="margin-bottom:14px"><b>No email account is connected.</b> Emails go out from your own mailbox: Gmail / Google Workspace, Outlook / Microsoft 365, or any business email. <button class="btn-ghost" type="button" data-act="go" data-screen="settings" data-tab="integrations">Connect your email</button></div>' : ''}
+    ${st && st.provider === 'ses' && !st.mailbox ? '<div class="notice" role="alert" style="margin-bottom:14px"><b>Email is not set up on this server yet.</b> Ask whoever runs the app.</div>' : st && !st.mailbox && !(OUT.d && OUT.d.channel === 'whatsapp') ? '<div class="notice" role="alert" style="margin-bottom:14px"><b>No email account is connected.</b> Emails go out from your own mailbox: Gmail / Google Workspace, Outlook / Microsoft 365, or any business email. <button class="btn-ghost" type="button" data-act="go" data-screen="settings" data-tab="integrations">Connect your email</button></div>' : ''}
     ${outMailFrom(st)}
     ${st && st.senderMissing ? `<div class="notice" role="alert" style="margin-bottom:14px"><b>Which Gmail address did you connect?</b> Emails are sent from it, and Composio could not read it from your account. <div class="row-actions" style="margin-top:8px"><input class="out-in" data-out-in="misc.sender" value="${esc((OUT.misc && OUT.misc.sender) || '')}" placeholder="name@gmail.com" aria-label="Gmail address" style="max-width:320px"><button class="btn" type="button" data-out="save-sender">Save${OUT.d && OUT.d.status === 'paused' ? ' and resume' : ''}</button></div></div>` : ''}
-    ${st ? `<p class="small">Safe limits: up to ${esc(L.perDay)} emails a day and ${esc(L.perHour)} an hour, so your mailbox is not flagged as spam. Every email ends with an opt-out line.</p>${st.mailbox && !st.bounces ? '<p class="small">Bounced emails are found and marked Invalid automatically only for a Gmail app password or a business email at a known provider. With this connection, check your inbox for “Delivery Status Notification” messages.</p>' : ''}` : ''}`;
+    ${st ? `<p class="small">Safe limits: up to ${esc(L.perDay)} emails a day and ${esc(L.perHour)} an hour, so your mail is not flagged as spam. Every email ends with an opt-out line.</p>${st.mailbox && !st.bounces && st.provider !== 'ses' ? '<p class="small">Bounced emails are found and marked Invalid automatically only for a Gmail app password or a business email at a known provider. With this connection, check your inbox for “Delivery Status Notification” messages.</p>' : ''}` : ''}`;
   if (!OUT.loaded) return head + '<p class="small">Loading…</p>';
   return head + (OUT.view === 'new' ? outWizard() : outList());
 }
@@ -2395,7 +2396,7 @@ function marketingGuide() {
     <h2>A normal day</h2>
     <ol class="guide small-gap"><li>Morning: Dashboard. Then Front Desk › Pipeline: work the Hot leads and everything marked “Follow-up due”.</li><li>Approvals: approve or reject what the team drafted overnight.</li><li>Social Media: check this week’s calendar; draft what is missing.</li><li>Afternoon: strategy calls. Mark each one completed and create the invoice.</li><li>Evening: Billing: mark payments, queue reminders. Ask Chief: “What should I do tomorrow?”</li></ol>
     <h2>First week checklist</h2>
-    <ol class="guide small-gap"><li>Settings › Integrations: connect your WhatsApp number, then Gmail and your social pages.</li><li>Import your clients (Settings › Privacy & data › Import a CSV).</li><li>Add two Skills so messages sound like your agency.</li><li>Draft this month’s festival posts in Social Media.</li></ol>`;
+    <ol class="guide small-gap"><li>Settings › Integrations: connect your WhatsApp number, then your social pages.</li><li>Import your clients (Settings › Privacy & data › Import a CSV).</li><li>Add two Skills so messages sound like your agency.</li><li>Draft this month’s festival posts in Social Media.</li></ol>`;
 }
 // Guide: the workflow of this business, in its own words.
 function guidePage() {
@@ -2443,10 +2444,10 @@ function guidePage() {
       <tr><td><b>Billing & Invoicing</b></td><td>Invoices, payment links, reminders.</td></tr>
       <tr><td><b>Approvals</b></td><td>Nothing is sent or posted until you approve it here.</td></tr>
       <tr><td><b>Skills</b></td><td>Instructions your AI team follows in every draft.</td></tr>
-      <tr><td><b>Settings</b></td><td>Business profile, Integrations (WhatsApp, Gmail, social), Usage, Privacy & data.</td></tr>
+      <tr><td><b>Settings</b></td><td>Business profile, Integrations (WhatsApp, social), Usage, Privacy & data.</td></tr>
     </tbody></table></div>
     <h2>First week checklist</h2>
-    <ol class="guide small-gap"><li>Settings › Integrations: connect your WhatsApp number, then Gmail and your social pages.</li><li>Add or import your ${esc(who)} (Settings › Privacy & data › Import a CSV).</li><li>Add two Skills so messages sound like you.</li><li>Ask Chief: “What should I do today?”</li></ol>`;
+    <ol class="guide small-gap"><li>Settings › Integrations: connect your WhatsApp number, then your social pages.</li><li>Add or import your ${esc(who)} (Settings › Privacy & data › Import a CSV).</li><li>Add two Skills so messages sound like you.</li><li>Ask Chief: “What should I do today?”</li></ol>`;
 }
 // Usage: counted from every AI call this account made, plus what the provider itself reports for the key.
 let usageLive = null, usageBusy = false;
