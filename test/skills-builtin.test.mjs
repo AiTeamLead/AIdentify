@@ -23,13 +23,13 @@ const withBusiness = (st, email, paused = {}) => st.m.set('as_clinic:' + email, 
 
 test('the six built-in skills use the old agent keys as ids and only name tools that exist', () => {
   const b = builtinSkills(path.join(ROOT, 'skills'));
-  assert.deepEqual(b.map((k) => k.id).sort(), [...AGENT_KEYS].sort());
+  assert.deepEqual(b.map((k) => k.id).sort(), [...AGENT_KEYS, 'campaign', 'website'].sort());
   for (const k of b) {
     assert.equal(k.source, 'builtin'); assert.equal(k.needs, 'business'); assert.ok(k.description.length > 10, k.id);
     assert.ok(k.body.length > 200 && k.body.length < MAX_BODY, k.id + ' body size');
     assert.ok(k.tools.length >= 2, k.id + ' lists its tools');
     for (const t of k.tools) assert.ok(RISK_OF[t], `${k.id} names a tool that does not exist: ${t}`);
-    for (const t of k.body.match(/`([a-z_]{4,})`/g) || []) { const n = t.slice(1, -1); if (n.includes('_')) assert.ok(RISK_OF[n] || ['list_enquiries', 'set_enquiry_status', 'list_appointments', 'set_appointment_status', 'mark_lost', 'opt_out', 'update_person'].includes(n), `${k.id} mentions unknown ${n}`); }
+    for (const t of k.body.match(/`([a-z_]{4,})`/g) || []) { const n = t.slice(1, -1); if (n.includes('_')) assert.ok(RISK_OF[n] || ['list_enquiries', 'set_enquiry_status', 'list_appointments', 'set_appointment_status', 'contact_channel', 'mark_lost', 'opt_out', 'update_person'].includes(n), `${k.id} mentions unknown ${n}`); }
   }
   assert.deepEqual(b.find((k) => k.id === 'front').refs, [{ name: 'enquiry-checklist.md' }]); assert.deepEqual(b.find((k) => k.id === 'social').refs, [{ name: 'post-checklist.md' }]);
 });
@@ -38,11 +38,11 @@ test('an account without a business has no built-ins; with one it has six; a pau
   const st = memStore();
   assert.deepEqual(await allSkills(st, 'x@example.com'), []);
   withBusiness(st, 'x@example.com');
-  assert.equal((await allSkills(st, 'x@example.com')).length, 6);
+  assert.equal((await allSkills(st, 'x@example.com')).length, 8);
   withBusiness(st, 'x@example.com', { front: true });
   assert.equal((await allSkills(st, 'x@example.com')).some((k) => k.id === 'front'), false);
   const all = await allSkills(st, 'x@example.com', undefined, { all: true });
-  assert.equal(all.length, 6); assert.equal(all.find((k) => k.id === 'front').off, true);
+  assert.equal(all.length, 8); assert.equal(all.find((k) => k.id === 'front').off, true);
   st.m.set('as_skills:x@example.com', JSON.stringify([{ id: 'sk1', name: 'Mine', description: 'd', body: 'b'.repeat(30), disabled: true }]));
   assert.equal((await allSkills(st, 'x@example.com')).some((k) => k.name === 'Mine'), false); assert.equal((await allSkills(st, 'x@example.com', undefined, { all: true })).find((k) => k.name === 'Mine').off, true);
 });
@@ -63,7 +63,7 @@ test('owner app: the Skills page data, pause = skill off, Chief-made skills can 
   try {
     const tok = (await s.api('/api/clinic/demo', {})).d.token, api = (p, b) => s.api(p, b, tok);
     const d = (await api('/api/clinic/role', { role: 'dental' })).d;
-    assert.deepEqual(d.skillbook.builtin.map((k) => k.id).sort(), [...AGENT_KEYS].sort());
+    assert.deepEqual(d.skillbook.builtin.map((k) => k.id).sort(), [...AGENT_KEYS, 'campaign', 'website'].sort());
     assert.deepEqual(d.skillbook.mine, []);
     assert.ok(d.agents.every((a) => d.skillbook.builtin.some((k) => k.id === a.key)), 'every team card is a skill');
     const p = (await api('/api/clinic/agent', { key: 'front', paused: true })).d; assert.equal(p.paused, true);
@@ -111,7 +111,7 @@ test('SKILL-4 in a real browser: the Skills page shows the six skills, Pause swi
     const skip = page.locator('[data-act=ch-skip]'); await skip.waitFor({ timeout: 4000 }).then(() => skip.click()).catch(() => { /* not shown */ });
     await page.click('button[data-act=go][data-screen=skills]');
     await page.locator('.main h1', { hasText: 'Skills' }).waitFor();
-    assert.equal(await page.locator('.main article.draft').count(), 6, 'six built-in skills');
+    assert.equal(await page.locator('.main article.draft').count(), 8, 'eight built-in skills');
     assert.match(await page.locator('.main').innerText(), /Built into your team/);
     await page.locator('button[data-act=pause][data-key=social]').click();
     await page.locator('button[data-act=pause][data-key=social]', { hasText: 'Resume' }).waitFor({ timeout: 6000 });

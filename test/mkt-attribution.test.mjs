@@ -49,12 +49,14 @@ test('MKT-1: a web-chat visitor who leaves an email shows up in the owner CRM on
     const say = (text) => s.api('/c/' + widget.token + '/message', { text, visitor: 'visitor-mkt-1' });
     await say('Hello, what do you charge?');
     const before = (await s.api('/api/clinic', undefined, token)).d.patients.length;
+    const crm = () => rows(s, 'as_data:').agents.find((a) => a.kind === 'crm').db.lead;
+    const leadsBefore = crm().length;
     await say('Mail me at chat.guest@example.com');
     await say('Again: chat.guest@example.com');
     const after = (await s.api('/api/clinic', undefined, token)).d.patients;
     assert.equal(after.length, before + 1);
     assert.equal(after.filter((p) => p.email === 'chat.guest@example.com' && p.source === 'Web chat').length, 1);
-    const leads = rows(s, 'as_data:').agents.find((a) => a.kind === 'crm').db.lead.filter((l) => l.email === 'chat.guest@example.com');
-    assert.equal(leads.length, 1);
+    assert.equal(crm().length, leadsBefore, 'no second lead for the same visitor');
+    assert.equal(crm().find((l) => l.web_visitor === 'visitor-mkt-1').email, 'chat.guest@example.com');
   } finally { await s.stop(); }
 });

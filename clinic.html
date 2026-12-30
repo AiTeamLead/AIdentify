@@ -1069,7 +1069,7 @@ function tabBar(scr, list) {
   return `<div class="tabbar" role="tablist">${list.map(([id, label, n]) => `<button type="button" role="tab" aria-selected="${tabs[scr] === id}" class="${tabs[scr] === id ? 'on' : ''}" data-act="tab" data-screen="${scr}" data-tab="${id}">${esc(label)}${n ? ` <span class="badge">${esc(n)}</span>` : ''}</button>`).join('')}</div>`;
 }
 function side() {
-  const pending = (state.pending || []).length;
+  const pending = (state.pending || []).length + (state.planApprovals || []).length;
   return `<aside class="side">
     <div class="brand"><img class="brand-logo" src="/brand/aidentify-logo.svg" alt="" width="36" height="36"><div><b class="brand-name"><span class="brand-ai">AI</span><span class="brand-rest">dentify</span></b><span>${esc(state.biz || '')}</span></div></div>
     <button class="side-chief${chiefTipShown() ? ' pulse' : ''}" type="button" data-act="chief-mini" aria-expanded="${miniOpen ? 'true' : 'false'}" aria-controls="chiefMini">${chiefIcon(24)}<span>Ask Chief</span></button>
@@ -1432,13 +1432,18 @@ function billing() {
     <div class="kpis"><div class="tile"><div class="k">Paid this month</div><div class="v">${inr((state.stats || {}).revenue || 0)}</div></div><div class="tile"><div class="k">Payments due</div><div class="v">${inr(sum(due))}</div><div class="hint">${due.length} invoices</div></div><div class="tile"><div class="k">Overdue</div><div class="v">${inr(sum(over))}</div><div class="hint">${over.length} invoices</div></div></div>
     <div class="scroll"><table><thead><tr><th>Invoice</th><th>Total</th><th>Status</th><th></th></tr></thead><tbody>${rows || '<tr><td colspan="4">No invoices yet.</td></tr>'}</tbody></table></div>${rulesBox(a)}`;
 }
+// MKT: a marketing plan is approved once; its posts and messages then wait for their own approval
+function planCard(a) {
+  return `<article class="draft"><b>${esc(a.summary)}</b><p style="white-space:pre-wrap">${esc(a.body)}</p><div class="row-actions"><button class="btn" type="button" data-act="decide" data-id="${esc(a.id)}" data-decision="approve">Approve plan</button><button class="btn-danger" type="button" data-act="decide" data-id="${esc(a.id)}" data-decision="reject">Reject</button></div></article>`;
+}
 function approvals() {
-  const items = state.pending || [];
+  const items = state.pending || [], plans = state.planApprovals || [];
   if (!OUT.loaded && !OUT.loading) outLoad();
   const waiting = OUT.list.filter((c) => c.status === 'awaiting_approval');
   return `<h1>Approvals</h1><p class="sub">Every outbound draft waits here. Approve records your OK. Reject skips it.</p>
     ${waiting.map((c) => `<div class="notice" role="status" style="margin-bottom:12px"><b>Outreach campaign “${esc(c.name)}” is waiting for your approval</b> (${c.counts.pending} emails). It is reviewed and approved on the Outreach screen. <button class="btn" type="button" data-act="go" data-screen="outreach">Open Outreach</button></div>`).join('')}
-    ${items.map((d) => draftCard(d)).join('') || '<p class="small">Nothing is waiting.</p>'}`;
+    ${plans.map(planCard).join('')}
+    ${items.map((d) => draftCard(d)).join('') || (plans.length ? '' : '<p class="small">Nothing is waiting.</p>')}`;
 }
 // ---- modal forms (validated before they are sent) ----
 function modalHtml() {

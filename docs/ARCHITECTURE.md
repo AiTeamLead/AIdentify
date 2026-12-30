@@ -85,7 +85,7 @@ Everything behind `clinic.html`, served at `/clinic`, `/Marketing`, `/Realestate
 
 | Module | Size | In | What it does |
 | --- | --- | --- | --- |
-| `lib/clinic.js` | 235 KB | 12 | AaaS v2 small-business team: one workspace per account (as_clinic:<email>). Six agents. Agents only draft; nothing goes out until the owner approves that exact draft. Approving then sends it (deliverApprovedDraft: the owner's WhatsApp… |
+| `lib/clinic.js` | 236 KB | 12 | AaaS v2 small-business team: one workspace per account (as_clinic:<email>). Six agents. Agents only draft; nothing goes out until the owner approves that exact draft. Approving then sends it (deliverApprovedDraft: the owner's WhatsApp… |
 | `lib/clinic-packs.js` | 29 KB | 3 | Industry packs for the AaaS small-business team. Same six screens; only names, labels, sample numbers and prompts change. Nothing in a pack sends email, SMS or a payment. |
 | `lib/clinic-payments.js` | 6 KB | 1 | Clinic invoice payment links. Razorpay Payment Links in test mode, or a UPI deep link when keys are absent. Keys stay in the environment. This file never writes them into an invoice, a log line, or a draft. Demo accounts do not call… |
 | `lib/clinic-visit.js` | 4 KB | 1 | Clinic-visit kit: the interview script, the free-pilot terms, and the shape of a saved visit. Answers live on the clinic record (as_clinic:<email>) and leave when that record is deleted. Saving an answer does not email, text, or charge… |
@@ -96,7 +96,7 @@ Everything behind `clinic.html`, served at `/clinic`, `/Marketing`, `/Realestate
 | `lib/flow-realestate.js` | 126 B | 0 | Kept for older imports: the lead workflow now lives in lib/flow.js and serves every industry. |
 | `lib/festivals.js` | 7 KB | 1 | Festival calendar for the Social Media screen. Source, in order: 1. Google's public "Holidays in India" calendar through the Google Calendar API with a server API key (GOOGLE_CALENDAR_API_KEY, or GOOGLE_API_KEY). FESTIVAL_CALENDAR_ID picks… |
 | `lib/frontdesk.js` | 32 KB | 5 | AI front desk (v2.3, pillar 8). Answers inbound WhatsApp and web chat for this account only. It uses the business profile and the FAQs the owner saved, qualifies a lead, and can offer booking slots. A reply is a draft in Approvals unless… |
-| `lib/campaigns.js` | 11 KB | 2 | Marketing plans (MKT): Chief writes one plan (audience, offer, posts, outreach), the owner approves it once, and the app creates the post drafts and outreach campaigns. Approving a plan sends and posts NOTHING: each item then waits for its… |
+| `lib/campaigns.js` | 13 KB | 2 | Marketing plans (MKT): Chief writes one plan (audience, offer, posts, outreach), the owner approves it once, and the app creates the post drafts and outreach campaigns. Approving a plan sends and posts NOTHING: each item then waits for its… |
 
 ### Chief / Workplace / Bot Mode
 
@@ -328,7 +328,7 @@ Names like `v2151` are historical — the description is what the file actually 
 | `media-public.test.mjs` | 4 | Social networks fetch post images from a link: on a non-public server images get a public copy automatically; on a public https APP_URL the server's own link is used. Preparing media (Instagram container) needs no approval. |
 | `media.test.mjs` | 1 | Images for social posts: agents make them (create_image), owners attach them, AaaS serves them publicly by an unguessable name, and the agent's browser can upload them into a page's file picker (e.g. Instagram's new post). |
 | `mkt-attribution.test.mjs` | 2 | MKT-1: a lead from a marketing plan's tracked link is marked with the plan, reaches the CRM and the owner's workflows; so does a web-chat visitor. |
-| `mkt-plan.test.mjs` | 5 | MKT-2..5: Chief saves a marketing plan, the owner approves it once, drafts appear, a booking is counted back to the plan. Nothing is sent. |
+| `mkt-plan.test.mjs` | 6 | MKT-2..5: Chief saves a marketing plan, the owner approves it once, drafts appear, a booking is counted back to the plan. Nothing is sent. |
 | `mock-obs.test.mjs` | 6 | Mock AI provider (AI_PROVIDER=mock + AI_MOCK=on) and request observability (lib/obs.js). |
 | `onboarding-chat.test.mjs` | 23 | ONB-7.2: Chief asks the onboarding questions, the owner types the answers. The server drives the order (no AI needed), every answer goes through OBRules, and the account ends up exactly as the old form left it. |
 | `onboarding-form.test.mjs` | 7 | ONB-10: the owner page onboards with one scrollable form instead of the Chief chat. The page has no rules of its own (window.OBRules, the same file the server imports), saves with the same two calls the chat's last step made… |

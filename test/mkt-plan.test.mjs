@@ -19,6 +19,8 @@ const script = (r) => {
   if (r.user.includes('[[save]]')) return tool('marketing_plan_save', PLAN);
   const retry = r.user.match(/\[\[retry (\w+)\]\]/); if (retry) return tool('marketing_plan_save', { ...SECOND, id: retry[1], outreach: { ...SECOND.outreach, consent: true } });
   if (r.user.includes('[[second]]')) return tool('marketing_plan_save', SECOND);
+  if (r.user.includes('[[pasttime]]')) return tool('marketing_plan_save', { ...SECOND, posts: [{ ...SECOND.posts[0], when: '2020-01-01T10:00:00+05:30' }] });
+  if (r.user.includes('[[vague]]')) return tool('marketing_plan_save', { ...SECOND, outreach: { whatsapp_message: 'Hi [Name], here is our offer for you this month.' } });
   if (r.user.includes('[[list]]')) return tool('marketing_plan_list', {});
   return { text: 'OK.' };
 };
@@ -51,6 +53,10 @@ test('saving a plan queues one approval and creates nothing', async () => {
   const [a, ...rest] = await planApprovals();
   assert.equal(rest.length, 0);
   assert.equal(a.status, 'pending');
+  const shown = (await clinic()).planApprovals; // what the owner app's Approvals screen renders
+  assert.equal(shown.length, 1);
+  assert.equal(shown[0].id, a.id);
+  assert.match(shown[0].body, /Goal: 20 new bookings/);
   assert.match(a.body, /utm_source=social&utm_campaign=mp/);
   assert.equal((await clinic()).posts.filter((p) => p.source === 'Chief').length, 0);
   assert.equal((await campaigns()).length, 0);
@@ -106,4 +112,13 @@ test('a partly launched plan can be saved and approved again without doubling wh
   assert.equal(again.approval.status, 'done', again.approval.result);
   assert.equal(await count(), 1);
   assert.equal((await campaigns()).length, 2);
+});
+
+test('a past post time or unfinished wording is refused before anything waits for approval', async () => {
+  const before = (await planApprovals()).length;
+  await chat('[[pasttime]] plan it');
+  assert.match(lastTool(), /future date and time/);
+  await chat('[[vague]] plan it');
+  assert.match(lastTool(), /placeholder/);
+  assert.equal((await planApprovals()).length, before);
 });
