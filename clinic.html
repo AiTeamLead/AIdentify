@@ -654,7 +654,7 @@ const dayKey = (iso) => { const t = Date.parse(iso); if (!t) return ''; return n
 const hello = () => { const h = Number(new Intl.DateTimeFormat('en-US', { timeZone:'Asia/Kolkata', hour:'numeric', hourCycle:'h23' }).format(new Date())); return h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening'; };
 const PILL = { new:'New', booked:'Booked', closed:'Closed', completed:'Completed', noshow:'No-show', cancelled:'Cancelled', pending:'Waiting', approved:'Approved', rejected:'Skipped', scheduled:'On calendar', draft:'Draft', queued:'Queued', paid:'Paid', unpaid:'Unpaid', overdue:'Overdue' };
 const pill = (s) => `<span class="pill ${esc(s)}">${esc(PILL[s] || s || '')}</span>`;
-const SCREENS = ['site', 'crm','outreach','skills','guide','dash','front','recall','reviews','social','insights','billing','approvals','connections','pricing','usage','privacy','visit','settings','setup'];
+const SCREENS = ['funnels', 'site', 'crm','outreach','skills','guide','dash','front','recall','reviews','social','insights','billing','approvals','connections','pricing','usage','privacy','visit','settings','setup'];
 
 let token = localStorage.getItem('aaas_clinic_token') || '';
 let meta = { demoLogin:false };
@@ -735,7 +735,7 @@ function navBack() {
   if (navPushed > 0 && navTrail.length) { history.go(-(((history.state && history.state.steps) || 0) + 1)); return; } // popstate below shows the previous section (tab clicks in this section are skipped)
   navTrail = []; navBackStep = true; go('dash'); // a fresh load or a deep link: Back goes home, never out of the app
 }
-function go(s, tab) { s = route(s); if (tab && tabs[s] !== undefined) tabs[s] = tab; const moved = s !== screen; if (moved && screen && !navBackStep) { navTrail.push(screen); navTrail = navTrail.slice(-30); } navBackStep = false; screen = s; showAdd = ''; modal = null; drawer = null; err = ''; setView(s); if (moved) { try { history.pushState({ screen: s, tab: tabs[s] || '', steps: 0 }, '', homePath()); navPushed++; } catch (e) {} } saveTabs(); render(); }
+function go(s, tab) { s = route(s); if (tab && tabs[s] !== undefined) tabs[s] = tab; const moved = s !== screen; if (moved && screen && !navBackStep) { navTrail.push(screen); navTrail = navTrail.slice(-30); } navBackStep = false; screen = s; if (s === 'funnels' && moved) FUN.asked = false; showAdd = ''; modal = null; drawer = null; err = ''; setView(s); if (moved) { try { history.pushState({ screen: s, tab: tabs[s] || '', steps: 0 }, '', homePath()); navPushed++; } catch (e) {} } saveTabs(); render(); }
 function pname(id) { const p = (state.patients || []).find((x) => x.id === id); return p ? p.name : 'Unknown'; }
 function wanted() { const h = viewHint(); return SCREENS.includes(h) && !(h === 'visit' && state && !state.visitKit) ? h : 'dash'; }
 
@@ -1040,7 +1040,7 @@ let tabs = { front: 'enquiries', settings: 'business', crm: 'contacts', ...readT
 function saveTabs() { try { sessionStorage.setItem('aaas_tabs', JSON.stringify(tabs)); } catch (e) {} }
 let modal = null; // { kind: 'enquiry' | 'appointment' | 'invoice', ...prefill }
 let enqFilter = 'open';
-const NAV = [['dash', 'Dashboard'], ['front', 'Front Desk'], ['crm', 'CRM'], ['social', 'Social Media'], ['site', 'Website'], ['billing', 'Billing & Invoicing'], ['approvals', 'Approvals'], ['skills', 'Skills'], ['settings', 'Settings']];
+const NAV = [['dash', 'Dashboard'], ['front', 'Front Desk'], ['crm', 'CRM'], ['social', 'Social Media'], ['funnels', 'Funnels'], ['billing', 'Billing & Invoicing'], ['approvals', 'Approvals'], ['skills', 'Skills'], ['settings', 'Settings']];
 // sidebar look only: a small line icon per item and quiet group captions (same items, same order)
 const NAV_GROUP = { dash: 'Workspace', social: 'Grow', billing: 'Manage' };
 const NAV_ICON = {
@@ -1057,7 +1057,7 @@ const NAV_ICON = {
 };
 // older screens and links land on their new home
 const MOVED = { outreach: ['crm', 'campaigns'], recall: ['front', 'followups'], reviews: ['front', 'reviews'], insights: ['dash'], connections: ['settings', 'integrations'], pricing: ['settings', 'usage'], usage: ['settings', 'usage'], privacy: ['settings', 'privacy'], visit: ['dash'] };
-function route(s) { const m = MOVED[s]; if (m) { if (m[1]) tabs[m[0]] = m[1]; return m[0]; } return s; }
+function route(s) { if (s === 'site') return 'funnels'; const m = MOVED[s]; if (m) { if (m[1]) tabs[m[0]] = m[1]; return m[0]; } return s; }
 const Lb = () => (state && state.labels) || {};
 const cap = (s) => String(s || '').replace(/^./, (c) => c.toUpperCase());
 const plural = (w) => { w = String(w || ''); return /(s|x|ch|sh)$/i.test(w) ? w + 'es' : /[^aeiou]y$/i.test(w) ? w.slice(0, -1) + 'ies' : w + 's'; };
@@ -2293,21 +2293,138 @@ root.addEventListener('change', async (e) => {
 // Skills: standing instructions the owner teaches the team once. Every draft follows them.
 const SKILL_IDEAS = { marketing: ['Reports', 'Always attach last month’s numbers when you write to a client about renewal.'], dental: ['Recall wording', 'Never use the word “overdue”. Say “it’s time for your regular check-up”.'], aesthetic: ['Consent', 'Always say results vary from person to person and never promise an outcome.'], coach: ['Sign-off', 'End every message with “Keep going, — your coach”.'], realestate: ['Site visits', 'Always offer a pickup for site visits and mention that weekends fill fast.'], studio: ['Trial offer', 'Mention that the first class is free in every reply to a new enquiry.'], home: ['Quotes', 'Always say a site visit is needed before a final quote.'], institute: ['Parents', 'Write to parents respectfully and always mention the next batch start date.'], other: ['Timings', 'Always mention that we are open 9 am to 8 pm, Monday to Saturday.'] };
 let skTab = 'skills'; // Skills page: 'skills' | 'standing'
-// SITE-2: the business website. Chief builds it (build_site), the owner approves the preview, then it goes live.
-// This screen only shows where things stand and starts Chief; the page itself is never edited here.
-function sitePage() {
-  const w = state.site || {}, biz = state.biz || 'your business', when = (t) => t ? new Date(t).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }) : '';
-  const live = w.url ? `<div class="draft"><div><b>Your website is live</b> <span class="pill approved">Live</span><div class="small"><a class="link" href="${esc(w.url)}" target="_blank" rel="noopener noreferrer">${esc(w.url.replace(/^https?:\/\//, ''))}</a>${w.at ? ' · published ' + esc(when(w.at)) : ''}</div></div></div>`
-    : `<div class="draft"><div><b>No website yet</b> <span class="pill pending">Not live</span><div class="small">Chief writes a one-page site for ${esc(biz)} from your business profile. You see it before anything goes live.</div></div></div>`;
-  const wait = w.pending ? `<div class="notice"><b>A new version is waiting for your approval.</b> <span class="small">Made ${esc(when(w.pending.at))}. Open it, look at the page, and approve it to publish.</span> <button class="btn-ghost" type="button" data-act="go" data-screen="approvals">Open in Approvals</button></div>` : '';
-  const note = !w.planOk ? '<p class="small">Publishing a website is part of the paid plans. You can still build and look at the preview; publish it after upgrading in Settings › Usage.</p>'
-    : !w.serverOk ? '<p class="small">Publishing is not switched on for this server yet. You can build and look at the preview; your administrator turns publishing on.</p>' : '';
-  return `<h1>Website</h1><p class="sub">Your business website, built by Chief from your business profile. Nothing is published until you approve it.</p>
-    ${live}${wait}
-    <p class="actions" style="margin:14px 0"><button class="btn" type="button" data-act="site-chief">${w.url ? 'Update my website with Chief' : 'Build my website with Chief'}</button>
-    <button class="btn-ghost" type="button" data-act="go" data-screen="settings" data-tab="business">Check my business details</button></p>
-    ${note}<p class="small">Chief uses only what is in your business profile (services, prices, hours, contact). Keep it up to date for a better page.</p>`;
+// FUN-2: funnels (lib/funnels.js): pages that collect leads. The owner edits words, picture and colour; there is no layout editor.
+let FUN = { data: null, sel: '', edit: null, html: '', qr: '', busy: false, asked: false };
+const funBase = () => (FUN.data?.domain?.live ? 'https://' + FUN.data.domain.host : location.origin);
+const funCur = () => FUN.data?.funnels.find((f) => f.id === FUN.sel);
+async function funLoad() {
+  FUN.asked = true;
+  try { FUN.data = await api('/api/funnels'); } catch (e) { flash(e.message); }
+  render();
 }
+function funChanges() {
+  const e = FUN.edit, f = funCur();
+  return { name: e.name, headline: e.headline, sub: e.sub, bullets: e.bullets.split('\n'), button: e.button, thanks: e.thanks, color: e.color, image: e.image, deadline: e.deadline, returnUrl: e.returnUrl,
+    payment: { link: e.payLink, label: e.payLabel }, variantB: { headline: e.bHeadline, sub: e.bSub, button: e.bButton },
+    ...(f.type === 'quiz' ? { questions: e.questions.split('\n').map((l) => { const [q, ...options] = l.split('|').map((x) => x.trim()); return { q, options }; }) } : {}) };
+}
+async function funPreview() {
+  const id = FUN.sel;
+  try {
+    const r = await api('/api/funnels/preview', { id, changes: funChanges(), variant: FUN.edit.show });
+    if (FUN.sel !== id) return;
+    FUN.html = r.html;
+    const frame = root.querySelector('.fun-preview'); if (frame) frame.srcdoc = r.html;
+  } catch (e) { flash(e.message); }
+}
+async function funOpen(id) {
+  FUN.sel = id; FUN.qr = ''; FUN.html = '';
+  const f = funCur(), c = f.content, B = f.variantB || {};
+  FUN.edit = { name: f.name, headline: c.headline, sub: c.sub, bullets: (c.bullets || []).join('\n'), button: c.button, thanks: c.thanks, color: c.color, image: c.image || '', deadline: c.deadline || '', returnUrl: f.returnUrl || '',
+    payLink: f.payment?.link || '', payLabel: f.payment?.label || '', bHeadline: B.headline || '', bSub: B.sub || '', bButton: B.button || '', questions: (c.questions || []).map((q) => [q.q, ...q.options].join(' | ')).join('\n'), show: 'A' };
+  render();
+  await funPreview();
+}
+const funField = (k, label, { area = 0, type = 'text', hint = '' } = {}) => `<label>${label}${area ? `<textarea rows="${area}" data-funf="${k}">${esc(FUN.edit[k])}</textarea>` : `<input type="${type}" data-funf="${k}" value="${esc(FUN.edit[k])}">`}${hint ? `<span class="small">${hint}</span>` : ''}</label>`;
+const funCode = (label, text) => `<div class="draft conn"><div><b>${label}</b><pre class="small" style="white-space:pre-wrap;word-break:break-all">${esc(text)}</pre></div><div class="actions"><button class="btn-ghost" type="button" data-fun="copy" data-text="${esc(text)}">Copy</button></div></div>`;
+function funShare(f) {
+  if (f.status !== 'published') return '<p class="small">Publish it to get the link, QR code and website code.</p>';
+  const url = funBase() + f.path, tag = (more) => `<script src="${funBase()}/funnel.js" data-funnel="${f.code}" ${more}><\/script>`;
+  return `<h2>Share it</h2>${funCode('Link, for ads, social bios and messages', url)}
+    <p class="actions"><button class="btn-ghost" type="button" data-fun="qr">Show QR code</button></p>${FUN.qr ? `<p><img src="${FUN.qr}" alt="QR code for ${esc(f.name)}" width="180" height="180"><br><a class="link" href="${FUN.qr}" download="funnel-qr.png">Download</a></p>` : ''}
+    <p class="small">To put it on your own website, paste one of these lines just before &lt;/body&gt;. It works on WordPress, Wix, Shopify and other sites that accept custom code.</p>
+    ${funCode('Pop-up after 5 seconds', tag('data-mode="popup" data-delay="5"'))}
+    ${funCode('Pop-up when the visitor is leaving', tag('data-mode="popup" data-exit="1"'))}
+    ${funCode('Button in the corner', tag('data-mode="button" data-label="' + f.content.button.replace(/"/g, '') + '"'))}
+    ${funCode('Form inside a page', tag('data-mode="inline"'))}`;
+}
+function funEditor(f) {
+  const s = f.stats, e = FUN.edit;
+  const versions = f.variantB ? `<p class="small">Version A: ${s.A.views} views, ${s.A.leads} leads (${s.A.rate}%). Version B: ${s.B.views} views, ${s.B.leads} leads (${s.B.rate}%). ${s.comparable ? 'Each has at least 100 views, so you can compare them.' : 'Too few visits to say which is better: wait for 100 views each.'}</p>` : '';
+  return `<p><button class="btn-ghost" type="button" data-fun="close">All funnels</button></p>
+    <h1>${esc(f.name)} <span class="pill ${f.status === 'published' ? 'approved' : 'pending'}">${f.status === 'published' ? 'Live' : 'Draft'}</span></h1>
+    <p class="sub">${esc(FUN.data.types[f.type])} · ${s.views} views · ${s.leads} leads · ${s.rate}% became leads</p>${versions}
+    <p class="actions"><button class="btn" type="button" data-fun="save">Save</button>
+      <button class="btn-ghost" type="button" data-fun="${f.status === 'published' ? 'unpublish' : 'publish'}">${f.status === 'published' ? 'Take offline' : 'Save and publish'}</button>
+      <button class="btn-ghost" type="button" data-fun="delete">Delete</button></p>
+    <div class="stack">
+      ${funField('name', 'Name (only you see it)')}${funField('headline', 'Headline')}${funField('sub', 'Short text under it', { area: 2 })}
+      ${funField('bullets', 'Points (one per line)', { area: 3 })}
+      ${f.type === 'quiz' ? funField('questions', 'Questions', { area: 4, hint: 'One per line: Question? | First answer | Second answer. Up to 4 questions.' }) : ''}
+      ${f.type === 'event' ? funField('deadline', 'Last day to register', { type: 'date' }) : ''}
+      ${funField('button', 'Button label')}${funField('thanks', 'Message after they send it', { area: 2 })}
+      <label>Colour<select data-funf="color">${Object.keys(FUN.data.colors).map((k) => `<option value="${k}"${e.color === k ? ' selected' : ''}>${k}</option>`).join('')}</select></label>
+      <label>Picture<input type="file" accept="image/png,image/jpeg,image/webp" data-funfile></label>${e.image ? '<p class="actions"><button class="btn-ghost" type="button" data-fun="nopic">Remove picture</button></p>' : ''}
+      ${funField('returnUrl', 'Your website (shown after they send it)')}
+      <details><summary>Take a payment after the form</summary>${funField('payLink', 'Your payment link (https://…)')}${funField('payLabel', 'Button label')}<p class="small">The app does not check whether they paid. Look in your payment provider.</p></details>
+      <details><summary>Test a second version</summary>${funField('bHeadline', 'Version B headline')}${funField('bSub', 'Version B short text', { area: 2 })}${funField('bButton', 'Version B button')}<p class="small">Half of visitors see version B. Leave all three empty to stop.</p></details>
+    </div>
+    <h2>Preview</h2>${f.variantB ? `<p class="actions"><button class="btn-ghost" type="button" data-fun="show" data-v="A">Version A</button><button class="btn-ghost" type="button" data-fun="show" data-v="B">Version B</button></p>` : ''}
+    <iframe class="fun-preview" sandbox="allow-scripts" title="Preview" style="width:100%;max-width:560px;height:640px;border:1px solid var(--line);border-radius:14px;background:#fff" srcdoc="${esc(FUN.html)}"></iframe>
+    ${funShare(f)}
+    <h2>After someone signs up</h2><p class="small">Every lead goes into your CRM. You can also have three follow-up emails prepared for people who tick the consent box; each one waits for your approval, and they stop if the person replies.</p>
+    <p class="actions"><button class="btn-ghost" type="button" data-fun="followup">Set up follow-up emails</button></p>
+    ${f.status === 'published' ? `<label class="small"><input type="checkbox" data-funplan${state.planFunnel === f.code ? ' checked' : ''}> Send people from my marketing plans to this page (instead of the booking form)</label>` : ''}`;
+}
+function funDomain() {
+  const d = FUN.data.domain;
+  if (!d) return `<details><summary>Use your own domain</summary><label>Domain or subdomain<input type="text" data-fundomain placeholder="go.yourbusiness.com"></label><p class="actions"><button class="btn-ghost" type="button" data-fun="domain-add">Add</button></p></details>`;
+  return `<div class="draft conn"><div><b>${esc(d.host)}</b> <span class="pill ${d.live ? 'approved' : 'pending'}">${d.live ? 'Live' : d.owned ? 'Verified, not pointing here yet' : 'Not verified'}</span>
+    ${d.live ? '<p class="small">Your links and website code now use this domain.</p>' : `<p class="small">1. At your domain provider, add a TXT record named <b>_aidentify.${esc(d.host)}</b> with the value <b>${esc(d.token)}</b>.<br>2. Ask your administrator to add ${esc(d.host)} to the app's hosting, then point the domain there.<br>3. Press Check. DNS changes can take a few hours.</p>`}</div>
+    <div class="actions">${d.live ? '' : '<button class="btn-ghost" type="button" data-fun="domain-check">Check</button>'}<button class="btn-ghost" type="button" data-fun="domain-remove">Remove</button></div></div>`;
+}
+function funnelsPage() {
+  if (FUN.token !== token) FUN = { data: null, sel: '', edit: null, html: '', qr: '', busy: false, asked: false, token };
+  if (!FUN.asked) funLoad();
+  if (!FUN.data) { return '<h1>Funnels</h1><p class="sub">Loading…</p>'; }
+  const f = funCur();
+  if (f && FUN.edit) return funEditor(f);
+  const old = state.site?.url ? `<p class="small">Your website published earlier is still online: <a class="link" href="${esc(state.site.url)}" target="_blank" rel="noopener noreferrer">${esc(state.site.url.replace(/^https?:\/\//, ''))}</a>. It can no longer be edited from the app.</p>` : '';
+  const rows = FUN.data.funnels.map((x) => `<article class="draft conn"><div><b>${esc(x.name)}</b> <span class="pill ${x.status === 'published' ? 'approved' : 'pending'}">${x.status === 'published' ? 'Live' : 'Draft'}</span>
+      <span class="small">${esc(FUN.data.types[x.type])} · ${x.stats.views} views · ${x.stats.leads} leads · ${x.stats.rate}%</span></div><div class="actions"><button class="btn-ghost" type="button" data-fun="open" data-id="${x.id}">Open</button></div></article>`).join('');
+  return `<h1>Funnels</h1><p class="sub">A funnel is a single page that turns visitors into leads. Share its link, or add it on top of the website you already have.</p>
+    <p class="actions" style="margin:0 0 14px">${Object.entries(FUN.data.types).map(([k, label]) => `<button class="btn" type="button" data-fun="create" data-type="${k}">New: ${esc(label)}</button>`).join(' ')} <button class="btn-ghost" type="button" data-fun="chief">Let Chief write one</button></p>
+    ${rows || '<p class="small">No funnels yet. Pick a kind above; you can change every word before it goes live.</p>'}${funDomain()}${old}`;
+}
+async function funDo(a, b) {
+  if (a === 'copy') { await navigator.clipboard.writeText(b.dataset.text); flash('Copied.'); render(); return; }
+  if (a === 'chief') { FUN.asked = false; FUN.data = null; askChief('Create a funnel page to collect leads for my business.'); return; }
+  if (a === 'close') { FUN.sel = ''; FUN.edit = null; render(); return; }
+  if (a === 'open') return funOpen(b.dataset.id);
+  if (a === 'create') { const r = await api('/api/funnels/create', { type: b.dataset.type }); FUN.data = r; return funOpen(r.funnel.id); }
+  if (a === 'domain-add' || a === 'domain-check' || a === 'domain-remove') { FUN.data = await api('/api/funnels/domain', { action: a.slice(7), host: root.querySelector('[data-fundomain]')?.value }); render(); return; }
+  const id = FUN.sel;
+  if (a === 'show') { FUN.edit.show = b.dataset.v; return funPreview(); }
+  if (a === 'nopic') { FUN.edit.image = ''; render(); return funPreview(); }
+  if (a === 'qr') { FUN.qr = (await api('/api/funnels/qr', { id, url: funBase() + funCur().path })).qr; render(); return; }
+  if (a === 'followup') { const r = await api('/api/funnels/followup', { id }); FUN.follow = r.workflow.id; if (confirm('Three follow-up emails are ready: now, after 2 days and after 7 days. Each one waits for your approval before it is sent. Turn this on?')) { await api('/api/workflows/update', { id: r.workflow.id, status: 'enabled' }); flash('Follow-up is on. You approve each email in Approvals.', true); } else flash('Saved as a draft in Automations. Nothing is on.'); render(); return; }
+  if (a === 'delete') { if (!confirm('Delete this funnel? Its link stops working. Leads already in your CRM stay.')) return; FUN.data = await api('/api/funnels/delete', { id }); FUN.sel = ''; FUN.edit = null; render(); return; }
+  if (a === 'save' || a === 'publish') FUN.data = await api('/api/funnels/save', { id, changes: funChanges() });
+  if (a === 'publish') FUN.data = await api('/api/funnels/publish', { id });
+  if (a === 'unpublish') FUN.data = await api('/api/funnels/unpublish', { id });
+  flash(a === 'save' ? 'Saved.' : a === 'publish' ? 'Your funnel is live.' : 'Taken offline.');
+  await funOpen(id);
+}
+let funTimer;
+root.addEventListener('click', async (e) => {
+  const b = e.target.closest('[data-fun]'); if (!b || FUN.busy) return;
+  e.preventDefault(); FUN.busy = true;
+  try { await funDo(b.dataset.fun, b); } catch (x) { flash(x.message); render(); } finally { FUN.busy = false; }
+});
+root.addEventListener('input', (e) => {
+  const k = e.target.dataset?.funf; if (!k || !FUN.edit) return;
+  FUN.edit[k] = e.target.value; clearTimeout(funTimer); funTimer = setTimeout(funPreview, 700);
+});
+root.addEventListener('change', async (e) => {
+  const t = e.target;
+  try {
+    if (t.hasAttribute?.('data-funplan')) { const f = funCur(); FUN.data = await api('/api/funnels/plan', { id: f.id, on: t.checked }); state.planFunnel = t.checked ? f.code : ''; return; }
+    if (!t.hasAttribute?.('data-funfile') || !t.files[0]) return;
+    const data = await new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1]); r.onerror = no; r.readAsDataURL(t.files[0]); });
+    FUN.edit.image = (await api('/api/media/upload', { type: t.files[0].type, name: t.files[0].name, data })).path;
+    render(); await funPreview();
+  } catch (x) { flash(x.message); render(); }
+});
 function skillsPage() {
   const tab = (k, t) => `<button type="button" class="${skTab === k ? 'btn' : 'btn-ghost'}" data-act="sk-tab" data-tab="${k}" aria-pressed="${skTab === k}">${t}</button>`;
   return `<h1>Skills</h1><p class="sub">Skills are how Chief does each job for ${esc(state.biz || 'your business')}. Chief reads a skill only when it needs it. Nothing goes out until you approve it.</p>
@@ -2789,7 +2906,7 @@ function render() {
   else if (!state.role) body = screen === 'setup' && wiz === 'call' ? setupView() : profileView();
   else {
     screen = route(screen);
-    const page = { dash, front, crm, outreach: outreachPage, skills: skillsPage, site: sitePage, guide: guidePage, social, billing, approvals, settings, setup: setupView, chat: chiefPage }[screen] || dash;
+    const page = { dash, front, crm, outreach: outreachPage, skills: skillsPage, funnels: funnelsPage, site: funnelsPage, guide: guidePage, social, billing, approvals, settings, setup: setupView, chat: chiefPage }[screen] || dash;
     body = `<div class="app">${side()}<main class="main" data-screen="${esc(screen)}">${creditsBar()}${navBackHtml()}${withTools(page())}</main></div>${drawerHtml()}${modalHtml()}${tourHtml()}${tourAt < 0 ? chiefTip() : ''}${channelsDue() ? channelsStep() : ''}<button class="chat-fab bot${miniOpen ? ' open' : ''}${chiefTipShown() ? ' pulse' : ''}" type="button" data-act="chief-mini" aria-expanded="${miniOpen ? 'true' : 'false'}" aria-controls="chiefMini">${chiefIcon(26)}<span>Chief</span></button>`;
   }
   if (toast) body += `<div class="toast" role="status">${esc(toast)}</div>`;
@@ -3014,7 +3131,6 @@ async function act(name, el) {
       return;
     }
     if (name === 'nav-back') { navBack(); return; }
-    if (name === 'site-chief') { askChief((state.site && state.site.url) ? 'Update my business website with my latest business details.' : 'Build a website for my business.'); return; }
     if (name === 'integ-why') { const id = el.dataset.id, m = integMsg[id]; if (m && m.err) integPopup(integExplain(id, m)); return; }
     if (name === 'integ-connect') {
       const id = el.dataset.id; integBusy = id; delete integMsg[id];
