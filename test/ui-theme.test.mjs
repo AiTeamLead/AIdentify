@@ -27,13 +27,13 @@ test('owner app: login and app open in cream (light), a saved choice always wins
   assert.match(html, /localStorage\.setItem\('as_theme', next\)/);
 });
 
-test('sign-in form keeps its hooks; nav keeps the same 8 items (Outreach is the CRM Campaigns tab), each with an icon', () => {
+test('sign-in form keeps its hooks; nav keeps the same 9 items (Outreach is the CRM Campaigns tab), each with an icon', () => {
   const html = read('clinic.html');
   assert.match(html, /<form class="panel stack" data-act="auth">/);
   assert.match(html, /href="\/api\/auth\/google\/start\?next=clinic"/);
   const nav = html.match(/const NAV = \[(.*?)\];/)[1];
   const ids = [...nav.matchAll(/\['(\w+)',/g)].map((m) => m[1]);
-  assert.deepEqual(ids, ['dash', 'front', 'crm', 'social', 'billing', 'approvals', 'skills', 'settings']);
+  assert.deepEqual(ids, ['dash', 'front', 'crm', 'social', 'funnels', 'billing', 'approvals', 'skills', 'settings']);
   const icons = html.match(/const NAV_ICON = \{([\s\S]*?)\n\};/)[1];
   for (const id of ids) assert.ok(new RegExp('\\n  ' + id + ': \'').test('\n' + icons), 'icon for ' + id);
 });
@@ -110,7 +110,7 @@ test('UI-10: the /app sign-in is Ember sand too, scoped to the overlay; the /app
   const html = read('index.html');
   const m = html.match(/:root\[data-theme="light"\] \.auth\{([^}]*)\}/);
   assert.ok(m, 'a light-mode token block scoped to the /app sign-in (.auth)');
-  for (const [k, v] of Object.entries({ '--page': '#F6E7D3', '--bg': '#FDF6EC', '--bd': '#EAD9C3', '--line': '#EAD9C3', '--link': '#A83018', '--logo-blue': '#5B4BE8' })) {
+  for (const [k, v] of Object.entries({ '--page': '#F6E7D3', '--bg': '#FDF6EC', '--bd': '#EAD9C3', '--line': '#EAD9C3', '--link': '#A83018', '--logo-blue': '#F97316' })) {
     assert.ok(m[1].includes(k + ':' + v), '/app sign-in ' + k + ' should be ' + v);
   }
   assert.match(html, /:root\[data-theme="light"\] \.auth \.ms-card\{background:var\(--bg\)/, 'the sign-in card is filled, like the owner sign-in card');

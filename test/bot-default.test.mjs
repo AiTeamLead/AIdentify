@@ -18,7 +18,7 @@ test('UX-1: password login, demo and the Google redirect each mark a fresh sign-
   assert.match(clinic, /if \(hash\.get\('as_auth'\)\) \{ token = hash\.get\('as_auth'\); localStorage\.setItem\('aaas_clinic_token', token\); freshSignIn = true;/, 'Google redirect');
   const apply = clinic.slice(clinic.indexOf('function applyBot()'), clinic.indexOf('function applyBot()') + 600);
   assert.match(apply, /const fresh = freshSignIn; freshSignIn = false;/);
-  assert.match(apply, /if \(fresh\) \{ try \{ sessionStorage\.removeItem\('aaas_view'\); \} catch \(e\) \{\} writeBot\(true\);/);
+  assert.match(apply, /if \(fresh\) \{ try \{ sessionStorage\.removeItem\('aaas_view'\); sessionStorage\.removeItem\('aaas_tabs'\); \} catch \(e\) \{\} writeBot\(true\);/);
   assert.match(apply, /const h = fresh \? 'bot' : viewHint\(\);/);
   // a plain page load with a stored token never sets the flag, so a reload keeps the tab's view
   assert.equal((clinic.match(/freshSignIn = true/g) || []).length, 3);

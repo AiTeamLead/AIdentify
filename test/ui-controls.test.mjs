@@ -22,7 +22,7 @@ test('UI-7: controls live in the title row and the sidebar, not on top of the pa
   for (const code of [...clinic.matchAll(/<script(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/g)].map((m) => m[1])) if (!/^\s*import\s/m.test(code)) assert.doesNotThrow(() => new vm.Script(code));
   // the app view: page title row carries Bot Mode + theme; nothing fixed is emitted after </main>
   assert.ok(/function withTools\(html\) \{[\s\S]{0,400}class="page-head"/.test(clinic), 'missing: ' + /function withTools\(html\) \{[\s\S]{0,400}class="page-head"/.source);
-  assert.ok(/<main class="main" data-screen="\$\{esc\(screen\)\}">\$\{creditsBar\(\)\}\$\{withTools\(page\(\)\)\}<\/main><\/div>\$\{drawerHtml\(\)\}/.test(clinic), 'missing: ' + /<main class="main" data-screen="\$\{esc\(screen\)\}">\$\{creditsBar\(\)\}\$\{withTools\(page\(\)\)\}<\/main><\/div>\$\{drawerHtml\(\)\}/.source);
+  assert.ok(/<main class="main" data-screen="\$\{esc\(screen\)\}">\$\{creditsBar\(\)\}\$\{navBackHtml\(\)\}\$\{withTools\(page\(\)\)\}<\/main><\/div>\$\{drawerHtml\(\)\}/.test(clinic), 'missing: ' + /<main class="main" data-screen="\$\{esc\(screen\)\}">\$\{creditsBar\(\)\}\$\{navBackHtml\(\)\}\$\{withTools\(page\(\)\)\}<\/main><\/div>\$\{drawerHtml\(\)\}/.source);
   assert.ok(/body = `<div class="bot-on">\$\{chiefPage\(\)\.replace\('<header>', '<header>' \+ botSwitch\(true\)\)\}<\/div>`/.test(clinic), 'full-page Chief: controls inside its header');
   assert.ok(/\.bot-controls\.inline \{ position:static;/.test(clinic), 'missing: ' + /\.bot-controls\.inline \{ position:static;/.source);
   // Chief: a sidebar button on desktop, the floating pill only on phones
