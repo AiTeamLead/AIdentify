@@ -28,7 +28,7 @@ svg.i { width: 16px; height: 16px; flex: none; }
 .top .wrap { display: flex; align-items: center; gap: 1.4rem; height: 68px; }
 .brand { display: flex; align-items: center; gap: .55rem; text-decoration: none; font-weight: 600; font-size: 1.1rem; letter-spacing: -.02em; }
 .brand-logo { width: 32px; height: 32px; object-fit: contain; }
-.brand-ai { color: #F7EBDD; } .brand-rest { color: var(--fg); }
+.brand-ai { color: #F97316; } .brand-rest { color: var(--fg); }
 .nav-links { display: flex; align-items: center; gap: 1.4rem; margin-left: auto; }
 .nav-links a { font-size: .93rem; color: var(--muted); text-decoration: none; }
 .nav-links a:hover { color: var(--fg); }

@@ -140,6 +140,12 @@ async function serve(req, res) {
     if (req.method === 'GET' && url.pathname === '/brand/aidentify-logo.svg') {
       return send(res, 200, await fs.readFile(path.join(dir, 'brand', 'aidentify-logo.svg')), 'image/svg+xml; charset=utf-8');
     }
+    if (req.method === 'GET' && url.pathname === '/favicon.ico') { // browsers ask for this on every page, linked or not
+      return send(res, 200, await fs.readFile(path.join(dir, 'brand', 'favicon.ico')), 'image/x-icon');
+    }
+    if (req.method === 'GET' && url.pathname === '/brand/apple-touch-icon.png') {
+      return send(res, 200, await fs.readFile(path.join(dir, 'brand', 'apple-touch-icon.png')), 'image/png');
+    }
     if (req.method === 'GET' && url.pathname === '/logos/aidentify.png') {
       return send(res, 200, await fs.readFile(path.join(dir, 'logos', 'aidentify.png')), 'image/png');
     }
