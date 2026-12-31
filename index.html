@@ -3194,7 +3194,12 @@ function wpAgentState(a){
   if(a.status!=='active')return{cls:'off',txt:'Paused · '+(n?n+' saved item'+(n>1?'s':''):'no saved data')};
   return n?{cls:'ok',txt:[kb?kb+' knowledge':'',runs?runs+' run'+(runs>1?'s':''):'',recs?recs+' record'+(recs>1?'s':''):''].filter(Boolean).join(' · ')}:{cls:'idle',txt:'Capabilities only'};
 }
+// UXR-5: how many items wait, shown beside Approvals in the Bot Mode menu
+let wpApprN=0,wpApprAt=0;
+function wpApprShow(n){wpApprN=n;const el=$('#wpApprCount');if(el)el.textContent=n||''}
+async function wpApprLoad(){if(!SYNC.token||Date.now()-wpApprAt<10000)return;wpApprAt=Date.now();try{wpApprShow((await SYNC.api('/api/agents/approvals?status=pending&limit=1')).pending||0)}catch(e){}}
 function wpHtml(){
+  if(botMode)setTimeout(wpApprLoad,0);
   const q=wpQ.toLowerCase(),A=agents.filter(a=>!a.hidden).filter(a=>!q||(a.name+' '+a.d).toLowerCase().includes(q)),C=wp.convs.filter(c=>!q||(c.title||'').toLowerCase().includes(q));
   const shown=agents.filter(a=>!a.hidden),ready=shown.filter(a=>wpAgentState(a).cls==='ok').length,cv=wpConv();
   const botNav=botMode?`<nav class="wp-bot-nav" aria-label="Bot Mode navigation">
@@ -3202,6 +3207,7 @@ function wpHtml(){
     <button type="button" data-act="wpHistory" aria-controls="wpBotHistory" aria-expanded="true">${ic('chat',17)}<span>Chat history</span><small class="wp-bot-count">${wp.convs.length}</small></button>
     <button type="button" data-act="wpApps">${ic('grid',17)}<span>Apps</span></button>
     <button type="button" data-act="wpSchedule">${ic('calendar',17)}<span>Scheduler</span></button>
+    <button type="button" data-act="wpUmAppr">${ic('check',17)}<span>Approvals</span><small class="wp-bot-count" id="wpApprCount">${wpApprN||''}</small></button>
   </nav>`:'';
   const history=C.length?`<div class="wp-convs">${C.map(c=>`<div class="wp-cv${wpView==null&&c.id===wp.cur?' on':''}"><button type="button" data-act="wpOpen" data-id="${c.id}"><b>${esc(c.title||'New conversation')}</b><small>${ago(c.at)} · ${esc(((c.msgs.filter(m=>m.r==='a').slice(-1)[0]||{}).t||'').replace(/[#*`\[\]]/g,'').slice(0,60))}</small></button><button type="button" class="ib wp-x" data-act="wpDel" data-id="${c.id}" aria-label="Delete conversation">${ic('close',14)}</button></div>`).join('')}</div>`
     :'<div class="wp-empty">No conversations yet. Ask your first question.</div>';
@@ -3328,6 +3334,7 @@ function ovBox(id,title){let o=$('#'+id);if(!o){o=document.createElement('div');
 async function apprPanel(){const box=ovBox('apprOv','Approvals');box('<p>Loading…</p>');if(!SYNC.token){box('<p>Sign in to see approvals.</p>');return}
   const load=async()=>{let j;try{j=await SYNC.api('/api/agents/approvals?limit=100')}catch(e){box('<p>'+esc(e.message)+'</p>');return}
     const P=j.items.filter(a=>a.status==='pending'),H=j.items.filter(a=>a.status!=='pending');
+    wpApprShow(P.length);
     const ed=a=>a.kind==='mplan'?'<pre style="white-space:pre-wrap;max-height:320px;overflow:auto">'+esc(a.body||'')+'</pre>':a.kind==='email'?'<input data-f="to" value="'+esc(a.to||'')+'" aria-label="To" style="width:100%"><input data-f="subject" value="'+esc(a.subject||'')+'" aria-label="Subject" style="width:100%"><textarea data-f="body" rows="4" style="width:100%" aria-label="Body">'+esc(a.body||'')+'</textarea>':a.kind==='social'?'<textarea data-f="text" rows="3" style="width:100%" aria-label="Post text">'+esc(a.text||'')+'</textarea>':a.kind==='draft'?'<textarea data-f="request" rows="3" style="width:100%" aria-label="Draft">'+esc(a.request||'')+'</textarea>':'';
     const o=box((P.length?'<p><small>'+P.length+' waiting. Tick several to decide them together.</small></p>'+P.map(a=>'<div class="ap" data-id="'+esc(a.id)+'" style="border-top:1px solid rgba(127,127,127,.25);padding:10px 0"><label><input type="checkbox" class="apck"> <b>'+esc(a.summary||a.app)+'</b></label> <small>'+esc(a.kind)+'</small>'+ed(a)+'<div style="margin-top:6px;display:flex;gap:6px"><button type="button" class="btn" data-ap="approve">Approve</button><button type="button" class="btn ghost" data-ap="reject">Reject</button></div></div>').join('')+'<div style="margin:10px 0;display:flex;gap:6px"><button type="button" class="btn" data-batch="approve">Approve ticked</button><button type="button" class="btn ghost" data-batch="reject">Reject ticked</button></div>':'<p>Nothing is waiting for you.</p>')
       +'<p style="margin-top:14px"><b>History</b> <button type="button" class="btn ghost" data-clear="1">Clear history</button></p>'+(H.length?H.map(a=>'<div style="padding:4px 0"><small>'+new Date(a.done||a.at).toLocaleString()+' · '+esc(a.status)+(a.edited?' · edited':'')+' · '+esc(a.summary)+(a.result?' · '+esc(a.result):'')+(a.note?' · note: '+esc(a.note):'')+'</small></div>').join(''):'<p><small>No history.</small></p>'));
