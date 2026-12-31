@@ -2,7 +2,7 @@
      source file's own header comment, so editing here is lost on the next run. Fix the file instead. -->
 # Architecture map
 
-111 server modules, 176 test files. Regenerate with `npm run map`.
+111 server modules, 174 test files. Regenerate with `npm run map`.
 
 ## How a request is served
 
@@ -26,8 +26,8 @@ Change these carefully: the count is how many other modules import them.
 | Module | Imported by | What it is |
 | --- | --- | --- |
 | `lib/text.js` | 40 | Small text helpers that replace regular expressions SonarQube flags as slow (super-linear backtracking,… |
-| `lib/tenancy.js` | 22 | TEN-1: tenant isolation for the key-value store (pooled pattern: one table, every row owned by a tenant). A… |
-| `lib/backend.js` | 17 | AaaS backend: storage (Neon Postgres or a local file), sign-in, and access rules. Used by server.js (npm… |
+| `lib/tenancy.js` | 23 | TEN-1: tenant isolation for the key-value store (pooled pattern: one table, every row owned by a tenant). A… |
+| `lib/backend.js` | 18 | AaaS backend: storage (Neon Postgres or a local file), sign-in, and access rules. Used by server.js (npm… |
 | `lib/llm.js` | 15 | One tool-calling loop for both AI providers. Anthropic (ANTHROPIC_API_KEY) — Messages API with tool_use /… |
 | `lib/connectors.js` | 13 | Connectors: real sign-in with each provider's official OAuth page, or an API key for services without OAuth.… |
 | `lib/tools/util.js` | 13 | Small helpers shared by Chief's tools (lib/orchestrator.js and lib/tools/*). Moved here unchanged from… |
@@ -35,8 +35,8 @@ Change these carefully: the count is how many other modules import them.
 | `lib/clinic.js` | 12 | AaaS v2 small-business team: one workspace per account (as_clinic:<email>). Six agents. Agents only draft;… |
 | `lib/mailer.js` | 12 | Sends email from the account's connected mailbox, whichever the owner connected (MAIL-1/3): 1. Business email… |
 | `lib/composio.js` | 11 | Composio managed sign-in and tool execution (https://composio.dev). With COMPOSIO_API_KEY set, connectors… |
+| `lib/workflows.js` | 10 | Plain-English workflows (v2.1, pillar 3). A customer describes a workflow in a sentence. The existing AI path… |
 | `lib/agency.js` | 9 | Agency white-label (v2.4, pillar 6) on the current per-account store. An agency owns client workspaces. Each… |
-| `lib/credits.js` | 9 | PLAN-1: the AI credit wallet. One row per account, as_credits:<email>. A credit is a fixed amount of real… |
 
 ## Modules by area
 
@@ -59,9 +59,9 @@ Storage, tenancy, auth, settings, logging and the HTTP layer. Imported from ever
 
 | Module | Size | In | What it does |
 | --- | --- | --- | --- |
-| `lib/backend.js` | 108 KB | 17 | AaaS backend: storage (Neon Postgres or a local file), sign-in, and access rules. Used by server.js (npm start) and by the Vercel function in api/[...path].js. Storage DATABASE_URL set -> Neon Postgres (table agentsphere_kv, created… |
+| `lib/backend.js` | 107 KB | 18 | AaaS backend: storage (Neon Postgres or a local file), sign-in, and access rules. Used by server.js (npm start) and by the Vercel function in api/[...path].js. Storage DATABASE_URL set -> Neon Postgres (table agentsphere_kv, created… |
 | `lib/db.js` | 34 KB | 3 | Postgres storage (Neon or any Postgres). One key-value table, the same shape as data/kv.json. Driver: Neon URLs (*.neon.tech) use @neondatabase/serverless over HTTPS (works on Vercel and behind firewalls); every other URL uses… |
-| `lib/tenancy.js` | 16 KB | 22 | TEN-1: tenant isolation for the key-value store (pooled pattern: one table, every row owned by a tenant). A tenant is one business account. Who owns a row is decided from its key, here, and nowhere else: • a key whose suffix is an email… |
+| `lib/tenancy.js` | 16 KB | 23 | TEN-1: tenant isolation for the key-value store (pooled pattern: one table, every row owned by a tenant). A tenant is one business account. Who owns a row is decided from its key, here, and nowhere else: • a key whose suffix is an email… |
 | `lib/text.js` | 7 KB | 40 | Small text helpers that replace regular expressions SonarQube flags as slow (super-linear backtracking, S5852). Every helper is a single left-to-right or right-to-left pass, so its time grows linearly with the input. |
 | `lib/bin.js` | 1 KB | 3 | Programs are started from fixed system folders, not looked up through PATH (SonarQube S4036: a writable folder early in PATH could shadow git, sh, bwrap or cloudflared). Falls back to the bare name only when the program is in none of these… |
 | `lib/obs.js` | 3 KB | 2 | Lightweight request observability. One JSON line per API request on stdout (Vercel and the local server log capture it): {"t":"req","m":"POST","route":"/api/ai","status":200,"ms":812,"ai":1,"cost":0.00004,"mock":0,"uid":"3f2a…"} uid is a… |
@@ -96,7 +96,7 @@ Everything behind `clinic.html`, served at `/clinic`, `/Marketing`, `/Realestate
 | `lib/flow-realestate.js` | 126 B | 0 | Kept for older imports: the lead workflow now lives in lib/flow.js and serves every industry. |
 | `lib/festivals.js` | 7 KB | 1 | Festival calendar for the Social Media screen. Source, in order: 1. Google's public "Holidays in India" calendar through the Google Calendar API with a server API key (GOOGLE_CALENDAR_API_KEY, or GOOGLE_API_KEY). FESTIVAL_CALENDAR_ID picks… |
 | `lib/frontdesk.js` | 32 KB | 5 | AI front desk (v2.3, pillar 8). Answers inbound WhatsApp and web chat for this account only. It uses the business profile and the FAQs the owner saved, qualifies a lead, and can offer booking slots. A reply is a draft in Approvals unless… |
-| `lib/campaigns.js` | 16 KB | 2 | Marketing plans (MKT): Chief writes one plan (audience, offer, posts, outreach) and the owner approves it once (MKT-7). The approval shows every word, picture, time and how many people; approving it publishes the posts and starts the… |
+| `lib/campaigns.js` | 17 KB | 2 | Marketing plans (MKT): Chief writes one plan (audience, offer, posts, outreach) and the owner approves it once (MKT-7). The approval shows every word, picture, time and how many people; approving it publishes the posts and starts the… |
 
 ### Chief / Workplace / Bot Mode
 
@@ -105,8 +105,8 @@ The agent side behind `index.html` (`/app`): what an agent is, what it may do, a
 | Module | Size | In | What it does |
 | --- | --- | --- | --- |
 | `lib/cos.js` | 31 KB | 4 | Learning Chief of Staff (v2.2, pillar 4). Once a week, on the same routines tick as workflows, each account's own timeline, tracking, workflow runs and approvals are read and turned into 3–5 plain-English suggestions. Apply creates a draft… |
-| `lib/orchestrator.js` | 60 KB | 9 | AaaS orchestrator: turns any agent — built-in or one the customer just created — into a working assistant. Each agent runs a tool loop (lib/llm.js) with: search_my_data the agent's saved knowledge, run results and records (+ memories)… |
-| `lib/workflows.js` | 61 KB | 9 | Plain-English workflows (v2.1, pillar 3). A customer describes a workflow in a sentence. The existing AI path (OpenRouter, or mock when AI_PROVIDER=mock and AI_MOCK=on) turns it into a trigger plus steps. The customer reads that back in… |
+| `lib/orchestrator.js` | 59 KB | 9 | AaaS orchestrator: turns any agent — built-in or one the customer just created — into a working assistant. Each agent runs a tool loop (lib/llm.js) with: search_my_data the agent's saved knowledge, run results and records (+ memories)… |
+| `lib/workflows.js` | 61 KB | 10 | Plain-English workflows (v2.1, pillar 3). A customer describes a workflow in a sentence. The existing AI path (OpenRouter, or mock when AI_PROVIDER=mock and AI_MOCK=on) turns it into a trigger plus steps. The customer reads that back in… |
 | `lib/playbooks.js` | 20 KB | 2 | Agent Playbooks (v2.2, pillar 5). A playbook is a snapshot of workflows, agent prompts, pipeline stages, custom fields and email templates. It never includes contacts or secrets. Installing shows a preview first. Nothing is enabled, sent,… |
 | `lib/factory.js` | 30 KB | 1 | Factory tools for agents whose `tools` list includes them (set in the Groups tab → Agents table). sandbox project_files / read_file / write_file / run_command, all inside data/projects/<project>/. Commands run in a bubblewrap sandbox (no… |
 | `lib/skills.js` | 13 KB | 4 | Skills v2 (SKILL-1). A skill says HOW to do a task. A tool (lib/tools/*) DOES something. Chief keeps one engine and loads skills only when needed: the prompt carries "name — description" per skill; the body is read with use_skill and extra… |
@@ -124,7 +124,7 @@ One tool per file, split out of `lib/orchestrator.js`. `tools/registry.js` is th
 | `lib/tools/util.js` | 1 KB | 13 | Small helpers shared by Chief's tools (lib/orchestrator.js and lib/tools/*). Moved here unchanged from orchestrator.js. |
 | `lib/tools/apps.js` | 10 KB | 1 | Tools: saved data, connected apps (read), and the Composio app tools and triggers. Moved from lib/orchestrator.js; the text of every description, schema and handler is unchanged. `rt` is the run's shared state, built once in runAgent(). |
 | `lib/tools/browser.js` | 14 KB | 1 | Tools: each agent has its own computer (open-dot): Chief and the Research / Browser agents (or any agent given the browser tool) use theirs. Moved from lib/orchestrator.js (TOOL-0): the text of every description, schema and handler is… |
-| `lib/tools/comms.js` | 15 KB | 1 | Tools: propose an action in a connected app, send an email, ask the user one question, build a website. Anything that changes something outside waits for the owner's approval (gate). Moved from lib/orchestrator.js (TOOL-0): the text of… |
+| `lib/tools/comms.js` | 8 KB | 1 | Tools: propose an action in a connected app, send an email, ask the user one question, create a lead funnel. Anything that changes something outside waits for the owner's approval (gate). Moved from lib/orchestrator.js (TOOL-0): the text… |
 | `lib/tools/connect.js` | 2 KB | 1 | Tool: ask the owner to connect one of their apps (shows a Connect card with a secure sign-in). Moved from lib/orchestrator.js (TOOL-0): the text of every description, schema and handler is unchanged. `rt` is the run's shared state, built… |
 | `lib/tools/control.js` | 5 KB | 1 | Tools: Chief's hands on the business (CTRL-1..3): dashboard, front desk, CRM, social calendar, approvals, follow-ups, review requests. They read, or change this account's own records with the same checks the owner's pages use… |
 | `lib/tools/customers.js` | 11 KB | 1 | Tools: the customer record, the CRM and outreach. ACT-14: the customer record. Read-only: who was messaged, who was not (and why), who replied, who commented. OUT-1: read-only view of the owner's outreach campaigns (CSV email campaigns).… |
@@ -200,16 +200,16 @@ The real browser an agent drives, locally or remotely.
 | `lib/live.js` | 21 KB | 2 | Live data from the apps a customer connected (Plugins → Connectors). For each question, the readers below call the connected apps' official APIs with that customer's own access, and turn what they find into numbered sources the agents… |
 | `lib/liveapps.js` | 31 KB | 1 | Live apps: agents work inside the user's deployed apps (FormFirst, AfterJob, Nudge, PartPing, ChangeSlip) through each app's own API, signed in with the user's account for that app. What an agent does here shows up in the real app's… |
 
-### Media and sites
+### Media and funnels
 
-Images, uploads, generated sites and documents.
+Images, uploads, lead funnels and documents.
 
 | Module | Size | In | What it does |
 | --- | --- | --- | --- |
-| `lib/media.js` | 27 KB | 8 | Images an agent makes or picks up for a post, kept by AaaS and served at an unguessable public address (/api/media/<id>.png) so Instagram, Facebook, LinkedIn or X can fetch them, and so they can be uploaded in the agent's browser.… |
+| `lib/media.js` | 27 KB | 7 | Images an agent makes or picks up for a post, kept by AaaS and served at an unguessable public address (/api/media/<id>.png) so Instagram, Facebook, LinkedIn or X can fetch them, and so they can be uploaded in the agent's browser.… |
 | `lib/media-tunnel.js` | 5 KB | 1 | Public links for post images when AaaS runs on a laptop or any address the internet can't reach. Instagram, Facebook, LinkedIn and X download a post's image from a link. Here AaaS opens a free Cloudflare quick tunnel (no account, no key:… |
-| `lib/sites.js` | 21 KB | 3 | SITE-1.0: Chief builds a one-page website for the owner's business and, after the owner approves the preview, the app publishes it to Vercel. • The model only supplies words (cleanContent). It never writes HTML, CSS or code, and never… |
-| `lib/site-images.js` | 7 KB | 1 | SITE-1.2: the 2-3 pictures on the website Chief builds (hero, about, banner). • The model only says WHAT each picture shows (one short line, checked like every other word). The prompt sent to the image model is built here, with a fixed… |
+| `lib/funnels.js` | 25 KB | 2 | FUN-1: funnels. A funnel is one hosted page with a form that puts the person who fills it in into the CRM. Four kinds: a free offer, a visit booking, a short quiz and an event sign-up. Public page /f/<code>; the owner shares it as a link… |
+| `lib/funnel-embed-client.js` | 4 KB | 0 | FUN-1: the one line an owner pastes on their own website (served at /funnel.js): <script src="https://<app>/funnel.js" data-funnel="<code>" data-mode="popup\|button\|inline"></script> Optional: data-delay="5" (popup, seconds), data-exit="1"… |
 | `lib/social-images.js` | 3 KB | 0 | Image links for social posts: a Google Images result becomes the image's own address, private and non-http(s) addresses are refused, and each link is opened once to be sure it really is an image (not a web page about one). |
 | `lib/invoice-doc.js` | 18 KB | 1 | The invoice as a document: one model, two renderings (an A4 PDF written by hand, and a print page). No external PDF library: standard Helvetica fonts, ruled table, coloured header, status stamp and a UPI QR code drawn as vector squares, so… |
 
@@ -231,7 +231,7 @@ What an account may spend, and the reseller surface.
 | `lib/agency.js` | 33 KB | 9 | Agency white-label (v2.4, pillar 6) on the current per-account store. An agency owns client workspaces. Each client is still a normal account (as_*:<client email>), so one client cannot read another, and one agency cannot read another… |
 | `lib/billing.js` | 2 KB | 1 | Billing webhooks (groundwork for Razorpay; not wired to any route yet). Razorpay signs every webhook: header X-Razorpay-Signature = hex HMAC-SHA256 of the RAW request body, keyed with the webhook secret set in the Razorpay dashboard… |
 | `lib/pricing.js` | 6 KB | 6 | The only place AaaS prices are defined. Clinic, the landing page and the visit kit read this module. Both plans include the same agents. The client pays their AI provider directly. |
-| `lib/credits.js` | 15 KB | 9 | PLAN-1: the AI credit wallet. One row per account, as_credits:<email>. A credit is a fixed amount of real provider cost (CREDIT_USD, default $0.0025), taken from the cost the provider reports for each call (OpenRouter's usage.cost, else a… |
+| `lib/credits.js` | 14 KB | 7 | PLAN-1: the AI credit wallet. One row per account, as_credits:<email>. A credit is a fixed amount of real provider cost (CREDIT_USD, default $0.0025), taken from the cost the provider reports for each call (OpenRouter's usage.cost, else a… |
 | `lib/usage.js` | 6 KB | 1 | Token usage and estimated cost per day, provider, model and agent, plus the monthly spending cap. Stored per month in "as_usage:YYYY-MM": { days: { 'YYYY-MM-DD': { '<provider>\|<model>\|<agent>': {n,in,out,cost,unknown} } }, alerts: [50,80]… |
 | `lib/waitlist.js` | 7 KB | 1 | Waitlist / early access: a public form (waitlist.html → POST /api/waitlist) and an admin list (GET /api/waitlist). One row per person, stored as as_wl:<WhatsApp number>, plus an email index as_wle:<email> → number (both server-only keys,… |
 
@@ -307,6 +307,7 @@ Names like `v2151` are historical — the description is what the file actually 
 | `env-example.test.mjs` | 6 | ENV-1.3: .env.example stays in step with the code. A variable the code reads must be in the file (or in the short, reasoned allowlist below); a variable in the file must still be read; every key an operator must fill in is an active line… |
 | `festivals.test.mjs` | 4 | Social Media festival calendar: Google "Holidays in India" (API key) or the built-in list, and per-festival drafts. |
 | `flows.test.mjs` | 7 | End-to-end flows against a real server with mocked outside services (no real AI spend, nothing really sent). |
+| `funnels.test.mjs` | 4 | FUN-1: a published funnel puts the person who fills it in into that owner's CRM, and nobody else's. |
 | `google-places.test.mjs` | 4 | ONB-9.2: Google Business lookup. The network is stubbed; a real key and a real business are UNVERIFIED (see docs/FIX-REPORT.md). |
 | `home-meerkats.test.mjs` | 15 | UI-16: the meerkat crew on the home page (lib/home-meerkats-client.js, served at /home-meerkats.js, loaded by home.html). The one file owns the cast (seven meerkats, one lead), the drawing, the random blink / look scheduler and its CSS,… |
 | `https-needed.test.mjs` | 1 | On a plain-http public address Composio refuses the sign-in; AaaS says exactly how to fix it (deploy/https). |
@@ -366,9 +367,6 @@ Names like `v2151` are historical — the description is what the file actually 
 | `ses.test.mjs` | 9 | MAIL-5: AWS SES sends every email. A fake SMTP server stands in for SES; SNS messages are signed with a throwaway key. |
 | `settings-profile.test.mjs` | 4 | UI-12 / ACC-1: theme switch lives in Settings; Settings › Profile shows the account, last sign-in, sign out, delete account. |
 | `signin-page.test.mjs` | 4 | One sign-in page: "/" (AaaS owner sign-in). /app, /app#signup, #forgot and reset links never show the workplace's own sign-in screen; the reset flow works on "/". Bot Mode frames (/app?bot=1) still open the workplace directly. |
-| `site-images.test.mjs` | 12 | SITE-1.2 (pure parts): the pictures on the website. No live AI key is used: the image functions are injected. |
-| `sites-server.test.mjs` | 15 | SITE-1.0 (through the real server): Chief builds a page, the owner sees it and approves, the app publishes it. A fake Vercel API stands in for the real one (VERCEL_API_BASE), the same way test/chief-opendot.test.mjs fakes Composio. |
-| `sites-unit.test.mjs` | 15 | SITE-1.0 (pure parts): content checks, the page template, the contact link and the Vercel request. |
 | `skill-create.test.mjs` | 4 | SKILL-3: Chief proposes skills; each one waits for the owner's approval and is checked like anything that steers Chief. |
 | `skill-recipe.test.mjs` | 7 | SKILL-6: a skill can carry a fixed recipe (a short list of tool steps). run_skill runs it through the same tool dispatcher as everything else, so every step keeps its own rules: sending still waits for approval. |
 | `skills-app-tab.test.mjs` | 4 | SKILL-5a: the /app page gets a Skills tab (built-in skills, and the ones you or Chief made: read, turn off, delete). |

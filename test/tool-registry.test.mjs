@@ -19,7 +19,7 @@ const secret = async () => 'reg-secret';
 const CONFIGS = {
   'chief chat': { },
   'chief routine': { mode: 'routine' },
-  'chief chat with website tool': { siteTools: true },
+  'chief chat with funnel tool': { funnelTools: true },
   'custom agent chat': { agent: { id: 1, name: 'Desk', kind: 'custom', tools: [] } },
   'research agent (browser)': { agent: { id: 2, name: 'Research Agent', kind: 'research', tools: [] } },
   'agent with sandbox + publish tools': { agent: { id: 3, name: 'Builder', kind: 'custom', tools: ['sandbox', 'publish'] }, env: { GITHUB_TOKEN: 'ghp_testtesttest' } },
@@ -36,7 +36,7 @@ async function toolsFor(cfg) {
     if (cfg.clinic) st.m.set('as_clinic:' + email, JSON.stringify({ role: 'dental', biz: 'Smile Clinic' }));
     if (cfg.skill) st.m.set('as_skills:' + email, JSON.stringify([{ id: 'sk1', name: 'Parking info', description: 'Where to park', body: 'Free behind the clinic.', aid: null, at: 1 }]));
     const data = { agents: cfg.agent ? [cfg.agent] : [] };
-    const r = await runAgent({ st, email, userName: 'Phani', data, agent: cfg.agent || null, message: '[[mock:echo_tools]]', history: [], tz: 'Asia/Kolkata', mode: cfg.mode || 'chat', secret, wpSearch: async () => [], wpChunks: () => [], siteTools: !!cfg.siteTools });
+    const r = await runAgent({ st, email, userName: 'Phani', data, agent: cfg.agent || null, message: '[[mock:echo_tools]]', history: [], tz: 'Asia/Kolkata', mode: cfg.mode || 'chat', secret, wpSearch: async () => [], wpChunks: () => [], funnelTools: !!cfg.funnelTools });
     return JSON.parse(r.answer);
   } finally { for (const [k, v] of Object.entries(saved)) { if (v === undefined) delete process.env[k]; else process.env[k] = v; } }
 }
@@ -56,7 +56,7 @@ test('every tool the model can see has a risk, and anything that can send or pos
   for (const cfg of Object.values(CONFIGS)) for (const t of await toolsFor(cfg)) seen.add(t.name);
   const unclassified = [...seen].filter((n) => !RISK_OF[n]);
   assert.deepEqual(unclassified, [], 'classify these tools in lib/tools/registry.js RISK_OF: ' + unclassified.join(', '));
-  for (const n of ['send_email', 'propose_action', 'publish_social_post', 'outreach_start', 'inbox_draft_reply', 'app_run_tools', 'build_site', 'browser_comment']) assert.equal(RISK_OF[n], 'outbound', n);
+  for (const n of ['send_email', 'propose_action', 'publish_social_post', 'outreach_start', 'inbox_draft_reply', 'app_run_tools', 'browser_comment']) assert.equal(RISK_OF[n], 'outbound', n);
   for (const n of ['search_my_data', 'web_search', 'inbox_list', 'recent_activity']) assert.equal(RISK_OF[n], 'read', n);
   for (const r of Object.values(RISK_OF)) assert.ok(RISKS.includes(r), r);
 });

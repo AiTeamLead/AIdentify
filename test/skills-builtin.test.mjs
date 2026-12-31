@@ -23,7 +23,7 @@ const withBusiness = (st, email, paused = {}) => st.m.set('as_clinic:' + email, 
 
 test('the six built-in skills use the old agent keys as ids and only name tools that exist', () => {
   const b = builtinSkills(path.join(ROOT, 'skills'));
-  assert.deepEqual(b.map((k) => k.id).sort(), [...AGENT_KEYS, 'campaign', 'website'].sort());
+  assert.deepEqual(b.map((k) => k.id).sort(), [...AGENT_KEYS, 'campaign', 'funnel'].sort());
   for (const k of b) {
     assert.equal(k.source, 'builtin'); assert.equal(k.needs, 'business'); assert.ok(k.description.length > 10, k.id);
     assert.ok(k.body.length > 200 && k.body.length < MAX_BODY, k.id + ' body size');
@@ -63,7 +63,7 @@ test('owner app: the Skills page data, pause = skill off, Chief-made skills can 
   try {
     const tok = (await s.api('/api/clinic/demo', {})).d.token, api = (p, b) => s.api(p, b, tok);
     const d = (await api('/api/clinic/role', { role: 'dental' })).d;
-    assert.deepEqual(d.skillbook.builtin.map((k) => k.id).sort(), [...AGENT_KEYS, 'campaign', 'website'].sort());
+    assert.deepEqual(d.skillbook.builtin.map((k) => k.id).sort(), [...AGENT_KEYS, 'campaign', 'funnel'].sort());
     assert.deepEqual(d.skillbook.mine, []);
     assert.ok(d.agents.every((a) => d.skillbook.builtin.some((k) => k.id === a.key)), 'every team card is a skill');
     const p = (await api('/api/clinic/agent', { key: 'front', paused: true })).d; assert.equal(p.paused, true);

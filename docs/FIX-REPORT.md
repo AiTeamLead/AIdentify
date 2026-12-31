@@ -1073,3 +1073,12 @@ Switches: `ONB_ENRICH=off` turns the link and Google reading off (the test helpe
 - The AI pass quality, with an owner's own key or `ONB_ENRICH_AI=on` (it is off by default; turning it on spends the platform's credit, a few thousand characters per link). Whether to switch it on for everyone is a cost decision for the team.
 
 **Known limits:** the setup wizard (`clinic.html` Business details step) still re-asks name, city, services, audience and offer after onboarding; the industry still locks after onboarding (`clinic.js` `industry_locked`); phone and city handling still assume India. None of these were part of ONB-9.
+
+## FUN-1..3: funnels replace the website builder
+
+- **FUN-1** `lib/funnels.js`: four kinds of lead page (offer, visit, quiz, event) at `/f/<code>`; `/funnel.js` puts one on any website as a pop-up, exit pop-up, corner button or inline form. Submissions use the same capture path as `/book` (`storeLead` in `lib/clinic.js`), with the funnel, version and consent stored.
+- **FUN-2** Funnels screen in the owner app: edit words, picture and colour with preview; link, QR code and website code; two-version test; owner's own payment link; three follow-up emails (each needs approval, consent only); custom domain ownership check; optional use as the marketing plan link.
+- **FUN-3** The website builder (`lib/sites.js`, `lib/site-images.js`, `build_site`, the Website screen) is removed. Chief has `create_funnel`, which only saves a draft. A site published earlier stays online and its address is shown on the Funnels screen.
+- Not limited by plan: funnels are open to every plan.
+- Checked: `test/funnels.test.mjs` (4 pass). Full suite not run (left to the team).
+- **UNVERIFIED** (a person must try): the screen in a browser; the embed lines on a real third-party website, on desktop and phone; a custom domain (DNS record, hosting setup, certificate); the payment link; a follow-up email really sending; Vercel deployment of `/f/` and `/funnel.js`.

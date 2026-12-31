@@ -1461,7 +1461,7 @@
    }
   }
  ],
- "chief chat with website tool": [
+ "chief chat with funnel tool": [
   {
    "name": "search_my_data",
    "description": "Search the saved knowledge, completed run results and records of all the user's agents. Use before answering questions about the user's own business data.",
@@ -1631,148 +1631,86 @@
    }
   },
   {
-   "name": "build_site",
-   "description": "Build a one-page website for the user's business from the words you write. The app turns them into a finished, mobile-friendly page and shows it to the user with an Approve button; only after they approve is it published. Never write HTML, CSS or code. Use only facts from the business knowledge or from the user; never invent services, prices, reviews, numbers, awards or contact details; no [placeholders]. Ask the user which contact channel to use (ask_user: WhatsApp or Email) BEFORE calling this. Call it again with the changes if they want edits.",
+   "name": "create_funnel",
+   "description": "Save a draft lead page (funnel) for the business: a free offer, a visit booking, a short quiz or an event sign-up. You write the words; the app builds the page. It is not published: the owner checks it and presses Publish. Use only facts from the business knowledge or the user.",
    "schema": {
     "type": "object",
     "properties": {
+     "type": {
+      "type": "string",
+      "enum": [
+       "offer",
+       "visit",
+       "quiz",
+       "event"
+      ]
+     },
+     "name": {
+      "type": "string",
+      "description": "Short name the owner sees"
+     },
      "headline": {
+      "type": "string"
+     },
+     "sub": {
       "type": "string",
-      "description": "Main headline, at most 80 characters"
+      "description": "One or two sentences under the headline"
      },
-     "tagline": {
+     "button": {
       "type": "string",
-      "description": "One supporting line"
+      "description": "Button label"
      },
-     "about": {
+     "bullets": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      },
+      "description": "Up to 5 short points"
+     },
+     "thanks": {
       "type": "string",
-      "description": "Two short paragraphs about the business, separated by a blank line"
+      "description": "Message after the form is sent"
      },
-     "services": {
+     "questions": {
       "type": "array",
-      "description": "1 to 8 services or products from the business knowledge",
-      "items": {
-       "type": "object",
-       "properties": {
-        "name": {
-         "type": "string"
-        },
-        "text": {
-         "type": "string",
-         "description": "One short line, no prices unless known"
-        }
-       },
-       "required": [
-        "name"
-       ]
-      }
-     },
-     "highlights": {
-      "type": "array",
-      "description": "Up to 4 qualitative reasons to choose the business (no statistics or testimonials)",
-      "items": {
-       "type": "object",
-       "properties": {
-        "title": {
-         "type": "string"
-        },
-        "text": {
-         "type": "string"
-        }
-       },
-       "required": [
-        "title"
-       ]
-      }
-     },
-     "images": {
-      "type": "object",
-      "description": "The app adds three pictures to the page. For each, say in ONE short line what it should show (a scene or subject that fits this business, for example \"a bright treatment room with a dental chair\"). Never ask for text, signs, logos, prices or people's faces to be readable in a picture. If you leave one out, the app picks a generic scene",
-      "properties": {
-       "hero": {
-        "type": "string",
-        "description": "Main picture at the top of the page"
-       },
-       "about": {
-        "type": "string",
-        "description": "Picture next to the About text"
-       },
-       "banner": {
-        "type": "string",
-        "description": "Wide picture above the contact section"
-       }
-      }
-     },
-     "steps": {
-      "type": "array",
-      "description": "Optional \"How it works\": up to 3 short steps a customer goes through (for example Message us, Pick a time, Visit). Only steps that are true for this business",
-      "items": {
-       "type": "object",
-       "properties": {
-        "title": {
-         "type": "string"
-        },
-        "text": {
-         "type": "string"
-        }
-       },
-       "required": [
-        "title"
-       ]
-      }
-     },
-     "faq": {
-      "type": "array",
-      "description": "Up to 5 questions customers really ask",
+      "description": "Quiz only: up to 4 questions",
       "items": {
        "type": "object",
        "properties": {
         "q": {
          "type": "string"
         },
-        "a": {
-         "type": "string"
+        "options": {
+         "type": "array",
+         "items": {
+          "type": "string"
+         }
         }
        },
        "required": [
         "q",
-        "a"
+        "options"
        ]
       }
      },
-     "cta": {
+     "deadline": {
       "type": "string",
-      "description": "Button text, for example \"Book a visit\""
+      "description": "Event only: last day to register, YYYY-MM-DD, only if the user gave one"
      },
-     "theme": {
+     "color": {
       "type": "string",
       "enum": [
-       "warm",
-       "fresh",
-       "bold",
-       "ocean",
-       "rose",
-       "forest"
-      ],
-      "description": "Colour style: warm (orange), fresh (teal), bold (dark purple), ocean (blue), rose (pink), forest (green). Pick what suits the business"
-     },
-     "contact_channel": {
-      "type": "string",
-      "enum": [
-       "whatsapp",
-       "email"
-      ],
-      "description": "What the user chose with ask_user"
-     },
-     "contact_value": {
-      "type": "string",
-      "description": "Only if the user typed a different number or address than the one saved; copy it exactly as they typed it"
+       "orange",
+       "blue",
+       "green",
+       "plum",
+       "slate"
+      ]
      }
     },
     "required": [
-     "headline",
-     "services",
-     "contact_channel"
+     "type",
+     "headline"
     ]
    }
   },
