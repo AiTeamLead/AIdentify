@@ -17,6 +17,8 @@ const secret = async () => 'test-secret';
 const A = 'owner@alpha.example', B = 'owner@beta.example', USER = 'AKIAmixedCASEuser';
 const json = (st, k) => JSON.parse(st.raw.get(k));
 const business = (st, email, biz, contactEmail) => st.put('as_clinic:' + email, JSON.stringify({ biz, profile: { contactEmail } }));
+// these accounts are on a free address: mail leaves from SES_FROM (their own From is covered in ses-sender.test.mjs)
+const free = async (st) => { for (const [e, to] of [[A, 'alpha@gmail.com'], [B, 'beta@gmail.com']]) await business(st, e, e === A ? 'Alpha Clinic' : 'Beta Homes', to); return st; };
 const campaign = (st, email, id, addresses) => st.put(`as_outc:${email}:${id}`, JSON.stringify({ id, name: 'Push', subject: 'Hi {{business_name}}', body: 'Hello', channel: 'email', mailbox: 'gmail', status: 'running', startAt: 0, createdAt: 1, rows: addresses.map((e, i) => ({ n: i + 2, name: 'N', email: e, phone: '', status: 'pending', attempts: 0 })), audit: [] }));
 let smtp;
 const saved = { ...process.env };
@@ -29,15 +31,14 @@ after(async () => { process.env = saved; await smtp.close(); });
 
 test('each business sends from the SES address, under its own name, with replies to itself', async () => {
   const st = memStore();
-  await business(st, A, 'Alpha Clinic', 'front@alpha.example');
-  await business(st, B, 'Beta Homes', '');
+  await free(st);
   for (const email of [A, B]) await sendEmail({ st, email, secret, to: 'lead@buyer.example', subject: 'Hello', body: 'Hi.', ownOnly: true, senderId: 'gmail' });
   const [a, b] = smtp.mails.slice(-2);
   assert.match(a.from, /no-reply@aidentify\.example/);
   assert.match(a.data, /From: Alpha Clinic <no-reply@aidentify\.example>/);
-  assert.match(a.data, /Reply-To: front@alpha\.example/);
+  assert.match(a.data, /Reply-To: alpha@gmail\.com/);
   assert.match(b.data, /From: Beta Homes <no-reply@aidentify\.example>/);
-  assert.match(b.data, /Reply-To: owner@beta\.example/);
+  assert.match(b.data, /Reply-To: beta@gmail\.com/);
   assert.equal(await mailSenderId(st, A), 'ses');
 });
 
@@ -61,7 +62,7 @@ test('Gmail connected through Composio is ignored but not deleted', async () => 
 
 test('a campaign approved for Gmail goes through SES with an unsubscribe link; unsubscribing skips that address', async () => {
   const st = memStore();
-  await business(st, A, 'Alpha Clinic', '');
+  await free(st);
   await campaign(st, A, 'aaaaaaaaaaaa', ['one@buyer.example']);
   await outreachTick({ st, secret });
   const m = smtp.mails.at(-1);
@@ -92,7 +93,7 @@ test('SES errors: speed limit waits, quota and unverified sender pause, unknown 
 });
 
 test('the daily limit is shared by all businesses', async () => {
-  const st = memStore();
+  const st = await free(memStore());
   process.env.SES_MAX_PER_DAY = '1';
   try {
     await sendEmail({ st, email: A, secret, to: 'x@buyer.example', subject: 's', body: 'b' });
@@ -123,4 +124,20 @@ test('SNS events: only signed messages count, and only the sending business is u
   await sesEvents({ st, body: signed({ eventType: 'Complaint', complaint: { complainedRecipients: [{ emailAddress: to }] } }), cert });
   assert.deepEqual(json(st, 'as_outopt:' + A), [to]);
   assert.equal(st.raw.has('as_outopt:' + B), false);
+});
+
+test('MAIL-7: a confirmed own address is the From, and an approval for another address pauses', async () => {
+  const st = memStore();
+  await business(st, A, 'Alpha Clinic', '');
+  await assert.rejects(sendEmail({ st, email: A, secret, to: 'x@buyer.example', subject: 's', body: 'b' }), (e) => e.code === 'sender_needed');
+  await st.put('as_sender:' + A, JSON.stringify({ address: 'hello@alpha.example', proven: true, ready: true }));
+  await sendEmail({ st, email: A, secret, to: 'x@buyer.example', subject: 's', body: 'b' });
+  assert.match(smtp.mails.at(-1).data, /From: Alpha Clinic <hello@alpha\.example>/);
+  await campaign(st, A, 'cccccccccccc', ['three@buyer.example']);
+  const c = json(st, `as_outc:${A}:cccccccccccc`); c.mailbox = 'ses'; c.from = 'old@alpha.example';
+  await st.put(`as_outc:${A}:cccccccccccc`, JSON.stringify(c));
+  const n = smtp.mails.length;
+  await outreachTick({ st, secret });
+  assert.equal(smtp.mails.length, n);
+  assert.equal(json(st, `as_outc:${A}:cccccccccccc`).status, 'paused');
 });

@@ -1776,6 +1776,21 @@ function smtpCard(items) {
       ${m ? `<div class="small ${m.err ? 'bad' : ''}" role="status">${esc(m.t)}</div>` : ''}
       <div class="row-actions"><button class="btn-ghost" type="button" data-act="smtp-guess">Find settings</button><button class="btn" type="submit">Connect business email</button></div></form></details>`;
 }
+// MAIL-7: the owner's own sending address (lib/ses-sender.js): type it, type the code, open Amazon's link
+let SND = null, sndLoading = false, sndOther = false;
+async function sndLoad() { sndLoading = true; try { SND = await api('/api/sender'); } catch (e) { SND = { stage: 'none', records: [], error: e.message }; } sndLoading = false; render(); }
+function senderCard() {
+  if (!SND) { if (!sndLoading) sndLoad(); return '<p class="small">Loading your sending email…</p>'; }
+  const s = SND, at = esc(s.address || ''), st = sndOther ? 'none' : s.stage;
+  const check = '<button class="btn" type="button" data-act="snd-check">Check again</button>', other = '<button class="btn-ghost" type="button" data-act="snd-other">Use another address</button>';
+  const dns = s.records && s.records.length ? `<p class="small">Add these three CNAME records where your domain is managed, then check again. Ask whoever looks after your website if unsure. It can take a few hours.</p>${s.records.map((r) => `<p class="small" style="overflow-wrap:anywhere">Name <code>${esc(r.name)}</code><br>Value <code>${esc(r.value)}</code></p>`).join('')}` : '';
+  const body = st === 'ready' ? `<p class="small">Your emails go out from <b>${at}</b>.</p>${s.domainVerified ? '' : dns || '<button class="btn-ghost" type="button" data-act="snd-domain">Improve delivery (add DNS records)</button>'}<div class="row-actions">${!s.domainVerified && dns ? check : ''}${other}<button class="btn-danger" type="button" data-act="snd-remove">Remove</button></div>`
+    : st === 'code' ? `<form class="stack" data-act="snd-verify" novalidate><p class="small">We sent a 6-digit code to <b>${at}</b>.</p><label>Code<input name="code" inputmode="numeric" maxlength="6" autocomplete="one-time-code"></label><div class="row-actions"><button class="btn" type="submit">Confirm</button>${other}</div></form>`
+    : st === 'link' ? `<p class="small">Amazon has emailed <b>${at}</b> a confirmation link. Open it, then check again.</p><button class="btn-ghost" type="button" data-act="snd-domain">Or add DNS records instead</button><div class="row-actions">${check}${other}</div>`
+    : st === 'dns' ? `<p class="small">The mail rules of this domain need DNS records before you can send as <b>${at}</b>.</p>${dns}<div class="row-actions">${check}${other}</div>`
+    : `<form class="stack" data-act="snd-start" novalidate><p class="small">With your own business domain, emails can go out from your address. Gmail, Yahoo and other free addresses cannot: their emails go out from our address with your business name, and replies come to you. Nothing to do for those.</p><label>Your business email<input name="address" type="email" maxlength="120" placeholder="you@yourbusiness.com"></label><div class="row-actions"><button class="btn" type="submit">Send me a code</button>${sndOther ? '<button class="btn-ghost" type="button" data-act="snd-back">Cancel</button>' : ''}</div></form>`;
+  return `<div class="draft conn"><div style="min-width:0"><b>Your sending email</b>${s.error ? `<div class="small bad" role="status">${esc(s.error)}</div>` : ''}${body}</div></div>`;
+}
 function setIntegrations() {
   if (!integ) { loadInteg(); return '<p class="small">Loading your connections…</p>'; }
   const items = integ.items || [], wa = state.whatsapp || {}, byServer = !!integ.mail_by_server; // MAIL-5: no mailbox to connect
@@ -1790,7 +1805,7 @@ function setIntegrations() {
     ${integ.error ? `<p class="err">${esc(integ.error)}</p>` : ''}
     <h2>WhatsApp</h2>
     ${waCard()}
-    <h2>${byServer ? 'Calendar and social' : 'Email, calendar and social'}</h2>${byServer ? '<p class="small">Email is sent by AIdentify with your business name, and replies come to your business email. There is nothing to connect.</p>' : ''}${INTEGRATIONS.filter(([id]) => !(byServer && (id === 'gmail' || id === 'outlook'))).map(row).join('')}
+    <h2>${byServer ? 'Calendar and social' : 'Email, calendar and social'}</h2>${byServer ? senderCard() : ''}${INTEGRATIONS.filter(([id]) => !(byServer && (id === 'gmail' || id === 'outlook'))).map(row).join('')}
     ${byServer || items.find((x) => x.id === 'gmail') ? '' : `<details class="draft conn"${integMsg.gmailpw ? ' open' : ''}><summary><b>Gmail without Composio: use an app password</b> <span class="small">(works on your own computer, http://localhost, and on any server)</span></summary>
       <form class="stack" data-act="gmail-pw" novalidate style="margin-top:10px"><p class="small">1. Turn on 2-Step Verification for your Google account. 2. Open <a class="link" href="https://myaccount.google.com/apppasswords" target="_blank" rel="noopener">myaccount.google.com/apppasswords</a>, create an app password named “AIdentify”. 3. Paste it here. Approved emails then go out from this Gmail.</p>
         <div class="two"><label>Gmail address<input name="user" type="email" maxlength="120" placeholder="you@gmail.com" autocomplete="off"></label><label>App password (16 letters)<input name="pass" type="password" maxlength="40" autocomplete="new-password" placeholder="abcd efgh ijkl mnop"></label></div>
@@ -2139,6 +2154,7 @@ function outWizard() {
     <section class="card stack" style="padding:14px;margin:12px 0"><b>1 · Where it goes</b>
       <p class="small" style="margin:0">Chosen from what each person has on file. Untick one to use only the other.</p>
       ${chan('whatsapp', 'WhatsApp', nWa, 'from your WhatsApp Business number')}${chan('email', 'Email', nEm, 'from ' + esc(outBoxName()))}
+      ${emOn && st.provider === 'ses' ? senderCard() : ''}
       ${waOn && !st.whatsapp ? notice('WhatsApp is not connected.', 'integrations') : ''}${emOn && !st.mailbox ? notice('No email account is connected.', 'integrations') : ''}</section>
     <section class="card stack" style="padding:14px;margin:12px 0"><b>2 · Say it in your own words</b>
       <label>What do you want to tell them?<textarea data-out-in="w.note" rows="4" maxlength="600" placeholder="e.g. We have a free first month for new clients until Friday. Ask if they want a quick call.">${esc(w.note)}</textarea></label>
@@ -2155,7 +2171,7 @@ function outWizard() {
       <div class="row-actions"><button class="btn" type="button" data-out="create" ${w.busy === 'create' ? 'disabled' : ''}>${w.busy === 'create' ? 'Saving…' : 'Continue to review'}</button><button class="btn-ghost" type="button" data-out="back">Cancel</button></div></section>` : `<div class="row-actions"><button class="btn-ghost" type="button" data-out="back">Cancel</button></div>`}`;
 }
 // MAIL-3: which connected mailbox outreach sends from; a picker when more than one is connected
-const outBoxName = () => { const m = (OUT.status || {}).mailbox; return m ? (m.acct || m.name) : 'your email'; };
+const outBoxName = () => { const m = (OUT.status || {}).mailbox; return m ? (m.acct || (m.id === 'ses' ? 'your sending email (set it below)' : m.name)) : 'your email'; };
 function outMailFrom(st) {
   if (!st || !st.mailbox || (OUT.d && OUT.d.channel === 'whatsapp')) return '';
   const list = st.mailboxes || [], lab = (m) => m.name + (m.acct ? ' (' + m.acct + ')' : '');
@@ -2975,6 +2991,16 @@ async function act(name, el) {
         smtpDraft = { user: '', host: '', port: '465', note: '' }; integMsg.smtp = null; integ = null; await reload();
       } catch (e) { integMsg.smtp = { t: e.message, err: true }; render(); }
       return;
+    }
+    if (name.startsWith('snd-')) { // MAIL-7
+      const f = el.tagName === 'FORM' ? Object.fromEntries(new FormData(el).entries()) : {};
+      if (name === 'snd-other' || name === 'snd-back') { sndOther = name === 'snd-other'; render(); return; }
+      if (name === 'snd-start') { SND = await api('/api/sender/start', { address: f.address }); sndOther = false; }
+      else if (name === 'snd-verify') SND = await api('/api/sender/verify', { code: f.code });
+      else if (name === 'snd-check') SND = await api('/api/sender');
+      else if (name === 'snd-domain') SND = await api('/api/sender/domain', {});
+      else if (name === 'snd-remove') { if (!confirm('Stop sending from ' + SND.address + '? Campaigns approved for it will pause.')) return; SND = await api('/api/sender/remove', {}); }
+      OUT.loaded = false; render(); return;
     }
     if (name === 'gmail-pw') {
       const f = Object.fromEntries(new FormData(el).entries());
