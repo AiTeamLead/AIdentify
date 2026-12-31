@@ -13,6 +13,7 @@
 | UXR-6 | Help: Guide and replayable tour (now includes CRM and Settings). | BUILT |
 | UXR-7 | Phone: header stays on screen, Menu button opens all pages. | BUILT |
 | UXR-8 | Wording on Approvals, campaigns, Social Media and CRM. | BUILT |
+| UXR-9 | Approval edit box is full width and the message shows once; no server setting name on Social Media. | BUILT |
 
 UNVERIFIED: **no tests were run on these changes** (the team runs them), only a syntax check. Run `npm test`, including `test/ux-navigation.test.mjs`. Also by hand: desktop and phone click-through, and real sending/posting.
 

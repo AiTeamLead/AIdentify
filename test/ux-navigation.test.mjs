@@ -78,6 +78,8 @@ test('UXR-4..8: labels, menus and wording', () => {
   assert.doesNotMatch(clinic, /on the Outreach screen/);
   assert.doesNotMatch(read('lib/approvals.js'), /from the Outreach screen/);
   assert.match(clinic, /and booking<\/button>/);
+  assert.match(clinic, /\.draft textarea \{ display:block; width:100%;/, 'the edit box is full width');
+  assert.doesNotMatch(read('lib/festivals.js'), /note: '[^']*GOOGLE_CALENDAR_API_KEY/, 'owners are not shown a server setting');
 });
 
 test('UXR in a real browser: edit then Approve, the queue, the dashboard card, the phone menu', { skip: (!EXE || !pw) && 'no browser', timeout: 180000 }, async () => {

@@ -148,6 +148,7 @@ select[aria-busy="true"] { cursor:progress; }
 .post { font-size:12px; background:rgba(247,235,221,.045); border-radius:8px; padding:6px; margin-top:6px; }
 .draft { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:12px; margin-top:10px; }
 .draft p { margin:6px 0; white-space:pre-wrap; }
+.draft textarea { display:block; width:100%; box-sizing:border-box; resize:vertical; }
 .rules { margin-top:16px; }
 .auth { min-height:100vh; display:grid; place-items:center; padding:24px; }
 .domains { margin:18px 0; display:grid; gap:8px; }
@@ -2714,11 +2715,11 @@ function destLine(d) {
 function draftCard(d) {
   const link = String(d.waLink || '').startsWith('https://wa.me/') ? d.waLink : '';
   return `<article class="draft"><b>${esc(d.title)}</b> ${pill(d.status)} ${d.demo?'<span class="pill">DEMO</span>':''}
-    <p>${esc(d.body)}</p>
+    ${d.status === 'pending' ? '' : `<p>${esc(d.body)}</p>`}
     ${destLine(d)}
     ${d.waStatus?`<p class="small">WhatsApp ${esc(d.waStatus)}${d.waProvider?' · '+esc(d.waProvider):''}.</p>`:''}
     ${(link || (d.dest && d.dest.email)) && d.status !== 'rejected' && d.delivery && d.delivery.status === 'manual' ? `<p class="small">The app could not send this. Backup, send it yourself: ${link?`<a class="link" href="${esc(link)}" target="_blank" rel="noopener">WhatsApp link</a>`:''}${link && d.dest && d.dest.email ? ' · ' : ''}${d.dest && d.dest.email ? `<a class="link" href="mailto:${esc(d.dest.email)}?subject=${encodeURIComponent((d.title || 'A message').replace(/ for .*$/, '') + ' from ' + (state.biz || ''))}&body=${encodeURIComponent(d.body)}">Email link</a>` : ''}</p>` : ''}
-    ${d.status==='pending'?`<form data-act="edit-draft"><input type="hidden" name="id" value="${d.id}"><textarea name="body" rows="3">${esc(d.body)}</textarea><div class="row-actions" style="margin-top:8px"><button class="btn-ghost" type="submit">Save edit</button><button class="btn" type="button" data-act="decide" data-id="${esc(d.approvalId)}" data-decision="approve">Approve</button><button class="btn-danger" type="button" data-act="decide" data-id="${esc(d.approvalId)}" data-decision="reject">Reject</button></div></form>`:''}
+    ${d.status==='pending'?`<form data-act="edit-draft"><input type="hidden" name="id" value="${d.id}"><textarea name="body" aria-label="Message" rows="${Math.min(10, Math.max(4, Math.ceil(String(d.body || '').length / 70)))}">${esc(d.body)}</textarea><div class="row-actions" style="margin-top:8px"><button class="btn-ghost" type="submit">Save edit</button><button class="btn" type="button" data-act="decide" data-id="${esc(d.approvalId)}" data-decision="approve">Approve</button><button class="btn-danger" type="button" data-act="decide" data-id="${esc(d.approvalId)}" data-decision="reject">Reject</button></div></form>`:''}
     ${d.result?`<p class="small">${esc(d.result)}</p>`:''}
   </article>`;
 }
