@@ -8,7 +8,7 @@
     { id: 'free', name: 'Free', tagline: 'Try it on your own business.', price: '₹0', period: '', gst: 'No card needed', credits: '400 free AI credits to start',
       features: ['Build and preview a website', 'AI chat widget', 'Lead CRM', 'Chief, your AI manager', 'Approve every follow-up'], cta: 'Start free' },
     { id: 'standard', name: 'Standard', tagline: 'For one business that wants steady leads.', price: '₹499', period: '/ month', gst: '₹589 with 18% GST', credits: '500 AI credits / month', popular: true,
-      features: ['Everything in Free', 'Publish your website on a free link', 'Connect your own domain', 'WhatsApp + email follow-ups', 'Invoices with UPI QR', 'Pay by UPI, no card needed'], cta: 'Choose Standard' },
+      features: ['Everything in Free', 'Lead funnel pages to share or add to your website', 'Your own domain for funnel pages', 'WhatsApp + email follow-ups', 'Invoices with UPI QR', 'Pay by UPI, no card needed'], cta: 'Choose Standard' },
     { id: 'pro', name: 'Pro', tagline: '5x the credits for growing teams.', price: '₹1,499', period: '/ month', gst: '₹1,769 with 18% GST', credits: '2,500 AI credits / month',
       features: ['Everything in Standard', '5x the AI credits', 'Best AI model for page builds', 'Social posts and replies', 'Priority WhatsApp support'], cta: 'Choose Pro' },
     { id: 'enterprise', name: 'Enterprise', tagline: 'Run it for your clients.', price: '₹4,999', period: '/ month', gst: '₹5,899 with 18% GST', credits: '5,000 AI credits / month · 5 workspaces',

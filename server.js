@@ -65,7 +65,7 @@ try {
 
 // Local defaults. Do not force the rate limit off: a public server should keep it on.
 // Set RATE_LIMIT=off in .env only for a private demo on this computer.
-const { handle, HttpError, store, runDueRoutines, runBoardWorker, resetBoards, DATA_DIR, storageProblem, hostedMode } = await import('./lib/backend.js');
+const { handle, HttpError, store, runDueRoutines, runBoardWorker, resetBoards, DATA_DIR, storageProblem, hostedMode, isFunnelHost } = await import('./lib/backend.js');
 if (storageProblem()) { console.error('\n*** ' + storageProblem() + '\n'); process.exit(1); }
 const PORT = Number(process.env.PORT) || 3000;
 const HOST = process.env.HOST || '127.0.0.1';
@@ -89,6 +89,7 @@ async function serve(req, res) {
   const url = new URL(req.url, 'http://localhost');
   const ip = req.socket.remoteAddress || 'local';
   try {
+    if (!/^\/(f\/|funnel\.js$|funnel-ping$|api\/media\/)/.test(url.pathname) && await isFunnelHost(String(req.headers.host || '').toLowerCase().replace(/:\d+$/, ''))) return send(res, 404, { error: 'not_found' });
     let homeSectionPath = url.pathname;
     while (homeSectionPath.endsWith('/')) homeSectionPath = homeSectionPath.slice(0, -1);
     if (req.method === 'GET' && ['/why-aidentify', '/benefits', '/how-it-works', '/who-its-for', '/features', '/faq'].includes(homeSectionPath)) {

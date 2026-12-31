@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { startServer } from './helpers.mjs';
 
-const PW = 'Tr1ckyHorse#Blue92';
+const PW = 'Tr1ckyHorse#Blue92', CRON = 'cron-secret-for-funnel-test';
 let srv, tok, other, funnel;
 const ok = async (p, body, token = tok) => { const r = await srv.api(p, body, token); assert.equal(r.status, 200, p + ' ' + JSON.stringify(r.d)); return r.d; };
 const signup = async (email) => {
@@ -16,7 +16,7 @@ const page = async (path) => { const r = await fetch(srv.base + path); return { 
 const send = async (code, fields) => { const r = await fetch(srv.base + '/f/' + code, { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams(fields) }); return { status: r.status, html: await r.text() }; };
 
 test.before(async () => {
-  srv = await startServer({ RATE_LIMIT: 'off', SAMPLE_DATA: 'off' });
+  srv = await startServer({ RATE_LIMIT: 'off', SAMPLE_DATA: 'off', CRON_SECRET: CRON });
   tok = await signup('fun-a@example.com');
   other = await signup('fun-b@example.com');
 });
@@ -58,4 +58,22 @@ test('bad addresses are refused and the embed script is served', async () => {
   assert.equal((await srv.api('/api/funnels/save', { id: funnel.id, changes: { returnUrl: 'javascript:alert(1)' } }, tok)).status, 400);
   assert.equal((await srv.api('/api/funnels/save', { id: funnel.id, changes: { payment: { link: 'http://pay.example.com' } } }, tok)).status, 400);
   assert.ok((await page('/funnel.js')).html.includes('data-funnel'));
+});
+
+test('the tick is kept apart from upload consent and never re-enrols someone who opted out; follow-ups reach only those who ticked', async () => {
+  const followup = (await ok('/api/funnels/followup', { id: funnel.id })).workflow;
+  assert.equal((await ok('/api/funnels/followup', { id: funnel.id })).workflow.id, followup.id, 'no second workflow');
+  await ok('/api/workflows/update', { id: followup.id, status: 'enabled' });
+  await send(funnel.code, { name: 'Tick Yes', phone: '98765 43220', email: 'yes@example.com', consent: 'yes' });
+  await send(funnel.code, { name: 'Tick No', phone: '98765 43221', email: 'no@example.com' });
+  await ok('/api/outreach/optout', { email: 'gone@example.com' });
+  await send(funnel.code, { name: 'Gone Away', phone: '98765 43222', email: 'gone@example.com', consent: 'yes' });
+  for (let i = 0; i < 3; i++) await ok('/api/cron/tick', undefined, CRON); // runs the queued follow-up steps
+  const mails = (await ok('/api/agents/approvals')).items.filter((a) => JSON.stringify(a).includes('Thank you for getting in touch'));
+  assert.equal(mails.length, 1, 'one email waiting, for the person who ticked and did not opt out');
+  assert.ok(JSON.stringify(mails[0]).includes('yes@example.com'));
+  const c = await ok('/api/clinic');
+  const person = (n) => c.patients.find((x) => x.name === n);
+  assert.ok(person('Tick Yes').formConsent && !person('Tick Yes').consent);
+  assert.ok(!person('Tick No').formConsent && !person('Gone Away').formConsent);
 });

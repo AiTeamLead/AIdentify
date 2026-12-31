@@ -2362,7 +2362,7 @@ function funEditor(f) {
     <h2>Preview</h2>${f.variantB ? `<p class="actions"><button class="btn-ghost" type="button" data-fun="show" data-v="A">Version A</button><button class="btn-ghost" type="button" data-fun="show" data-v="B">Version B</button></p>` : ''}
     <iframe class="fun-preview" sandbox="allow-scripts" title="Preview" style="width:100%;max-width:560px;height:640px;border:1px solid var(--line);border-radius:14px;background:#fff" srcdoc="${esc(FUN.html)}"></iframe>
     ${funShare(f)}
-    <h2>After someone signs up</h2><p class="small">Every lead goes into your CRM. You can also have three follow-up emails prepared for people who tick the consent box; each one waits for your approval, and they stop if the person replies.</p>
+    <h2>After someone signs up</h2><p class="small">Every lead goes into your CRM. You can also have three follow-up emails prepared for people who tick the consent box; each one waits for your approval. They reach only people who also gave an email. The app cannot see email replies, so if someone answers you, decline their next one in Approvals.</p>
     <p class="actions"><button class="btn-ghost" type="button" data-fun="followup">Set up follow-up emails</button></p>
     ${f.status === 'published' ? `<label class="small"><input type="checkbox" data-funplan${state.planFunnel === f.code ? ' checked' : ''}> Send people from my marketing plans to this page (instead of the booking form)</label>` : ''}`;
 }
@@ -2397,7 +2397,7 @@ async function funDo(a, b) {
   if (a === 'show') { FUN.edit.show = b.dataset.v; return funPreview(); }
   if (a === 'nopic') { FUN.edit.image = ''; render(); return funPreview(); }
   if (a === 'qr') { FUN.qr = (await api('/api/funnels/qr', { id, url: funBase() + funCur().path })).qr; render(); return; }
-  if (a === 'followup') { const r = await api('/api/funnels/followup', { id }); FUN.follow = r.workflow.id; if (confirm('Three follow-up emails are ready: now, after 2 days and after 7 days. Each one waits for your approval before it is sent. Turn this on?')) { await api('/api/workflows/update', { id: r.workflow.id, status: 'enabled' }); flash('Follow-up is on. You approve each email in Approvals.', true); } else flash('Saved as a draft in Automations. Nothing is on.'); render(); return; }
+  if (a === 'followup') { const r = await api('/api/funnels/followup', { id }); FUN.follow = r.workflow.id; if (confirm('Three follow-up emails are ready: now, after 2 days and after 7 days. Each one waits for your approval before it is sent. Turn this on?')) { await api('/api/workflows/update', { id: r.workflow.id, status: 'enabled' }); flash('Follow-up is on. You approve each email in Approvals.', true); } else flash('Saved, but not turned on. Nothing will be sent.'); render(); return; }
   if (a === 'delete') { if (!confirm('Delete this funnel? Its link stops working. Leads already in your CRM stay.')) return; FUN.data = await api('/api/funnels/delete', { id }); FUN.sel = ''; FUN.edit = null; render(); return; }
   if (a === 'save' || a === 'publish') FUN.data = await api('/api/funnels/save', { id, changes: funChanges() });
   if (a === 'publish') FUN.data = await api('/api/funnels/publish', { id });
