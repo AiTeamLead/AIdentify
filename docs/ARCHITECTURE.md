@@ -27,12 +27,12 @@ Change these carefully: the count is how many other modules import them.
 | --- | --- | --- |
 | `lib/text.js` | 40 | Small text helpers that replace regular expressions SonarQube flags as slow (super-linear backtracking,… |
 | `lib/tenancy.js` | 23 | TEN-1: tenant isolation for the key-value store (pooled pattern: one table, every row owned by a tenant). A… |
-| `lib/backend.js` | 18 | AaaS backend: storage (Neon Postgres or a local file), sign-in, and access rules. Used by server.js (npm… |
+| `lib/backend.js` | 19 | AaaS backend: storage (Neon Postgres or a local file), sign-in, and access rules. Used by server.js (npm… |
 | `lib/llm.js` | 15 | One tool-calling loop for both AI providers. Anthropic (ANTHROPIC_API_KEY) — Messages API with tool_use /… |
+| `lib/clinic.js` | 13 | AaaS v2 small-business team: one workspace per account (as_clinic:<email>). Six agents. Agents only draft;… |
 | `lib/connectors.js` | 13 | Connectors: real sign-in with each provider's official OAuth page, or an API key for services without OAuth.… |
 | `lib/tools/util.js` | 13 | Small helpers shared by Chief's tools (lib/orchestrator.js and lib/tools/*). Moved here unchanged from… |
 | `lib/appr-store.js` | 12 | The approvals list ("as_appr:<email>") is written from many places: Chief, the owner app, channels,… |
-| `lib/clinic.js` | 12 | AaaS v2 small-business team: one workspace per account (as_clinic:<email>). Six agents. Agents only draft;… |
 | `lib/mailer.js` | 12 | Sends email from the account's connected mailbox, whichever the owner connected (MAIL-1/3): 1. Business email… |
 | `lib/composio.js` | 11 | Composio managed sign-in and tool execution (https://composio.dev). With COMPOSIO_API_KEY set, connectors… |
 | `lib/workflows.js` | 10 | Plain-English workflows (v2.1, pillar 3). A customer describes a workflow in a sentence. The existing AI path… |
@@ -59,7 +59,7 @@ Storage, tenancy, auth, settings, logging and the HTTP layer. Imported from ever
 
 | Module | Size | In | What it does |
 | --- | --- | --- | --- |
-| `lib/backend.js` | 109 KB | 18 | AaaS backend: storage (Neon Postgres or a local file), sign-in, and access rules. Used by server.js (npm start) and by the Vercel function in api/[...path].js. Storage DATABASE_URL set -> Neon Postgres (table agentsphere_kv, created… |
+| `lib/backend.js` | 109 KB | 19 | AaaS backend: storage (Neon Postgres or a local file), sign-in, and access rules. Used by server.js (npm start) and by the Vercel function in api/[...path].js. Storage DATABASE_URL set -> Neon Postgres (table agentsphere_kv, created… |
 | `lib/db.js` | 34 KB | 3 | Postgres storage (Neon or any Postgres). One key-value table, the same shape as data/kv.json. Driver: Neon URLs (*.neon.tech) use @neondatabase/serverless over HTTPS (works on Vercel and behind firewalls); every other URL uses… |
 | `lib/tenancy.js` | 16 KB | 23 | TEN-1: tenant isolation for the key-value store (pooled pattern: one table, every row owned by a tenant). A tenant is one business account. Who owns a row is decided from its key, here, and nowhere else: • a key whose suffix is an email… |
 | `lib/text.js` | 7 KB | 40 | Small text helpers that replace regular expressions SonarQube flags as slow (super-linear backtracking, S5852). Every helper is a single left-to-right or right-to-left pass, so its time grows linearly with the input. |
@@ -85,7 +85,7 @@ Everything behind `clinic.html`, served at `/clinic`, `/Marketing`, `/Realestate
 
 | Module | Size | In | What it does |
 | --- | --- | --- | --- |
-| `lib/clinic.js` | 242 KB | 12 | AaaS v2 small-business team: one workspace per account (as_clinic:<email>). Six agents. Agents only draft; nothing goes out until the owner approves that exact draft. Approving then sends it (deliverApprovedDraft: the owner's WhatsApp… |
+| `lib/clinic.js` | 243 KB | 13 | AaaS v2 small-business team: one workspace per account (as_clinic:<email>). Six agents. Agents only draft; nothing goes out until the owner approves that exact draft. Approving then sends it (deliverApprovedDraft: the owner's WhatsApp… |
 | `lib/clinic-packs.js` | 29 KB | 3 | Industry packs for the AaaS small-business team. Same six screens; only names, labels, sample numbers and prompts change. Nothing in a pack sends email, SMS or a payment. |
 | `lib/clinic-payments.js` | 6 KB | 1 | Clinic invoice payment links. Razorpay Payment Links in test mode, or a UPI deep link when keys are absent. Keys stay in the environment. This file never writes them into an invoice, a log line, or a draft. Demo accounts do not call… |
 | `lib/clinic-visit.js` | 4 KB | 1 | Clinic-visit kit: the interview script, the free-pilot terms, and the shape of a saved visit. Answers live on the clinic record (as_clinic:<email>) and leave when that record is deleted. Saving an answer does not email, text, or charge… |
@@ -219,7 +219,7 @@ Rule 7: nothing leaves the business without approval. Every outbound action land
 
 | Module | Size | In | What it does |
 | --- | --- | --- | --- |
-| `lib/approvals.js` | 7 KB | 1 | Approvals (v1.14): history, approve / edit / reject inline, batch decisions, clear history. Per account only (as_appr:<email>). Nothing is sent, posted or paid unless the owner approves that exact item; editing an item changes what will be… |
+| `lib/approvals.js` | 8 KB | 2 | Approvals (v1.14): history, approve / edit / reject inline, batch decisions, clear history. Per account only (as_appr:<email>). Nothing is sent, posted or paid unless the owner approves that exact item; editing an item changes what will be… |
 | `lib/appr-store.js` | 2 KB | 12 | The approvals list ("as_appr:<email>") is written from many places: Chief, the owner app, channels, workflows. Each write used to read the whole list, change it and write the whole list back. When two of those overlapped (for example… |
 
 ### Plans, credits and agency
@@ -389,7 +389,7 @@ Names like `v2151` are historical — the description is what the file actually 
 | `ui-dark-warm.test.mjs` | 5 | UI-13: dark mode is warm (brown-black surfaces, cream text, ember accent), the same palette on all three dark surfaces. |
 | `ui-theme.test.mjs` | 12 | UI restyle (Composio-style): font, type scale, theme default (login dark, signed-in app light, saved choice wins), nav unchanged. |
 | `units.test.mjs` | 2 | Pure unit checks, no server: browser clicks that spend money or type a password wait for approval (lib/browser.js), and the Razorpay-style HMAC webhook signature verifies (lib/billing.js). |
-| `ux-navigation.test.mjs` | 4 | UXR: navigation and approvals in the owner app. What the owner edits is what gets approved, everything waiting is on one page, and every page can be found from the menu. The browser checks run when Chrome/Chromium is found, else skip. |
+| `ux-navigation.test.mjs` | 6 | UXR: navigation and approvals in the owner app. What the owner edits is what gets approved, everything waiting is on one page, and every page can be found from the menu. The browser checks run when Chrome/Chromium is found, else skip. |
 | `v190.test.mjs` | 6 | v1.9.0 fixes: own-rows-only /api/kv, full delete cleanup, business profile, draft approvals, one-off routines, AI time limits. |
 | `v200-timeline.test.mjs` | 3 | v2.0: one timeline per contact, and tracking that feeds it. Each check is per account. |
 | `v210-workflows.test.mjs` | 2 | v2.1 plain-English workflows. Mock AI is deterministic. Customer B cannot see customer A. |

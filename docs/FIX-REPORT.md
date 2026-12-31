@@ -5,8 +5,8 @@
 | ID | What | Status |
 |---|---|---|
 | UXR-0 | Old page checks brought up to date (menu has 9 items, new logo colour, tab reset, Back button). | BUILT |
-| UXR-1 | Approve sends the text in the box without "Save edit"; an edited social post is what gets published. | BUILT |
-| UXR-2 | Emails, skills and app actions queued by Chief are on the Approvals page and in the menu count. | BUILT |
+| UXR-1 | Approve sends the text in the box without "Save edit"; an edited social post is what gets published. Same for edits in the Bot Mode panel, including "Approve ticked". | BUILT |
+| UXR-2 | Emails, skills and app actions queued by Chief are on the Approvals page and in the menu count, shown in full. A browser step shows only its summary, never what would be typed. | BUILT |
 | UXR-3 | Dashboard card: what needs your OK. | BUILT |
 | UXR-4 | "Open Dashboard" / "Full-screen Chief", words visible on phones. | BUILT |
 | UXR-5 | Approvals with a count in the Bot Mode menu. | BUILT |

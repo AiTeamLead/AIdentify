@@ -47,6 +47,25 @@ test('UXR-2: an item Chief queued is sent to the owner app with its full text', 
   } finally { await s.stop(); }
 });
 
+test('UXR-1: an edit made on the approval (Bot Mode panel) reaches the draft and the post, without the added lines', async () => {
+  const { s, token, state } = await owner('uxr-panel@example.com');
+  try {
+    await s.api('/api/clinic/social/draft', { topic: 'Free check-up week', platforms: ['Instagram'] }, token);
+    const d = (await state()).drafts.find((x) => x.kind === 'post' && x.status === 'pending');
+    const typed = 'Typed in the panel\n\nWhatsApp link (opens on your phone, nothing is sent by AaaS): https://wa.me/910000000000';
+    assert.equal((await s.api('/api/agents/approval/edit', { id: d.approvalId, request: typed }, token)).status, 200);
+    const v = await state();
+    assert.equal(v.drafts.find((x) => x.id === d.id).body, 'Typed in the panel');
+    assert.equal(v.posts.find((p) => p.approvalId === d.approvalId).text, 'Typed in the panel');
+  } finally { await s.stop(); }
+});
+
+test('UXR-2: a waiting browser step never shows what would be typed', async () => {
+  const { detailOf } = await import('../lib/approvals.js');
+  assert.equal(detailOf({ kind: 'browser', input: { into: 'Password', text: 'hunter2' } }), '');
+  assert.match(detailOf({ kind: 'cfy', items: [{ tool_slug: 'X_POST', arguments: { text: 'a'.repeat(900) } }] }), /a{900}/);
+});
+
 test('UXR-4..8: labels, menus and wording', () => {
   assert.match(clinic, /const label = botMode \? 'Open Dashboard' : 'Full-screen Chief'/);
   assert.match(app, /class="wp-bot-nav"[\s\S]{0,900}data-act="wpUmAppr"/, 'Approvals is in the Bot Mode menu');
