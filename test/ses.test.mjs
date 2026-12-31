@@ -141,3 +141,14 @@ test('MAIL-7: a confirmed own address is the From, and an approval for another a
   assert.equal(smtp.mails.length, n);
   assert.equal(json(st, `as_outc:${A}:cccccccccccc`).status, 'paused');
 });
+
+test('MAIL-8: a CRM contact marked do-not-contact gets no campaign email', async () => {
+  const st = await free(memStore());
+  const c = json(st, 'as_clinic:' + A); c.leads = [{ email: 'No@buyer.example', optOut: true }];
+  await st.put('as_clinic:' + A, JSON.stringify(c));
+  await st.put('as_data:' + A, JSON.stringify({ agents: [{ db: { lead: [{ email: 'never@buyer.example', consent: 'Opted out' }] } }] }));
+  await campaign(st, A, 'dddddddddddd', ['no@buyer.example', 'never@buyer.example', 'yes@buyer.example']);
+  const n = smtp.mails.length;
+  await outreachTick({ st, secret });
+  assert.deepEqual(smtp.mails.slice(n).map((m) => m.to[0]), ['yes@buyer.example']);
+});

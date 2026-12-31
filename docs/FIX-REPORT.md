@@ -905,6 +905,18 @@ Decisions: only the JSON template is saved (no knowledge documents of any kind),
 - The legal fit of cold outreach in the target markets (India DPDP, GDPR/PECR, CAN-SPAM). The tab carries a plain notice; it is not legal advice.
 - `LEADSRC_STUB` must never be set on a production server (it is ignored unless the mock AI is on).
 
+## MAIL-6..8: customer email from the owner's own address, through SES (branch feature/mail-own-sender)
+
+| ID | What changed | Status | Proof |
+|---|---|---|---|
+| MAIL-6 | The owner types a business address, the app emails a 6-digit code (proof this account controls it), then registers it in SES (v2 API). DKIM records on request; required when the domain's DMARC is quarantine or reject. | DONE | `test/ses-sender.test.mjs` (5) against local SES API and SMTP stubs |
+| MAIL-7 | SES mail leaves from the confirmed address. Free addresses (Gmail, Yahoo...) keep `SES_FROM` with replies to the owner. An own domain that is not confirmed sends nothing. An approved campaign keeps its From or pauses. "Your sending email" card in Settings and on the compose screen. | DONE | `test/ses.test.mjs`, `test/ses-sender-ui.test.mjs` (browser) |
+| MAIL-8 | CRM do-not-contact and "Opted out" consent are enforced server-side for campaign email; drafts address `{{name}}` instead of assuming a company. | DONE | `test/ses.test.mjs`, `test/crm-outreach-ui.test.mjs` |
+
+**Behaviour change:** owners on their own domain who send from `SES_FROM` today are blocked until they confirm their address.
+
+**UNVERIFIED (needs AWS):** request signing against real SES, production access, IAM keys (`SES_ACCESS_KEY_ID`, `SES_SECRET_ACCESS_KEY` with `ses:CreateEmailIdentity`, `GetEmailIdentity`, `DeleteEmailIdentity`), the AWS confirmation link, real DNS records, inbox placement.
+
 ## MAIL-1..3: Outreach and approved emails from any business mailbox (branch fix/outreach-precondition)
 
 Before: outreach and every approved email could send only from Gmail (`as_conn` id `gmail`); the app-password path used one

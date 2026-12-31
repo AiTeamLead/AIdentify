@@ -55,7 +55,7 @@ test('CRM -> Outreach: upload, tick, one prompt box, draft, consent, a campaign 
     await page.locator('[data-out=draft]').click();
     const body = page.locator('[data-out-msg="whatsapp.body"]');
     await body.waitFor();
-    assert.match(await body.inputValue(), /\{\{business_name\}\}/);
+    assert.match(await body.inputValue(), /\{\{name\}\}/);
     // without the consent tick nothing is created
     await page.locator('[data-out=create]').click();
     await page.getByText('Tick the box to confirm these people agreed').waitFor();

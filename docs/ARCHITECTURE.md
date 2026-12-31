@@ -2,7 +2,7 @@
      source file's own header comment, so editing here is lost on the next run. Fix the file instead. -->
 # Architecture map
 
-111 server modules, 175 test files. Regenerate with `npm run map`.
+111 server modules, 176 test files. Regenerate with `npm run map`.
 
 ## How a request is served
 
@@ -18,9 +18,6 @@ browser → server.js            local: static pages + the routes below
 - **Field rules live in `lib/onboarding-rules.js` only.** The page loads it as `/onboarding-rules.js` and the server imports the same file. Never copy a rule into a page.
 - **Industry packs never branch layout.** `lib/clinic-packs.js` changes labels, suggestions and sample rows; the screens stay identical.
 - **Nothing leaves the business without approval** (`lib/approvals.js` → `lib/appr-store.js`), and every send writes an audit entry.
-
-> [!WARNING]
-> Unassigned modules: `ses-sender`. Add each to `AREAS` in `scripts/map.mjs`.
 
 ## Most depended-upon modules
 
@@ -148,8 +145,9 @@ Messages in and out: inbox, email, WhatsApp, Slack, and the per-customer history
 | `lib/inbox.js` | 16 KB | 2 | Social Inbox (INBOX-1): one conversation list over the places a customer writes to the business. This is a READ-SIDE view. It copies no messages. It joins what already exists: - comments / mentions on the owner's posts -> c.engage.items… |
 | `lib/inbox-reply.js` | 9 KB | 2 | A reply to a customer's price / booking / details question, built only from what the owner has approved (INBOX-4): - the catalogue (available rows with a price), the owner's saved FAQ answers, the profile's phone and address. The text is… |
 | `lib/channels.js` | 50 KB | 8 | India-first channels (v2.3, pillar 7). One inbox per account for WhatsApp, SMS and email. WhatsApp uses the Cloud API. SMS uses a provider adapter (Twilio, MSG91, or mock). Email inbound uses the Gmail connection this account already has.… |
-| `lib/mailer.js` | 25 KB | 11 | Sends email from the account's connected mailbox, whichever the owner connected (MAIL-1/3): 1. Business email (any provider): the owner's own SMTP server, address + password (connector "smtp") 2. Gmail app password: SMTP smtp.gmail.com:465… |
+| `lib/mailer.js` | 26 KB | 11 | Sends email from the account's connected mailbox, whichever the owner connected (MAIL-1/3): 1. Business email (any provider): the owner's own SMTP server, address + password (connector "smtp") 2. Gmail app password: SMTP smtp.gmail.com:465… |
 | `lib/ses.js` | 6 KB | 2 | MAIL-5: the two public doors of SES email (sending itself is in lib/mailer.js). /p/u/<token> unsubscribe. The token is encrypted: which business, which address. GET asks, POST does it (mail scanners open links). /api/ses/events Amazon SNS… |
+| `lib/ses-sender.js` | 10 KB | 3 | MAIL-6: the owner's own From address through SES. The app emails a code to the address (proof that THIS account controls it: SES identities are shared by every business, so SES's own check is not enough), then registers it with SES (v2… |
 | `lib/mail-presets.js` | 4 KB | 2 | MAIL-1: the mail server settings for a business address, so the owner rarely types them. A business domain (you@acme.com) does not say who hosts its mail, so the domain's MX record decides; consumer domains are known directly. Unknown… |
 | `lib/whatsapp-cloud.js` | 3 KB | 4 | WhatsApp Cloud API (Meta). The one place a WhatsApp message leaves the app. Used by approved replies (lib/channels.js), the owner app's approved drafts (lib/clinic.js) and outreach campaigns (lib/outreach.js). Each account connects its own… |
 | `lib/whatsapp-signup.js` | 4 KB | 2 | WhatsApp Embedded Signup (Meta). The owner clicks Connect on the page, a Meta popup lets them pick or create their WhatsApp Business account and verify their number, and the page hands us a one-time `code` plus the ids. We turn that into a… |
@@ -170,7 +168,7 @@ Finding businesses, scoring them, and working the pipeline.
 | `lib/leadsource.js` | 38 KB | 2 | LSR-1: the Lead Sourcing agent. Finds businesses that could become clients (for example "dental clinics" in "Pune") and reads each business's OWN public website for a phone number and an email. No AI call is made, so no AI credits are… |
 | `lib/biz-enrich.js` | 10 KB | 1 | ONB-9.1: learn about a business from a link the owner gave us, so onboarding can show "here is what I found" instead of asking every question. Reading is public-page only: lib/web.js refuses private addresses and re-checks every redirect.… |
 | `lib/google-places.js` | 3 KB | 1 | ONB-9.2: find the owner's business on Google (Places API, New) and return its public details for the onboarding "here is what I found" card. Server-side only: the key is read from GOOGLE_PLACES_KEY, never sent to the browser, never logged,… |
-| `lib/outreach.js` | 73 KB | 6 | Outreach agent (OUT-1): the owner uploads a CSV of businesses (name + email), Chief drafts one business email with merge fields, the owner approves the campaign once, and the agent then sends row by row from the owner's OWN connected… |
+| `lib/outreach.js` | 74 KB | 6 | Outreach agent (OUT-1): the owner uploads a CSV of businesses (name + email), Chief drafts one business email with merge fields, the owner approves the campaign once, and the agent then sends row by row from the owner's OWN connected… |
 | `lib/engage.js` | 22 KB | 1 | Engagement (v2.15.1): comments on the owner's own posts are read, a reply is drafted for each, people who ask about price / booking / details become enquiries (→ leads → the normal follow-up), and the owner can comment on other business… |
 | `lib/groups.js` | 21 KB | 5 | Groups, task boards and the worker loop. A group is a team of agents with a lead (it plans goals into tasks) and a limit on how many of its tasks run at once. Each group has a kanban board: todo → running → review → done, or blocked. Tasks… |
 | `lib/social.js` | 19 KB | 5 | Social posting and replies done by the app itself (fixed steps, no AI deciding how): - X (Twitter) with the owner's own X app (X_CLIENT_ID): picture upload + post, replies, mentions, search. - LinkedIn through Composio: picture uploaded as… |
@@ -236,14 +234,6 @@ What an account may spend, and the reseller surface.
 | `lib/credits.js` | 15 KB | 9 | PLAN-1: the AI credit wallet. One row per account, as_credits:<email>. A credit is a fixed amount of real provider cost (CREDIT_USD, default $0.0025), taken from the cost the provider reports for each call (OpenRouter's usage.cost, else a… |
 | `lib/usage.js` | 6 KB | 1 | Token usage and estimated cost per day, provider, model and agent, plus the monthly spending cap. Stored per month in "as_usage:YYYY-MM": { days: { 'YYYY-MM-DD': { '<provider>\|<model>\|<agent>': {n,in,out,cost,unknown} } }, alerts: [50,80]… |
 | `lib/waitlist.js` | 7 KB | 1 | Waitlist / early access: a public form (waitlist.html → POST /api/waitlist) and an admin list (GET /api/waitlist). One row per person, stored as as_wl:<WhatsApp number>, plus an email index as_wle:<email> → number (both server-only keys,… |
-
-### Unassigned
-
-Not yet placed in an area. Add them to `AREAS` in `scripts/map.mjs`.
-
-| Module | Size | In | What it does |
-| --- | --- | --- | --- |
-| `lib/ses-sender.js` | 10 KB | 1 | MAIL-6: the owner's own From address through SES. The app emails a code to the address (proof that THIS account controls it: SES identities are shared by every business, so SES's own check is not enough), then registers it with SES (v2… |
 
 ## Test index
 
@@ -371,8 +361,9 @@ Names like `v2151` are historical — the description is what the file actually 
 | `review-pr3.test.mjs` | 2 | Playbook import/export safety (lib/playbooks.js): an imported playbook is size-capped, may not carry a script and may not raise its own autonomy; an exported one has contact details scrubbed out of its text. |
 | `security.test.mjs` | 5 | wrong code, weak passwords |
 | `send-errors.test.mjs` | 6 | CONN-3.1: a send that can never succeed as it is (a refused Composio key, a Gmail connection that cannot send here) pauses the campaign with the reason. Only ordinary failures are retried in the background. |
+| `ses-sender-ui.test.mjs` | 1 | MAIL-7 in a real browser: Settings > Integrations, type the address, type the code, Amazon confirms, ready. |
 | `ses-sender.test.mjs` | 5 | MAIL-6: an owner proves their address with a code, SES registers it, and only then is it their From. |
-| `ses.test.mjs` | 7 | MAIL-5: AWS SES sends every email. A fake SMTP server stands in for SES; SNS messages are signed with a throwaway key. |
+| `ses.test.mjs` | 9 | MAIL-5: AWS SES sends every email. A fake SMTP server stands in for SES; SNS messages are signed with a throwaway key. |
 | `settings-profile.test.mjs` | 4 | UI-12 / ACC-1: theme switch lives in Settings; Settings › Profile shows the account, last sign-in, sign out, delete account. |
 | `signin-page.test.mjs` | 4 | One sign-in page: "/" (AaaS owner sign-in). /app, /app#signup, #forgot and reset links never show the workplace's own sign-in screen; the reset flow works on "/". Bot Mode frames (/app?bot=1) still open the workplace directly. |
 | `site-images.test.mjs` | 12 | SITE-1.2 (pure parts): the pictures on the website. No live AI key is used: the image functions are injected. |
