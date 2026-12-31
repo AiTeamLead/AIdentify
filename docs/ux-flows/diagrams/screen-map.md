@@ -31,7 +31,10 @@ graph TD
     Inbox -->|reply queued| Approvals
     Campaigns -->|approve once| Approvals
     Inbox -->|Connect accounts| Integ[Settings: Integrations]
-    Dash -.->|sidebar| Other[Social Media, Website, Skills]
+    Dash -.->|sidebar| Other[Social Media, Funnels, Skills]
+    Dash -->|Needs your OK card| Approvals
+    Bot -->|menu: Approvals| ApprPanel[[Approvals pop-up]]
+    Dash -.->|sidebar: Help| Guide[Guide and product tour]
     class Bot,Dash,FDList,FDAppt,FDFollow,FDRev,FDCat,Contacts,Inbox,Campaigns,Billing,Approvals,Integ,Other screen
     class Lead action
     classDef screen fill:#e8e8e8,stroke:#999,stroke-width:2px

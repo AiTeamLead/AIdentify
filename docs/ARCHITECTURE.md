@@ -2,7 +2,7 @@
      source file's own header comment, so editing here is lost on the next run. Fix the file instead. -->
 # Architecture map
 
-111 server modules, 175 test files. Regenerate with `npm run map`.
+111 server modules, 176 test files. Regenerate with `npm run map`.
 
 ## How a request is served
 
@@ -59,7 +59,7 @@ Storage, tenancy, auth, settings, logging and the HTTP layer. Imported from ever
 
 | Module | Size | In | What it does |
 | --- | --- | --- | --- |
-| `lib/backend.js` | 108 KB | 18 | AaaS backend: storage (Neon Postgres or a local file), sign-in, and access rules. Used by server.js (npm start) and by the Vercel function in api/[...path].js. Storage DATABASE_URL set -> Neon Postgres (table agentsphere_kv, created… |
+| `lib/backend.js` | 109 KB | 18 | AaaS backend: storage (Neon Postgres or a local file), sign-in, and access rules. Used by server.js (npm start) and by the Vercel function in api/[...path].js. Storage DATABASE_URL set -> Neon Postgres (table agentsphere_kv, created… |
 | `lib/db.js` | 34 KB | 3 | Postgres storage (Neon or any Postgres). One key-value table, the same shape as data/kv.json. Driver: Neon URLs (*.neon.tech) use @neondatabase/serverless over HTTPS (works on Vercel and behind firewalls); every other URL uses… |
 | `lib/tenancy.js` | 16 KB | 23 | TEN-1: tenant isolation for the key-value store (pooled pattern: one table, every row owned by a tenant). A tenant is one business account. Who owns a row is decided from its key, here, and nowhere else: • a key whose suffix is an email… |
 | `lib/text.js` | 7 KB | 40 | Small text helpers that replace regular expressions SonarQube flags as slow (super-linear backtracking, S5852). Every helper is a single left-to-right or right-to-left pass, so its time grows linearly with the input. |
@@ -85,7 +85,7 @@ Everything behind `clinic.html`, served at `/clinic`, `/Marketing`, `/Realestate
 
 | Module | Size | In | What it does |
 | --- | --- | --- | --- |
-| `lib/clinic.js` | 241 KB | 12 | AaaS v2 small-business team: one workspace per account (as_clinic:<email>). Six agents. Agents only draft; nothing goes out until the owner approves that exact draft. Approving then sends it (deliverApprovedDraft: the owner's WhatsApp… |
+| `lib/clinic.js` | 242 KB | 12 | AaaS v2 small-business team: one workspace per account (as_clinic:<email>). Six agents. Agents only draft; nothing goes out until the owner approves that exact draft. Approving then sends it (deliverApprovedDraft: the owner's WhatsApp… |
 | `lib/clinic-packs.js` | 29 KB | 3 | Industry packs for the AaaS small-business team. Same six screens; only names, labels, sample numbers and prompts change. Nothing in a pack sends email, SMS or a payment. |
 | `lib/clinic-payments.js` | 6 KB | 1 | Clinic invoice payment links. Razorpay Payment Links in test mode, or a UPI deep link when keys are absent. Keys stay in the environment. This file never writes them into an invoice, a log line, or a draft. Demo accounts do not call… |
 | `lib/clinic-visit.js` | 4 KB | 1 | Clinic-visit kit: the interview script, the free-pilot terms, and the shape of a saved visit. Answers live on the clinic record (as_clinic:<email>) and leave when that record is deleted. Saving an answer does not email, text, or charge… |
@@ -168,7 +168,7 @@ Finding businesses, scoring them, and working the pipeline.
 | `lib/leadsource.js` | 38 KB | 2 | LSR-1: the Lead Sourcing agent. Finds businesses that could become clients (for example "dental clinics" in "Pune") and reads each business's OWN public website for a phone number and an email. No AI call is made, so no AI credits are… |
 | `lib/biz-enrich.js` | 10 KB | 1 | ONB-9.1: learn about a business from a link the owner gave us, so onboarding can show "here is what I found" instead of asking every question. Reading is public-page only: lib/web.js refuses private addresses and re-checks every redirect.… |
 | `lib/google-places.js` | 3 KB | 1 | ONB-9.2: find the owner's business on Google (Places API, New) and return its public details for the onboarding "here is what I found" card. Server-side only: the key is read from GOOGLE_PLACES_KEY, never sent to the browser, never logged,… |
-| `lib/outreach.js` | 73 KB | 7 | Outreach agent (OUT-1): the owner uploads a CSV of businesses (name + email), Chief drafts one business email with merge fields, the owner approves the campaign once, and the agent then sends row by row from the owner's OWN connected… |
+| `lib/outreach.js` | 74 KB | 7 | Outreach agent (OUT-1): the owner uploads a CSV of businesses (name + email), Chief drafts one business email with merge fields, the owner approves the campaign once, and the agent then sends row by row from the owner's OWN connected… |
 | `lib/engage.js` | 22 KB | 1 | Engagement (v2.15.1): comments on the owner's own posts are read, a reply is drafted for each, people who ask about price / booking / details become enquiries (→ leads → the normal follow-up), and the owner can comment on other business… |
 | `lib/groups.js` | 21 KB | 5 | Groups, task boards and the worker loop. A group is a team of agents with a lead (it plans goals into tasks) and a limit on how many of its tasks run at once. Each group has a kanban board: todo → running → review → done, or blocked. Tasks… |
 | `lib/social.js` | 19 KB | 5 | Social posting and replies done by the app itself (fixed steps, no AI deciding how): - X (Twitter) with the owner's own X app (X_CLIENT_ID): picture upload + post, replies, mentions, search. - LinkedIn through Composio: picture uploaded as… |
@@ -209,7 +209,7 @@ Images, uploads, lead funnels and documents.
 | `lib/media.js` | 27 KB | 7 | Images an agent makes or picks up for a post, kept by AaaS and served at an unguessable public address (/api/media/<id>.png) so Instagram, Facebook, LinkedIn or X can fetch them, and so they can be uploaded in the agent's browser.… |
 | `lib/media-tunnel.js` | 5 KB | 1 | Public links for post images when AaaS runs on a laptop or any address the internet can't reach. Instagram, Facebook, LinkedIn and X download a post's image from a link. Here AaaS opens a free Cloudflare quick tunnel (no account, no key:… |
 | `lib/funnels.js` | 26 KB | 2 | FUN-1: funnels. A funnel is one hosted page with a form that puts the person who fills it in into the CRM. Four kinds: a free offer, a visit booking, a short quiz and an event sign-up. Public page /f/<code>; the owner shares it as a link… |
-| `lib/funnel-embed-client.js` | 4 KB | 0 | FUN-1: the one line an owner pastes on their own website (served at /funnel.js): <script src="https://<app>/funnel.js" data-funnel="<code>" data-mode="popup\|button\|inline"></script> Optional: data-delay="5" (popup, seconds), data-exit="1"… |
+| `lib/funnel-embed-client.js` | 5 KB | 0 | FUN-1: the one line an owner pastes on their own website (served at /funnel.js): <script src="https://<app>/funnel.js" data-funnel="<code>" data-mode="popup\|button\|inline"></script> Optional: data-delay="5" (popup, seconds), data-exit="1"… |
 | `lib/social-images.js` | 3 KB | 0 | Image links for social posts: a Google Images result becomes the image's own address, private and non-http(s) addresses are refused, and each link is opened once to be sure it really is an image (not a web page about one). |
 | `lib/invoice-doc.js` | 18 KB | 1 | The invoice as a document: one model, two renderings (an A4 PDF written by hand, and a print page). No external PDF library: standard Helvetica fonts, ruled table, coloured header, status stamp and a UPI QR code drawn as vector squares, so… |
 
@@ -389,6 +389,7 @@ Names like `v2151` are historical — the description is what the file actually 
 | `ui-dark-warm.test.mjs` | 5 | UI-13: dark mode is warm (brown-black surfaces, cream text, ember accent), the same palette on all three dark surfaces. |
 | `ui-theme.test.mjs` | 12 | UI restyle (Composio-style): font, type scale, theme default (login dark, signed-in app light, saved choice wins), nav unchanged. |
 | `units.test.mjs` | 2 | Pure unit checks, no server: browser clicks that spend money or type a password wait for approval (lib/browser.js), and the Razorpay-style HMAC webhook signature verifies (lib/billing.js). |
+| `ux-navigation.test.mjs` | 4 | UXR: navigation and approvals in the owner app. What the owner edits is what gets approved, everything waiting is on one page, and every page can be found from the menu. The browser checks run when Chrome/Chromium is found, else skip. |
 | `v190.test.mjs` | 6 | v1.9.0 fixes: own-rows-only /api/kv, full delete cleanup, business profile, draft approvals, one-off routines, AI time limits. |
 | `v200-timeline.test.mjs` | 3 | v2.0: one timeline per contact, and tracking that feeds it. Each check is per account. |
 | `v210-workflows.test.mjs` | 2 | v2.1 plain-English workflows. Mock AI is deterministic. Customer B cannot see customer A. |

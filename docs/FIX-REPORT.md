@@ -1,5 +1,21 @@
 # Fix report — v2.15.12 (30 Nov 2026), earlier versions below
 
+## UXR — Easier navigation in the owner app and Chief (branch `fix/ux-navigation`)
+
+| ID | What | Status |
+|---|---|---|
+| UXR-0 | Old page checks brought up to date (menu has 9 items, new logo colour, tab reset, Back button). | BUILT |
+| UXR-1 | Approve sends the text in the box without "Save edit"; an edited social post is what gets published. | BUILT |
+| UXR-2 | Emails, skills and app actions queued by Chief are on the Approvals page and in the menu count. | BUILT |
+| UXR-3 | Dashboard card: what needs your OK. | BUILT |
+| UXR-4 | "Open Dashboard" / "Full-screen Chief", words visible on phones. | BUILT |
+| UXR-5 | Approvals with a count in the Bot Mode menu. | BUILT |
+| UXR-6 | Help: Guide and replayable tour (now includes CRM and Settings). | BUILT |
+| UXR-7 | Phone: header stays on screen, Menu button opens all pages. | BUILT |
+| UXR-8 | Wording on Approvals, campaigns, Social Media and CRM. | BUILT |
+
+UNVERIFIED: **no tests were run on these changes** (the team runs them), only a syntax check. Run `npm test`, including `test/ux-navigation.test.mjs`. Also by hand: desktop and phone click-through, and real sending/posting.
+
 ## MKT — Chief runs a marketing plan end to end (branch `Siva_workflows`)
 
 The owner tells Chief a goal; Chief saves one plan (audience, offer, posts, a message to CRM contacts) and the owner approves it once. That creates drafts only: every post and campaign still waits for its own approval. Plan: `docs/MARKETING-PLAN.md`.
