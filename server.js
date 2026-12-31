@@ -146,6 +146,10 @@ async function serve(req, res) {
     if (req.method === 'GET' && url.pathname === '/brand/apple-touch-icon.png') {
       return send(res, 200, await fs.readFile(path.join(dir, 'brand', 'apple-touch-icon.png')), 'image/png');
     }
+    if (req.method === 'GET' && url.pathname === '/funnel.js') { // FUN-1: the line owners paste on their own website
+      return send(res, 200, await fs.readFile(path.join(dir, 'lib', 'funnel-embed-client.js'), 'utf8'), 'text/javascript; charset=utf-8');
+    }
+    if (req.method === 'GET' && url.pathname === '/funnel-ping') return send(res, 200, 'aidentify-funnels', 'text/plain'); // FUN-1: proves a custom domain reaches us
     if (req.method === 'GET' && url.pathname === '/logos/aidentify.png') {
       return send(res, 200, await fs.readFile(path.join(dir, 'logos', 'aidentify.png')), 'image/png');
     }
@@ -184,7 +188,7 @@ async function serve(req, res) {
       res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
       if (req.method === 'OPTIONS') { res.writeHead(204); return res.end(); }
     }
-    if (url.pathname.startsWith('/p/') || url.pathname.startsWith('/t/') || url.pathname.startsWith('/c/') || url.pathname.startsWith('/book/') || url.pathname.startsWith('/api/')) {
+    if (url.pathname.startsWith('/p/') || url.pathname.startsWith('/t/') || url.pathname.startsWith('/c/') || url.pathname.startsWith('/book/') || url.pathname.startsWith('/f/') || url.pathname.startsWith('/api/')) {
       const body = req.method === 'GET' || req.method === 'HEAD' ? '' : await readBody(req, url.pathname === '/api/ai' ? 65536 : url.pathname === '/api/media/upload' ? 18 * 1024 * 1024 : 4 * 1024 * 1024);
       if (url.pathname === '/api/health') {
         const out = await handle({ method: 'GET', pathname: '/api/health', headers: req.headers, ip });

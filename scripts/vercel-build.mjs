@@ -14,6 +14,8 @@ for (const p of PAGES) {
 }
 for (const p of ASSETS) fs.copyFileSync(p, `${OUT}/${p}`);
 fs.copyFileSync('lib/onboarding-rules.js', `${OUT}/onboarding-rules.js`); // the onboarding page loads the same rules the server enforces
+fs.copyFileSync('lib/funnel-embed-client.js', `${OUT}/funnel.js`); // FUN-1: the embed line for owners' websites
+fs.writeFileSync(`${OUT}/funnel-ping`, 'aidentify-funnels');
 fs.copyFileSync('lib/chief-mascot-client.js', `${OUT}/chief-mascot.js`); // Chief's face: the owner app and the Chief chat load this one file
 fs.copyFileSync('lib/home-meerkats-client.js', `${OUT}/home-meerkats.js`); // the meerkat crew on the home page
 fs.copyFileSync('brand/favicon.ico', `${OUT}/favicon.ico`);

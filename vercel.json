@@ -20,6 +20,10 @@
       "destination": "/api/index.js"
     },
     {
+      "source": "/f/(.*)",
+      "destination": "/api/index.js"
+    },
+    {
       "source": "/p/(.*)",
       "destination": "/api/index.js"
     },
