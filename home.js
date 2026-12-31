@@ -5,14 +5,14 @@
   // Plans: the four on the pricing card. Prices are per month, excluding GST; the GST price is shown under each. The same numbers are
   // in lib/pricing.js (SAAS_PLANS, which the app enforces) and test/plans-landing.test.mjs fails if the two drift apart.
   const PLANS = [
-    { id: 'free', name: 'Free', tagline: 'Try it on your own business.', price: '₹0', period: '', gst: 'No card needed', credits: '400 free AI credits to start',
-      features: ['Build and preview a website', 'AI chat widget', 'Lead CRM', 'Chief, your AI manager', 'Approve every follow-up'], cta: 'Start free' },
-    { id: 'standard', name: 'Standard', tagline: 'For one business that wants steady leads.', price: '₹499', period: '/ month', gst: '₹589 with 18% GST', credits: '500 AI credits / month', popular: true,
-      features: ['Everything in Free', 'Lead funnel pages to share or add to your website', 'Your own domain for funnel pages', 'WhatsApp + email follow-ups', 'Invoices with UPI QR', 'Pay by UPI, no card needed'], cta: 'Choose Standard' },
-    { id: 'pro', name: 'Pro', tagline: '5x the credits for growing teams.', price: '₹1,499', period: '/ month', gst: '₹1,769 with 18% GST', credits: '2,500 AI credits / month',
-      features: ['Everything in Standard', '5x the AI credits', 'Best AI model for page builds', 'Social posts and replies', 'Priority WhatsApp support'], cta: 'Choose Pro' },
-    { id: 'enterprise', name: 'Enterprise', tagline: 'Run it for your clients.', price: '₹4,999', period: '/ month', gst: '₹5,899 with 18% GST', credits: '5,000 AI credits / month · 5 workspaces',
-      features: ['One admin and 5 team logins', '5 client workspaces', '5,000 credits shared', 'Your brand on client pages', 'Client usage reports', 'Add workspaces as you grow'], cta: 'Choose Enterprise' },
+    { id: 'free', name: 'Free trial', tagline: 'Try it on your own business first.', price: '₹0', period: '', gst: 'No card needed', credits: '150 free AI credits to start',
+      features: ['Your AI team, set up from your description', 'Lead funnel pages', 'AI chat widget', 'Lead CRM'], cta: 'Start free' },
+    { id: 'standard', name: 'Standard', tagline: 'For one business that wants steady leads.', price: '₹1,499', period: '/ month', gst: '₹1,769 with 18% GST', credits: '2,000 AI credits / month', popular: true,
+      features: ['Funnel on your own domain', 'AI chat widget + Front Desk', 'Lead CRM with follow-ups', 'WhatsApp + email follow-ups', 'Invoices with UPI QR'], cta: 'Choose Standard' },
+    { id: 'pro', name: 'Premium', tagline: '3x the credits for growing teams.', price: '₹3,999', period: '/ month', gst: '₹4,719 with 18% GST', credits: '6,000 AI credits / month',
+      features: ['Everything in Standard', '3x the AI credits', 'Social posts and replies', 'Priority WhatsApp support'], cta: 'Choose Premium' },
+    { id: 'enterprise', name: 'Agency', tagline: 'Run it for your clients.', price: '₹9,999', period: '/ month', gst: '₹11,799 with 18% GST', credits: '18,000 AI credits / month · 5 workspaces',
+      features: ['5 client workspaces', 'Credits pooled across workspaces', 'Your brand on client pages', 'Client usage reports', 'Everything in Premium'], cta: 'Choose Agency' },
   ];
   // Agent starters: chips under the box and the "/" menu.
   const AGENTS = [
@@ -219,9 +219,9 @@
   const withGst = (p) => { const m = /₹([\d,]+)/.exec(p.gst || ''); return m ? Number(m[1].replace(/,/g, '')) : 0; };
   const paid = PLANS.filter((p) => p.id !== 'free');
 
-  // Do the math: the visitor's own rough numbers against a plan (price with GST, like for like). The Funnel builder is listed but not counted until it ships.
+  // Do the math: the visitor's own rough numbers against a plan (price with GST, like for like). 
   const TOOLS = [
-    { id: 'funnel', name: 'Funnel builder', amt: 1000, soon: true },
+    { id: 'funnel', name: 'Funnel builder', amt: 1000 },
     { id: 'chat', name: 'Chat widget', amt: 800 },
     { id: 'crm', name: 'CRM', amt: 1200 },
     { id: 'wa', name: 'WhatsApp + email follow-ups', amt: 1500 },

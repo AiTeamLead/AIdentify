@@ -120,6 +120,9 @@ async function serve(req, res) {
     if (req.method === 'GET' && (url.pathname === '/white-label' || url.pathname === '/white-label.html')) {
       return send(res, 200, await fs.readFile(path.join(dir, 'white-label.html')), 'text/html; charset=utf-8');
     }
+    if (req.method === 'GET' && (url.pathname === '/pricing' || url.pathname === '/pricing.html')) {
+      return send(res, 200, await fs.readFile(path.join(dir, 'pricing.html')), 'text/html; charset=utf-8');
+    }
     if (req.method === 'GET' && url.pathname === '/onboarding-rules.js') { // field rules shared by the page and the server
       return send(res, 200, await fs.readFile(path.join(dir, 'lib', 'onboarding-rules.js')), 'text/javascript; charset=utf-8');
     }

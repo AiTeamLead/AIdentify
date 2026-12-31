@@ -27,9 +27,9 @@ test('the landing shows exactly the four plans, in order, with the same words as
     assert.deepEqual(c.features, p.features, p.id + ' features');
     assert.equal(c.cta, p.cta); assert.equal(!!c.popular, !!p.popular, p.id + ' popular');
   });
-  assert.deepEqual(LANDING.map((c) => c.price), ['₹0', '₹499', '₹1,499', '₹4,999']);
-  assert.deepEqual(LANDING.map((c) => c.gst), ['No card needed', '₹589 with 18% GST', '₹1,769 with 18% GST', '₹5,899 with 18% GST']);
-  assert.deepEqual(LANDING.map((c) => c.credits), ['400 free AI credits to start', '500 AI credits / month', '2,500 AI credits / month', '5,000 AI credits / month · 5 workspaces']);
+  assert.deepEqual(LANDING.map((c) => c.price), ['₹0', '₹1,499', '₹3,999', '₹9,999']);
+  assert.deepEqual(LANDING.map((c) => c.gst), ['No card needed', '₹1,769 with 18% GST', '₹4,719 with 18% GST', '₹11,799 with 18% GST']);
+  assert.deepEqual(LANDING.map((c) => c.credits), ['150 free AI credits to start', '2,000 AI credits / month', '6,000 AI credits / month', '18,000 AI credits / month · 5 workspaces']);
   assert.equal(LANDING.filter((c) => c.popular).map((c) => c.id).join(), 'standard');
 });
 
@@ -42,5 +42,5 @@ test('the card layout follows the design: name, tagline, price, GST line, credit
 test('the note under the cards matches what the app really does, and the old token claim is gone', () => {
   const note = html.match(/<p class="note">([\s\S]*?)<\/p>/)[1];
   assert.match(note, /do not include 18% GST/); assert.match(note, /one-time trial/); assert.match(note, /reset on the 1st/); assert.match(note, /extra credits/);
-  assert.doesNotMatch(html + js, /Opus 5\.5 tokens|1,000 Opus|Models: Haiku|₹9,999|Basic/, 'nothing left of the old plans');
+  assert.doesNotMatch(html + js, /Opus 5\.5 tokens|1,000 Opus|Models: Haiku|Basic/, 'nothing left of the old plans');
 });

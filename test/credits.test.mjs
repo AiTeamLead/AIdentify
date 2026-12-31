@@ -15,11 +15,11 @@ const ADMIN = 'credits-admin@example.com';
 // ---------- the pure wallet rules (no server) ----------
 test('plans: the four plans, prices and credits are exactly the ones on the pricing card', () => {
   assert.deepEqual(SAAS_PLANS.map((p) => p.id), ['free', 'standard', 'pro', 'enterprise']);
-  assert.deepEqual(SAAS_PLANS.map((p) => p.priceInr), [0, 499, 1499, 4999]);
-  assert.deepEqual(SAAS_PLANS.map((p) => p.gstInr), [0, 589, 1769, 5899]);
+  assert.deepEqual(SAAS_PLANS.map((p) => p.priceInr), [0, 1499, 3999, 9999]);
+  assert.deepEqual(SAAS_PLANS.map((p) => p.gstInr), [0, 1769, 4719, 11799]);
   assert.equal(gstPrice(499), 589); assert.equal(gstPrice(1499), 1769); assert.equal(gstPrice(4999), 5899);
-  assert.deepEqual(SAAS_PLANS.map((p) => p.credits.trial || 0), [400, 0, 0, 0]);
-  assert.deepEqual(SAAS_PLANS.map((p) => p.credits.monthly), [0, 500, 2500, 5000]);
+  assert.deepEqual(SAAS_PLANS.map((p) => p.credits.trial || 0), [150, 0, 0, 0]);
+  assert.deepEqual(SAAS_PLANS.map((p) => p.credits.monthly), [0, 2000, 6000, 18000]);
   assert.equal(SAAS_PLANS.find((p) => p.id === 'enterprise').workspaces, 5);
   assert.deepEqual(SAAS_PLANS.map((p) => p.seats || 0), [0, 0, 0, 5], 'Enterprise: one admin and 5 more logins');
   assert.equal(SAAS_PLANS.filter((p) => p.popular).map((p) => p.id).join(), 'standard');

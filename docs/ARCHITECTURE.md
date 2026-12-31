@@ -2,7 +2,7 @@
      source file's own header comment, so editing here is lost on the next run. Fix the file instead. -->
 # Architecture map
 
-111 server modules, 176 test files. Regenerate with `npm run map`.
+111 server modules, 177 test files. Regenerate with `npm run map`.
 
 ## How a request is served
 
@@ -358,6 +358,7 @@ Names like `v2151` are historical — the description is what the file actually 
 | `platform-plt41.test.mjs` | 5 | PLT-4.1: a platform admin creates a tenant, adds a team login to an Enterprise workspace (seat limit from the plan) and removes a login. Real PostgreSQL (PGlite). Passwords are made by the route; the temporary one is returned once and must… |
 | `platform-plt5.test.mjs` | 4 | PLT-5: the /platform dashboard (platform.html). Two kinds of check: 1. the real server serves it with framing blocked and a locked-down CSP, and the page has no HTML-string sinks; 2. the page's own script runs in a small stand-in DOM, with… |
 | `platform-plt6.test.mjs` | 2 | PLT-6: PLATFORM_STRICT. Off (default) the legacy admin keeps system scope on every request, as before. On, it works like a customer plus the shared system rows: it cannot dump every row or write another account's data, and only the routes… |
+| `pricing-page.test.mjs` | 1 | PLAN-3: /pricing shows the plans and top-ups the app enforces (lib/pricing.js), and promises nothing the app cannot do. |
 | `remote-browser.test.mjs` | 1 | Unit checks of the remote browser limits, without starting Chrome or a tunnel. |
 | `review-pr2.test.mjs` | 4 | PR #2 review: auto email limits, no platform-mailbox fallback for workflows, HTML emails sent as HTML. |
 | `review-pr3.test.mjs` | 2 | Playbook import/export safety (lib/playbooks.js): an imported playbook is size-capped, may not carry a script and may not raise its own autonomy; an exported one has contact details scrubbed out of its text. |
