@@ -3357,6 +3357,14 @@ async function act(name, el) {
     else if (name === 'pause') { const a = state.agents.find((x) => x.key===el.dataset.key); await api('/api/clinic/agent', { key:el.dataset.key, paused:!a.paused }); }
     else if (name === 'edit-draft') { const f = Object.fromEntries(new FormData(el).entries()); await api('/api/clinic/drafts/edit', { id:Number(f.id), body:f.body }); flash('Draft updated.'); }
     else if (name === 'decide') {
+      // UXR-1: what is in the box is what gets approved, with or without "Save edit" first. If saving fails, nothing is approved.
+      const box = el.dataset.decision !== 'reject' && el.closest('form[data-act="edit-draft"]');
+      if (box) {
+        const f = Object.fromEntries(new FormData(box).entries()), d = (state.drafts || []).find((x) => String(x.id) === String(f.id));
+        const lines = (t) => String(t || '').replace(/\r\n/g, '\n');
+        if (!String(f.body || '').trim()) throw new Error('The message is empty. Write it, or press Reject.');
+        if (d && lines(f.body) !== lines(d.body)) await api('/api/clinic/drafts/edit', { id: Number(f.id), body: f.body });
+      }
       const r = await api('/api/clinic/decide', { id:el.dataset.id, decision:el.dataset.decision });
       const result = (r.approval && r.approval.result) || '';
       const approved = el.dataset.decision !== 'reject';
