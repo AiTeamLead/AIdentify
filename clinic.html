@@ -1070,8 +1070,10 @@ const visitWord = () => Lb().visit || 'appointment';
 function tabBar(scr, list) {
   return `<div class="tabbar" role="tablist">${list.map(([id, label, n]) => `<button type="button" role="tab" aria-selected="${tabs[scr] === id}" class="${tabs[scr] === id ? 'on' : ''}" data-act="tab" data-screen="${scr}" data-tab="${id}">${esc(label)}${n ? ` <span class="badge">${esc(n)}</span>` : ''}</button>`).join('')}</div>`;
 }
+// UXR-2: one count for the menu badge and the Dashboard
+const waitingCount = () => (state.pending || []).length + (state.planApprovals || []).length + (state.otherApprovals || []).length;
 function side() {
-  const pending = (state.pending || []).length + (state.planApprovals || []).length;
+  const pending = waitingCount();
   return `<aside class="side">
     <div class="brand"><img class="brand-logo" src="/brand/aidentify-logo.svg" alt="" width="36" height="36"><div><b class="brand-name"><span class="brand-ai">AI</span><span class="brand-rest">dentify</span></b><span>${esc(state.biz || '')}</span></div></div>
     <button class="side-chief${chiefTipShown() ? ' pulse' : ''}" type="button" data-act="chief-mini" aria-expanded="${miniOpen ? 'true' : 'false'}" aria-controls="chiefMini">${chiefIcon(24)}<span>Ask Chief</span></button>
@@ -1434,18 +1436,29 @@ function billing() {
     <div class="kpis"><div class="tile"><div class="k">Paid this month</div><div class="v">${inr((state.stats || {}).revenue || 0)}</div></div><div class="tile"><div class="k">Payments due</div><div class="v">${inr(sum(due))}</div><div class="hint">${due.length} invoices</div></div><div class="tile"><div class="k">Overdue</div><div class="v">${inr(sum(over))}</div><div class="hint">${over.length} invoices</div></div></div>
     <div class="scroll"><table><thead><tr><th>Invoice</th><th>Total</th><th>Status</th><th></th></tr></thead><tbody>${rows || '<tr><td colspan="4">No invoices yet.</td></tr>'}</tbody></table></div>${rulesBox(a)}`;
 }
+// UXR-2: items Chief or a workflow queued that have no draft of their own. Same approval route as the chat card.
+const OTHER_KIND = { email: 'Email', skill: 'New skill', draft: 'Draft', action: 'Action', cfy: 'App action', composio: 'App action', browser: 'Browser step', factory: 'Publishing', whatsapp: 'WhatsApp', sms: 'SMS', webchat: 'Web chat', telegram: 'Telegram', slack: 'Slack' };
+function otherCard(a) {
+  const edit = a.kind === 'email'
+    ? `<label>To<input data-field="to" value="${esc(a.to)}"></label><label>Subject<input data-field="subject" value="${esc(a.subject)}"></label><label>Message<textarea data-field="body" rows="6">${esc(a.body)}</textarea></label>`
+    : a.request !== undefined ? `<label>Draft<textarea data-field="request" rows="5">${esc(a.request)}</textarea></label>`
+    : `<p style="white-space:pre-wrap;max-height:320px;overflow:auto">${esc(a.detail)}</p>`;
+  return `<article class="draft" data-other="${esc(a.id)}"><b>${esc(a.summary)}</b> <span class="pill">${esc(OTHER_KIND[a.kind] || 'Action')}</span><div class="stack">${edit}</div><div class="row-actions"><button class="btn" type="button" data-act="other-decide" data-id="${esc(a.id)}" data-decision="approve">Approve</button><button class="btn-danger" type="button" data-act="other-decide" data-id="${esc(a.id)}" data-decision="reject">Reject</button></div></article>`;
+}
 // MKT-7: a marketing plan is approved once; that publishes its posts and starts its messages
 function planCard(a) {
   return `<article class="draft"><b>${esc(a.summary)}</b><p style="white-space:pre-wrap">${esc(a.body)}</p><div class="row-actions"><button class="btn" type="button" data-act="decide" data-id="${esc(a.id)}" data-decision="approve">Approve plan</button><button class="btn-danger" type="button" data-act="decide" data-id="${esc(a.id)}" data-decision="reject">Reject</button></div></article>`;
 }
 function approvals() {
   const items = state.pending || [], plans = state.planApprovals || [];
+  const others = (state.otherApprovals || []).filter((a) => a.kind !== 'outreach'); // campaigns have their own notice below
   if (!OUT.loaded && !OUT.loading) outLoad();
   const waiting = OUT.list.filter((c) => c.status === 'awaiting_approval');
   return `<h1>Approvals</h1><p class="sub">Every outbound draft waits here. Approve records your OK. Reject skips it.</p>
     ${waiting.map((c) => `<div class="notice" role="status" style="margin-bottom:12px"><b>Outreach campaign “${esc(c.name)}” is waiting for your approval</b> (${c.counts.pending} emails). It is reviewed and approved on the Outreach screen. <button class="btn" type="button" data-act="go" data-screen="outreach">Open Outreach</button></div>`).join('')}
     ${plans.map(planCard).join('')}
-    ${items.map((d) => draftCard(d)).join('') || (plans.length ? '' : '<p class="small">Nothing is waiting.</p>')}`;
+    ${others.map(otherCard).join('')}
+    ${items.map((d) => draftCard(d)).join('') || (plans.length || others.length || waiting.length ? '' : '<p class="small">Nothing is waiting.</p>')}`;
 }
 // ---- modal forms (validated before they are sent) ----
 function modalHtml() {
@@ -3186,7 +3199,7 @@ async function act(name, el) {
       if (R.clean(f.gstin) && !/^[0-9]{2}[A-Z0-9]{13}$/i.test(R.clean(f.gstin))) throw new Error('A GSTIN has 15 characters and starts with the 2-digit state code.');
       await api('/api/clinic/profile', body); flash('Business profile saved.'); await reload(); return;
     }
-    if (name === 'go') { if (el.dataset.screen === 'setup') wiz = el.dataset.wiz || 1; if (el.dataset.f) { leadFilter = el.dataset.f; if (el.dataset.f === 'open') enqFilter = 'open'; } /* a Dashboard tile opens its own list */ botMode = false; advanced = true; writeAdvanced(true); go(el.dataset.screen, el.dataset.tab); return; }
+    if (name === 'go') { if (el.dataset.screen === 'setup') wiz = el.dataset.wiz || 1; if (el.dataset.f) { leadFilter = el.dataset.f; if (el.dataset.f === 'open') enqFilter = 'open'; } /* a Dashboard tile opens its own list */ botMode = false; advanced = true; writeAdvanced(true); go(el.dataset.screen, el.dataset.tab); if (['dash', 'approvals'].includes(el.dataset.screen)) await reload(); return; }
     if (name === 'chat-toggle') { chatOpen = !chatOpen; render(); return; }
     if (name === 'logout') { profileLive = null; onbReset(); dropBot(); integ = null; tourAt = -1; modal = null; notice = ''; err = ''; if (token) fetch('/api/auth/logout', { method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + token }, body: '{}' }).catch(() => {}); try { sessionStorage.removeItem('aaas_view'); sessionStorage.removeItem('aaas_tabs'); sessionStorage.setItem('aaas_link', (state && state.rolePath) || '/clinic'); } catch (e) {} history.replaceState(null, '', (state && state.rolePath) || '/clinic'); document.title = 'AIdentify · ' + ((state && state.roleTitle) || 'Sign in'); botMode = false; miniOpen = false; dropMini(); token = ''; localStorage.removeItem('aaas_clinic_token'); state = null; screen = 'login'; skipProfile = false; render(); return; }
     if (name === 'auth') {
@@ -3356,6 +3369,14 @@ async function act(name, el) {
     else if (name === 'tone-reset') { await api('/api/clinic/tone/reset', {}); flash('Learned tone cleared. Later drafts use the standard wording.'); }
     else if (name === 'pause') { const a = state.agents.find((x) => x.key===el.dataset.key); await api('/api/clinic/agent', { key:el.dataset.key, paused:!a.paused }); }
     else if (name === 'edit-draft') { const f = Object.fromEntries(new FormData(el).entries()); await api('/api/clinic/drafts/edit', { id:Number(f.id), body:f.body }); flash('Draft updated.'); }
+    else if (name === 'other-decide') {
+      const edit = {};
+      el.closest('[data-other]').querySelectorAll('[data-field]').forEach((f) => { edit[f.dataset.field] = f.value; });
+      const approve = el.dataset.decision === 'approve';
+      const r = await api('/api/agents/approval', { id: el.dataset.id, decision: el.dataset.decision, ...(approve && Object.keys(edit).length ? { edit } : {}) });
+      const a = r.approval || {};
+      flash(a.status === 'declined' ? 'Rejected. Nothing was sent.' : a.status === 'failed' ? 'Not done: ' + (a.result || 'it could not be completed.') : (a.result || 'Approved.'), a.status === 'failed');
+    }
     else if (name === 'decide') {
       // UXR-1: what is in the box is what gets approved, with or without "Save edit" first. If saving fails, nothing is approved.
       const box = el.dataset.decision !== 'reject' && el.closest('form[data-act="edit-draft"]');
