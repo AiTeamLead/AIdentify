@@ -11,7 +11,7 @@ const read = (name) => fs.readFileSync(path.join(ROOT, name), 'utf8');
 
 test('chat is the default and Bot Mode opens the main workplace', () => {
   const clinic = read('clinic.html');
-  assert.match(clinic, /const label = botMode \? 'Dashboard' : 'Bot Mode'/);
+  assert.match(clinic, /const label = botMode \? 'Open Dashboard' : 'Full-screen Chief'/);
   assert.match(clinic, /aria-label="\$\{label\}" title="\$\{label\}"/);
   assert.doesNotMatch(clinic, />Advanced</);
   assert.match(clinic, /setView\('bot'\)/);

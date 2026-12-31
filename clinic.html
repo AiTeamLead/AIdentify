@@ -591,11 +591,11 @@ input:focus, select:focus, textarea:focus { outline:none; border-color:var(--pri
 @media (min-width:801px) and (max-width:1100px) { .chief-tip { left:232px; } }
 @media (max-width:800px) { .side-chief { display:none; } }
 @media (prefers-reduced-motion:reduce) { .side-chief.pulse { animation:none; } }
-/* Bot Mode overlay: centred on the 64px workplace header; on phones the Dashboard pill is a round icon (aria-label keeps the word) */
+/* Bot Mode overlay: centred on the 64px workplace header; on phones a smaller pill that keeps its words (UXR-4) */
 .bot-controls.bot-mode { top:15px; }
 @media (max-width:600px) {
-  .bot-controls.bot-mode .bot-sw { font-size:0; gap:0; padding:0; width:34px; min-height:34px; justify-content:center; }
-  .bot-controls.bot-mode .bot-sw i { width:16px; height:16px; border-radius:0; background:var(--solid-contrast); -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linejoin='round'%3E%3Crect x='3' y='3' width='7' height='9' rx='1'/%3E%3Crect x='14' y='3' width='7' height='5' rx='1'/%3E%3Crect x='14' y='12' width='7' height='9' rx='1'/%3E%3Crect x='3' y='16' width='7' height='5' rx='1'/%3E%3C/svg%3E") center/contain no-repeat; mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linejoin='round'%3E%3Crect x='3' y='3' width='7' height='9' rx='1'/%3E%3Crect x='14' y='3' width='7' height='5' rx='1'/%3E%3Crect x='14' y='12' width='7' height='9' rx='1'/%3E%3Crect x='3' y='16' width='7' height='5' rx='1'/%3E%3C/svg%3E") center/contain no-repeat; }
+  .bot-controls.bot-mode .bot-sw { font-size:11px; gap:0; padding:0 9px; min-height:34px; white-space:nowrap; }
+  .bot-controls.bot-mode .bot-sw i { display:none; }
 }
 .chief header span { font-size:var(--fs-sm); }
 .toast, .tour { border:1px solid var(--line); box-shadow:var(--shadow-pop); font-size:var(--fs-base); }
@@ -2895,7 +2895,7 @@ function syncBot() {
 // UI-7: inline = in the page's title row (normal flow). Without it the controls float (Bot Mode and the full-page Chief only).
 function botSwitch(inline) {
   if (!state || !state.role) return '';
-  const label = botMode ? 'Dashboard' : 'Bot Mode';
+  const label = botMode ? 'Open Dashboard' : 'Full-screen Chief';
   return `<div class="bot-controls${botMode ? ' bot-mode' : ''}${inline ? ' inline' : ''}"><button class="bot-sw${botMode ? ' on' : ''}" type="button" data-act="bot-mode" aria-label="${label}" title="${label}" aria-pressed="${botMode ? 'true' : 'false'}"><i aria-hidden="true"></i>${label}</button></div>`;
 }
 // UI-7: Bot Mode sits in the page's title row instead of floating over the content. Every app page starts with
