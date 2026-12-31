@@ -905,6 +905,14 @@ Decisions: only the JSON template is saved (no knowledge documents of any kind),
 - The legal fit of cold outreach in the target markets (India DPDP, GDPR/PECR, CAN-SPAM). The tab carries a plain notice; it is not legal advice.
 - `LEADSRC_STUB` must never be set on a production server (it is ignored unless the mock AI is on).
 
+## MKT-7: a marketing plan is approved once (branch feature/plan-one-approval)
+
+| ID | What changed | Status | Proof |
+|---|---|---|---|
+| MKT-7 | The plan approval shows every post, picture, time, message, number of people, From address and daily limit. Approving publishes the posts and starts the campaigns, each recorded against the plan. A campaign still asks if new people joined the list or the From address changed; a post that was already waiting keeps its own approval. Opt-outs and daily limits are unchanged. | DONE | `test/mkt-plan.test.mjs` (7), channels mocked |
+
+**UNVERIFIED:** real posting and sending on connected accounts.
+
 ## MAIL-6..8: customer email from the owner's own address, through SES (branch feature/mail-own-sender)
 
 | ID | What changed | Status | Proof |

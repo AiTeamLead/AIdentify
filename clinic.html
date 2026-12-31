@@ -1432,7 +1432,7 @@ function billing() {
     <div class="kpis"><div class="tile"><div class="k">Paid this month</div><div class="v">${inr((state.stats || {}).revenue || 0)}</div></div><div class="tile"><div class="k">Payments due</div><div class="v">${inr(sum(due))}</div><div class="hint">${due.length} invoices</div></div><div class="tile"><div class="k">Overdue</div><div class="v">${inr(sum(over))}</div><div class="hint">${over.length} invoices</div></div></div>
     <div class="scroll"><table><thead><tr><th>Invoice</th><th>Total</th><th>Status</th><th></th></tr></thead><tbody>${rows || '<tr><td colspan="4">No invoices yet.</td></tr>'}</tbody></table></div>${rulesBox(a)}`;
 }
-// MKT: a marketing plan is approved once; its posts and messages then wait for their own approval
+// MKT-7: a marketing plan is approved once; that publishes its posts and starts its messages
 function planCard(a) {
   return `<article class="draft"><b>${esc(a.summary)}</b><p style="white-space:pre-wrap">${esc(a.body)}</p><div class="row-actions"><button class="btn" type="button" data-act="decide" data-id="${esc(a.id)}" data-decision="approve">Approve plan</button><button class="btn-danger" type="button" data-act="decide" data-id="${esc(a.id)}" data-decision="reject">Reject</button></div></article>`;
 }

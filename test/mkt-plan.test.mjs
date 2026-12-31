@@ -1,4 +1,5 @@
-// MKT-2..5: Chief saves a marketing plan, the owner approves it once, drafts appear, a booking is counted back to the plan. Nothing is sent.
+// MKT-2..7: Chief saves a marketing plan, the owner approves it once, the posts go out and the campaigns start, a booking is
+// counted back to the plan. Nothing happens before that one approval.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { startServer } from './helpers.mjs';
@@ -68,18 +69,20 @@ test('another account sees no plan and cannot approve this one', async () => {
   assert.equal((await ok('/api/agents/approvals', undefined, other)).items.filter((x) => x.kind === 'mplan').length, 0);
 });
 
-test('approving creates drafts that each still wait, once only', async () => {
+test('MKT-7: one approval publishes the posts and starts the campaigns, once only', async () => {
   const [a] = await planApprovals();
+  assert.match(a.body, /WhatsApp to 1 people/);
+  assert.match(a.body, /Approve once/);
   const first = await ok('/api/clinic/decide', { id: a.id, decision: 'approve' });
   assert.equal(first.approval.status, 'done', first.approval.result);
   await ok('/api/clinic/decide', { id: a.id, decision: 'approve' });
   const posts = (await clinic()).posts.filter((p) => p.source === 'Chief');
   assert.equal(posts.length, 2);
-  assert.ok(posts.every((p) => p.status === 'draft' && p.text.includes('https://app.example.test/book/') && !p.text.includes('{{link}}')));
+  assert.ok(posts.every((p) => p.status !== 'draft' && p.text.includes('https://app.example.test/book/') && !p.text.includes('{{link}}')));
   const list = await campaigns();
   assert.equal(list.length, 1);
-  assert.equal(list[0].status, 'awaiting_approval');
-  assert.equal(list[0].counts.sent, 0);
+  assert.ok(['running', 'awaiting_template', 'done'].includes(list[0].status), list[0].status);
+  assert.equal((await ok('/api/agents/approvals')).items.filter((x) => x.status === 'pending').length, 0, 'nothing is left to approve');
 });
 
 test('a booking from the link, a paid invoice give the report', async () => {
@@ -121,4 +124,16 @@ test('a past post time or unfinished wording is refused before anything waits fo
   await chat('[[vague]] plan it');
   assert.match(lastTool(), /placeholder/);
   assert.equal((await planApprovals()).length, before);
+});
+
+test('MKT-7: people added after the plan was shown keep their campaign waiting', async () => {
+  const solo = await signup('mkt-c@example.com');
+  await ok('/api/channels/whatsapp', { phone_number_id: '100200301', access_token: 'mock_token_mk2', app_secret: 'wa-secret-mkt2', verify_token: 'verify-token-mk2' }, solo);
+  await ok('/api/clinic/contacts/upload', { csv: 'Name,Mobile number\nAsha Rao,98765 43210\n', consent: true, file: 'a.csv' }, solo);
+  await chat('[[save]] plan it', solo);
+  await ok('/api/clinic/contacts/upload', { csv: 'Name,Mobile number\nBen Cole,98765 43299\n', consent: true, file: 'b.csv' }, solo);
+  const a = (await ok('/api/agents/approvals', undefined, solo)).items.find((x) => x.kind === 'mplan');
+  const r = await ok('/api/clinic/decide', { id: a.id, decision: 'approve' }, solo);
+  assert.match(r.approval.result, /not there when you read the plan/);
+  assert.equal((await ok('/api/outreach/campaigns', undefined, solo)).campaigns[0].status, 'awaiting_approval');
 });
