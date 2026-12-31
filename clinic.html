@@ -1470,8 +1470,8 @@ function approvals() {
   const others = (state.otherApprovals || []).filter((a) => a.kind !== 'outreach'); // campaigns have their own notice below
   if (!OUT.loaded && !OUT.loading) outLoad();
   const waiting = OUT.list.filter((c) => c.status === 'awaiting_approval');
-  return `<h1>Approvals</h1><p class="sub">Every outbound draft waits here. Approve records your OK. Reject skips it.</p>
-    ${waiting.map((c) => `<div class="notice" role="status" style="margin-bottom:12px"><b>Outreach campaign “${esc(c.name)}” is waiting for your approval</b> (${c.counts.pending} emails). It is reviewed and approved on the Outreach screen. <button class="btn" type="button" data-act="go" data-screen="outreach">Open Outreach</button></div>`).join('')}
+  return `<h1>Approvals</h1><p class="sub">Everything that would leave your business waits here. Approve sends, schedules or runs it; Reject drops it.</p>
+    ${waiting.map((c) => `<div class="notice" role="status" style="margin-bottom:12px"><b>Outreach campaign “${esc(c.name)}” is waiting for your approval</b> (${c.counts.pending} waiting to be sent). It is reviewed and approved in CRM › Campaigns. <button class="btn" type="button" data-act="go" data-screen="outreach">Open Campaigns</button></div>`).join('')}
     ${plans.map(planCard).join('')}
     ${others.map(otherCard).join('')}
     ${items.map((d) => draftCard(d)).join('') || (plans.length || others.length || waiting.length ? '' : '<p class="small">Nothing is waiting.</p>')}`;
@@ -2075,7 +2075,7 @@ function crmContacts(bar) {
   const canPick = crmCanPick;
   const extra = ACT.extra.filter((x) => (!q || (x.name + ' ' + x.handle + ' ' + x.phone + ' ' + x.email).toLowerCase().includes(q)) && (!ACT.filter || actHas(x, ACT.filter)));
   return `<h1>CRM</h1><p class="sub">Every ${esc(Lb().whoSingular || 'customer')} and lead, and what happened with each one.</p>${bar}
-    <div class="primary-row"><button class="btn big" type="button" data-act="modal" data-kind="appointment" data-new="1">+ New ${esc(Lb().whoSingular || 'customer')}</button><button class="btn big" type="button" data-act="up-open">Upload contacts</button></div>
+    <div class="primary-row"><button class="btn big" type="button" data-act="modal" data-kind="appointment" data-new="1">+ New ${esc(Lb().whoSingular || 'customer')} and booking</button><button class="btn big" type="button" data-act="up-open">Upload contacts</button></div>
     <div class="crm-tools"><label class="crm-search">Search<input data-crm-q value="${esc(crmQ)}" placeholder="Name, phone or email" autocomplete="off"></label>
     <label class="crm-search">Show<select data-crm-filter>${ACT_FILTERS.map(([v, l]) => `<option value="${v}" ${ACT.filter === v ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></label>
     <span class="small crm-count">${rows.length} of ${all.length} contacts${q || ACT.filter ? ' <button class="linkbtn" type="button" data-act="crm-clear">Clear</button>' : ''}</span>
@@ -2708,8 +2708,8 @@ function destLine(d) {
   const t = d.dest; if (!t || d.status === 'rejected') return '';
   if (d.delivery) return `<p class="small"><b>${d.delivery.status === 'sent' ? '✓ Sent' : d.delivery.status === 'blocked' ? 'Not sent' : 'Not sent automatically'}</b>${d.delivery.at ? ' · ' + esc(when(new Date(d.delivery.at).toISOString())) : ''}</p>`;
   if (d.status !== 'pending') return '';
-  if (d.internal) return `<p class="small">Approving sends this note ${t.channel === 'email' ? 'by email to <b>' + esc(t.to) + '</b>' : t.channel === 'whatsapp' ? 'to your own WhatsApp' : 'nowhere automatically: connect Gmail in Settings › Integrations to have it emailed to you'}.</p>`;
-  return `<p class="small">${t.channel === 'whatsapp' ? 'Approving sends this on <b>WhatsApp</b> to ' + esc(t.name || '') + ' (+' + esc(t.phone) + ') from your own number.' : t.channel === 'email' ? 'Approving sends this by <b>email</b> to ' + esc(t.email) + ' from your Gmail.' : '<b>Approving will not send this automatically.</b> ' + (t.phone || t.email ? 'Connect WhatsApp (free QR) or Gmail in <button class="linkbtn" type="button" data-act="go" data-screen="settings" data-tab="integrations">Settings › Integrations</button>, or use the link below.' : 'There is no phone or email on file for this person.')}</p>`;
+  if (d.internal) return `<p class="small">Approving sends this note ${t.channel === 'email' ? 'by email to <b>' + esc(t.to) + '</b>' : t.channel === 'whatsapp' ? 'to your own WhatsApp' : 'nowhere automatically: connect your email in Settings › Integrations to have it emailed to you'}.</p>`;
+  return `<p class="small">${t.channel === 'whatsapp' ? 'Approving sends this on <b>WhatsApp</b> to ' + esc(t.name || '') + ' (+' + esc(t.phone) + ') from your own number.' : t.channel === 'email' ? 'Approving sends this by <b>email</b> to ' + esc(t.email) + '.' : '<b>Approving will not send this automatically.</b> ' + (t.phone || t.email ? 'Connect WhatsApp or your email in <button class="linkbtn" type="button" data-act="go" data-screen="settings" data-tab="integrations">Settings › Integrations</button>, or use the link below.' : 'There is no phone or email on file for this person.')}</p>`;
 }
 function draftCard(d) {
   const link = String(d.waLink || '').startsWith('https://wa.me/') ? d.waLink : '';
@@ -2767,7 +2767,7 @@ function festivalCalendar() {
       <span class="small cal-src">${esc(src)}</span></div>
     <div class="cal" role="grid" aria-label="${esc(monthName)} festival calendar">
       ${['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((w) => `<div class="cal-w">${w}</div>`).join('')}${cells.join('')}</div>
-    <p class="small">Click a festival, tick the networks you want (Instagram, Facebook, LinkedIn, X or Select all), and one version is drafted for each, in your voice. They wait in Approvals. Approving only puts them on this calendar. Nothing is published.</p>
+    <p class="small">Click a festival, tick the networks you want (Instagram, Facebook, LinkedIn, X or Select all), and one version is drafted for each, in your voice. They wait in Approvals. Once approved, each is published on your connected accounts on its date.</p>
     ${upcoming.length ? `<h3 class="fest-h">Coming up in ${esc(monthName)}</h3><div class="fest-list">${upcoming.map((f) => `<div class="fest-row"><div><b>${esc(f.name)}</b><div class="small">${esc(new Date(f.date + 'T00:00:00Z').toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' }))}${f.kind === 'public' ? ' · public holiday' : ''}</div></div>
       ${drafted(f) ? '<span class="pill">Drafted</span>' : `<button class="btn" type="button" data-act="modal" data-kind="festival" data-date="${esc(f.date)}" data-name="${esc(f.name)}">Draft festival posts</button>`}</div>`).join('')}</div>` : ''}`;
 }
