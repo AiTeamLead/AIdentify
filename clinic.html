@@ -1120,7 +1120,10 @@ function dash() {
   const visits = cap(plural(visitWord()));
   // ONB-9.5: what Chief still does not know about the business. The server lists it (profileGaps); the page only shows it.
   const gapsCard = (state.gaps || []).length ? `<div class="notice" data-gaps><b>Finish your profile</b> <span class="small">Chief uses these in drafts and answers, and asks you instead of guessing.</span><ul>${state.gaps.map((g) => `<li>${esc(g.ask)}</li>`).join('')}</ul><button class="btn" type="button" data-act="go" data-screen="settings" data-tab="business">Add details</button></div>` : '';
-  return `<h1>Dashboard</h1><p class="sub">${hello()}. ${esc(state.biz)} · ${esc(state.city)} · ${esc(state.roleTitle || '')}${state.sample ? ' <span class="pill">SAMPLE rows included</span>' : ''}</p>${gapsCard}
+  const n = waitingCount();
+  const titles = [...(state.otherApprovals || []), ...(state.planApprovals || [])].map((a) => a.summary).concat(pending.map((d) => d.title)).slice(0, 3);
+  const needsOk = n ? `<div class="callout" data-needs-ok style="margin-bottom:14px"><b>Needs your OK: ${n} item${n === 1 ? '' : 's'}</b><ul>${titles.map((t) => `<li>${esc(t)}</li>`).join('')}</ul><button class="btn" type="button" data-act="go" data-screen="approvals">Review and approve</button></div>` : '';
+  return `<h1>Dashboard</h1><p class="sub">${hello()}. ${esc(state.biz)} · ${esc(state.city)} · ${esc(state.roleTitle || '')}${state.sample ? ' <span class="pill">SAMPLE rows included</span>' : ''}</p>${needsOk}${gapsCard}
     <div class="kpis" data-tour="kpis">
       ${tile('Revenue this month', inr(s.revenue || 0), 'Invoices marked paid', 'billing')}
       ${tile('Payments due', inr(chief.paymentsDueInr || 0), (chief.paymentsDue || unpaid.length) + ' unpaid invoices', 'billing')}
