@@ -2,7 +2,7 @@
      source file's own header comment, so editing here is lost on the next run. Fix the file instead. -->
 # Architecture map
 
-110 server modules, 174 test files. Regenerate with `npm run map`.
+111 server modules, 175 test files. Regenerate with `npm run map`.
 
 ## How a request is served
 
@@ -19,13 +19,16 @@ browser → server.js            local: static pages + the routes below
 - **Industry packs never branch layout.** `lib/clinic-packs.js` changes labels, suggestions and sample rows; the screens stay identical.
 - **Nothing leaves the business without approval** (`lib/approvals.js` → `lib/appr-store.js`), and every send writes an audit entry.
 
+> [!WARNING]
+> Unassigned modules: `ses-sender`. Add each to `AREAS` in `scripts/map.mjs`.
+
 ## Most depended-upon modules
 
 Change these carefully: the count is how many other modules import them.
 
 | Module | Imported by | What it is |
 | --- | --- | --- |
-| `lib/text.js` | 39 | Small text helpers that replace regular expressions SonarQube flags as slow (super-linear backtracking,… |
+| `lib/text.js` | 40 | Small text helpers that replace regular expressions SonarQube flags as slow (super-linear backtracking,… |
 | `lib/tenancy.js` | 22 | TEN-1: tenant isolation for the key-value store (pooled pattern: one table, every row owned by a tenant). A… |
 | `lib/backend.js` | 17 | AaaS backend: storage (Neon Postgres or a local file), sign-in, and access rules. Used by server.js (npm… |
 | `lib/llm.js` | 15 | One tool-calling loop for both AI providers. Anthropic (ANTHROPIC_API_KEY) — Messages API with tool_use /… |
@@ -34,7 +37,7 @@ Change these carefully: the count is how many other modules import them.
 | `lib/appr-store.js` | 12 | The approvals list ("as_appr:<email>") is written from many places: Chief, the owner app, channels,… |
 | `lib/clinic.js` | 12 | AaaS v2 small-business team: one workspace per account (as_clinic:<email>). Six agents. Agents only draft;… |
 | `lib/composio.js` | 11 | Composio managed sign-in and tool execution (https://composio.dev). With COMPOSIO_API_KEY set, connectors… |
-| `lib/mailer.js` | 10 | Sends email from the account's connected mailbox, whichever the owner connected (MAIL-1/3): 1. Business email… |
+| `lib/mailer.js` | 11 | Sends email from the account's connected mailbox, whichever the owner connected (MAIL-1/3): 1. Business email… |
 | `lib/agency.js` | 9 | Agency white-label (v2.4, pillar 6) on the current per-account store. An agency owns client workspaces. Each… |
 | `lib/credits.js` | 9 | PLAN-1: the AI credit wallet. One row per account, as_credits:<email>. A credit is a fixed amount of real… |
 
@@ -59,10 +62,10 @@ Storage, tenancy, auth, settings, logging and the HTTP layer. Imported from ever
 
 | Module | Size | In | What it does |
 | --- | --- | --- | --- |
-| `lib/backend.js` | 107 KB | 17 | AaaS backend: storage (Neon Postgres or a local file), sign-in, and access rules. Used by server.js (npm start) and by the Vercel function in api/[...path].js. Storage DATABASE_URL set -> Neon Postgres (table agentsphere_kv, created… |
+| `lib/backend.js` | 108 KB | 17 | AaaS backend: storage (Neon Postgres or a local file), sign-in, and access rules. Used by server.js (npm start) and by the Vercel function in api/[...path].js. Storage DATABASE_URL set -> Neon Postgres (table agentsphere_kv, created… |
 | `lib/db.js` | 34 KB | 3 | Postgres storage (Neon or any Postgres). One key-value table, the same shape as data/kv.json. Driver: Neon URLs (*.neon.tech) use @neondatabase/serverless over HTTPS (works on Vercel and behind firewalls); every other URL uses… |
 | `lib/tenancy.js` | 16 KB | 22 | TEN-1: tenant isolation for the key-value store (pooled pattern: one table, every row owned by a tenant). A tenant is one business account. Who owns a row is decided from its key, here, and nowhere else: • a key whose suffix is an email… |
-| `lib/text.js` | 7 KB | 39 | Small text helpers that replace regular expressions SonarQube flags as slow (super-linear backtracking, S5852). Every helper is a single left-to-right or right-to-left pass, so its time grows linearly with the input. |
+| `lib/text.js` | 7 KB | 40 | Small text helpers that replace regular expressions SonarQube flags as slow (super-linear backtracking, S5852). Every helper is a single left-to-right or right-to-left pass, so its time grows linearly with the input. |
 | `lib/bin.js` | 1 KB | 3 | Programs are started from fixed system folders, not looked up through PATH (SonarQube S4036: a writable folder early in PATH could shadow git, sh, bwrap or cloudflared). Falls back to the bare name only when the program is in none of these… |
 | `lib/obs.js` | 3 KB | 2 | Lightweight request observability. One JSON line per API request on stdout (Vercel and the local server log capture it): {"t":"req","m":"POST","route":"/api/ai","status":200,"ms":812,"ai":1,"cost":0.00004,"mock":0,"uid":"3f2a…"} uid is a… |
 | `lib/logbuf.js` | 665 B | 1 | Keeps the last 2000 server log lines in memory for Settings → Logs & diagnostics (shown redacted). |
@@ -145,9 +148,9 @@ Messages in and out: inbox, email, WhatsApp, Slack, and the per-customer history
 | `lib/inbox.js` | 16 KB | 2 | Social Inbox (INBOX-1): one conversation list over the places a customer writes to the business. This is a READ-SIDE view. It copies no messages. It joins what already exists: - comments / mentions on the owner's posts -> c.engage.items… |
 | `lib/inbox-reply.js` | 9 KB | 2 | A reply to a customer's price / booking / details question, built only from what the owner has approved (INBOX-4): - the catalogue (available rows with a price), the owner's saved FAQ answers, the profile's phone and address. The text is… |
 | `lib/channels.js` | 50 KB | 8 | India-first channels (v2.3, pillar 7). One inbox per account for WhatsApp, SMS and email. WhatsApp uses the Cloud API. SMS uses a provider adapter (Twilio, MSG91, or mock). Email inbound uses the Gmail connection this account already has.… |
-| `lib/mailer.js` | 24 KB | 10 | Sends email from the account's connected mailbox, whichever the owner connected (MAIL-1/3): 1. Business email (any provider): the owner's own SMTP server, address + password (connector "smtp") 2. Gmail app password: SMTP smtp.gmail.com:465… |
+| `lib/mailer.js` | 25 KB | 11 | Sends email from the account's connected mailbox, whichever the owner connected (MAIL-1/3): 1. Business email (any provider): the owner's own SMTP server, address + password (connector "smtp") 2. Gmail app password: SMTP smtp.gmail.com:465… |
 | `lib/ses.js` | 6 KB | 2 | MAIL-5: the two public doors of SES email (sending itself is in lib/mailer.js). /p/u/<token> unsubscribe. The token is encrypted: which business, which address. GET asks, POST does it (mail scanners open links). /api/ses/events Amazon SNS… |
-| `lib/mail-presets.js` | 3 KB | 1 | MAIL-1: the mail server settings for a business address, so the owner rarely types them. A business domain (you@acme.com) does not say who hosts its mail, so the domain's MX record decides; consumer domains are known directly. Unknown… |
+| `lib/mail-presets.js` | 4 KB | 2 | MAIL-1: the mail server settings for a business address, so the owner rarely types them. A business domain (you@acme.com) does not say who hosts its mail, so the domain's MX record decides; consumer domains are known directly. Unknown… |
 | `lib/whatsapp-cloud.js` | 3 KB | 4 | WhatsApp Cloud API (Meta). The one place a WhatsApp message leaves the app. Used by approved replies (lib/channels.js), the owner app's approved drafts (lib/clinic.js) and outreach campaigns (lib/outreach.js). Each account connects its own… |
 | `lib/whatsapp-signup.js` | 4 KB | 2 | WhatsApp Embedded Signup (Meta). The owner clicks Connect on the page, a Meta popup lets them pick or create their WhatsApp Business account and verify their number, and the page hands us a one-time `code` plus the ids. We turn that into a… |
 | `lib/whatsapp-templates.js` | 5 KB | 1 | WhatsApp message templates (Meta). A business can start a conversation with someone who has not written in the last 24 hours only with a template that WhatsApp has approved. A campaign's message becomes one template: {{business_name}}… |
@@ -205,7 +208,7 @@ Images, uploads, generated sites and documents.
 
 | Module | Size | In | What it does |
 | --- | --- | --- | --- |
-| `lib/media.js` | 27 KB | 7 | Images an agent makes or picks up for a post, kept by AaaS and served at an unguessable public address (/api/media/<id>.png) so Instagram, Facebook, LinkedIn or X can fetch them, and so they can be uploaded in the agent's browser.… |
+| `lib/media.js` | 27 KB | 8 | Images an agent makes or picks up for a post, kept by AaaS and served at an unguessable public address (/api/media/<id>.png) so Instagram, Facebook, LinkedIn or X can fetch them, and so they can be uploaded in the agent's browser.… |
 | `lib/media-tunnel.js` | 5 KB | 1 | Public links for post images when AaaS runs on a laptop or any address the internet can't reach. Instagram, Facebook, LinkedIn and X download a post's image from a link. Here AaaS opens a free Cloudflare quick tunnel (no account, no key:… |
 | `lib/sites.js` | 21 KB | 3 | SITE-1.0: Chief builds a one-page website for the owner's business and, after the owner approves the preview, the app publishes it to Vercel. • The model only supplies words (cleanContent). It never writes HTML, CSS or code, and never… |
 | `lib/site-images.js` | 7 KB | 1 | SITE-1.2: the 2-3 pictures on the website Chief builds (hero, about, banner). • The model only says WHAT each picture shows (one short line, checked like every other word). The prompt sent to the image model is built here, with a fixed… |
@@ -233,6 +236,14 @@ What an account may spend, and the reseller surface.
 | `lib/credits.js` | 15 KB | 9 | PLAN-1: the AI credit wallet. One row per account, as_credits:<email>. A credit is a fixed amount of real provider cost (CREDIT_USD, default $0.0025), taken from the cost the provider reports for each call (OpenRouter's usage.cost, else a… |
 | `lib/usage.js` | 6 KB | 1 | Token usage and estimated cost per day, provider, model and agent, plus the monthly spending cap. Stored per month in "as_usage:YYYY-MM": { days: { 'YYYY-MM-DD': { '<provider>\|<model>\|<agent>': {n,in,out,cost,unknown} } }, alerts: [50,80]… |
 | `lib/waitlist.js` | 7 KB | 1 | Waitlist / early access: a public form (waitlist.html → POST /api/waitlist) and an admin list (GET /api/waitlist). One row per person, stored as as_wl:<WhatsApp number>, plus an email index as_wle:<email> → number (both server-only keys,… |
+
+### Unassigned
+
+Not yet placed in an area. Add them to `AREAS` in `scripts/map.mjs`.
+
+| Module | Size | In | What it does |
+| --- | --- | --- | --- |
+| `lib/ses-sender.js` | 10 KB | 1 | MAIL-6: the owner's own From address through SES. The app emails a code to the address (proof that THIS account controls it: SES identities are shared by every business, so SES's own check is not enough), then registers it with SES (v2… |
 
 ## Test index
 
@@ -360,6 +371,7 @@ Names like `v2151` are historical — the description is what the file actually 
 | `review-pr3.test.mjs` | 2 | Playbook import/export safety (lib/playbooks.js): an imported playbook is size-capped, may not carry a script and may not raise its own autonomy; an exported one has contact details scrubbed out of its text. |
 | `security.test.mjs` | 5 | wrong code, weak passwords |
 | `send-errors.test.mjs` | 6 | CONN-3.1: a send that can never succeed as it is (a refused Composio key, a Gmail connection that cannot send here) pauses the campaign with the reason. Only ordinary failures are retried in the background. |
+| `ses-sender.test.mjs` | 5 | MAIL-6: an owner proves their address with a code, SES registers it, and only then is it their From. |
 | `ses.test.mjs` | 7 | MAIL-5: AWS SES sends every email. A fake SMTP server stands in for SES; SNS messages are signed with a throwaway key. |
 | `settings-profile.test.mjs` | 4 | UI-12 / ACC-1: theme switch lives in Settings; Settings › Profile shows the account, last sign-in, sign out, delete account. |
 | `signin-page.test.mjs` | 4 | One sign-in page: "/" (AaaS owner sign-in). /app, /app#signup, #forgot and reset links never show the workplace's own sign-in screen; the reset flow works on "/". Bot Mode frames (/app?bot=1) still open the workplace directly. |
