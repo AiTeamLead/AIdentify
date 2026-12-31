@@ -1086,6 +1086,7 @@ function side() {
       : `<label class="small" style="padding:8px">Industry (sample business)
       <select data-act="pick" aria-label="Industry">${((state.packs) || []).map((p) => `<option value="${esc(p.id)}" ${state.role === p.id ? 'selected' : ''}>${esc(p.title)}</option>`).join('')}</select>
     </label>`}
+    <nav class="nav side-help" aria-label="Help"><button type="button" data-act="go" data-screen="guide" ${screen === 'guide' ? 'aria-current="page"' : ''}><span class="nl">Guide</span></button><button type="button" data-act="tour-start"><span class="nl">Take the tour</span></button></nav>
     <button class="out" type="button" data-act="logout">Sign out</button>
   </aside>`;
 }
@@ -1927,9 +1928,11 @@ function setPrivacy() {
 const TOUR = [
   ['dash', 'Dashboard', 'Your whole business on one page: revenue, payments due, today’s schedule, open enquiries and what needs your approval.'],
   ['front', 'Front Desk', 'Add an enquiry, book it, mark it completed. Follow-ups, reviews and referrals live in the same place.'],
+  ['crm', 'CRM', 'Everyone your business knows, what happened with each, their messages and group campaigns.'],
   ['social', 'Social Media', 'A festival calendar and post drafts. Tick the networks you want, then draft.'],
   ['billing', 'Billing & Invoicing', 'Create an invoice with an offer applied, share the payment link, and mark it paid.'],
   ['approvals', 'Approvals', 'Nothing leaves the business until you approve it here.'],
+  ['settings', 'Settings', 'Your business details, and where you connect WhatsApp, email and social accounts.'],
 ];
 let tourAt = -1;
 const tourKey = () => 'aaas_tour:' + ((state && state.account) || '');
@@ -3071,6 +3074,7 @@ async function act(name, el) {
       if (name === 'cat-del') { if (!confirm('Delete this ' + FW().item + ' from the catalogue?')) return; const r = await api('/api/clinic/catalogue/update', { id: Number(el.dataset.id), delete: true }); told(r, 'Deleted.'); return; }
       if (name === 'cat-status') { const r = await api('/api/clinic/catalogue/update', { id: Number(el.dataset.id), status: el.value }); told(r, 'Status updated.'); return; }
     }
+    if (name === 'tour-start') { miniOpen = false; tourAt = 0; go('dash'); return; }
     if (name === 'tour') { const st = Number(el.dataset.step); if (!st || tourAt + st >= TOUR.length) tourEnd(); else tourAt = Math.max(0, tourAt + st); render(); return; }
     if (name === 'ch-skip') { await answerChannels(); return; }
     if (name === 'ch-gmail') { if (await answerChannels()) go('settings', 'integrations'); return; } // Gmail is connected from Settings, where its sign-in works
