@@ -626,6 +626,16 @@ input:focus, select:focus, textarea:focus { outline:none; border-color:var(--pri
   .hero h1 { font-size:24px; }
   .panel { padding:18px 14px; }
 }
+/* UXR-7: on phones the menu is a top bar that stays put, and one button opens every page in a grid */
+.menu-btn { display:none; }
+.side-help { margin-top:8px; }
+@media (max-width:800px) {
+  .side { position:sticky; top:0; z-index:30; flex-direction:row; flex-wrap:wrap; align-items:center; justify-content:space-between; max-height:100vh; overflow:auto; }
+  .side:not(.open) > :not(.brand):not(.menu-btn) { display:none; }
+  .menu-btn { display:inline-flex; align-items:center; gap:6px; min-height:40px; padding:0 14px; border:1px solid var(--line); border-radius:var(--r-ctl); background:var(--card); color:var(--ink); font-weight:600; }
+  .side.open > .nav, .side.open > label, .side.open > .industry-fixed, .side.open > .out { width:100%; }
+  .side.open .nav { display:grid; grid-template-columns:1fr 1fr; overflow:visible; }
+}
 </style>
 </head>
 <body>
@@ -735,7 +745,7 @@ function navBack() {
   if (navPushed > 0 && navTrail.length) { history.go(-(((history.state && history.state.steps) || 0) + 1)); return; } // popstate below shows the previous section (tab clicks in this section are skipped)
   navTrail = []; navBackStep = true; go('dash'); // a fresh load or a deep link: Back goes home, never out of the app
 }
-function go(s, tab) { s = route(s); if (tab && tabs[s] !== undefined) tabs[s] = tab; const moved = s !== screen; if (moved && screen && !navBackStep) { navTrail.push(screen); navTrail = navTrail.slice(-30); } navBackStep = false; screen = s; if (s === 'funnels' && moved) FUN.asked = false; showAdd = ''; modal = null; drawer = null; err = ''; setView(s); if (moved) { try { history.pushState({ screen: s, tab: tabs[s] || '', steps: 0 }, '', homePath()); navPushed++; } catch (e) {} } saveTabs(); render(); }
+function go(s, tab) { s = route(s); if (tab && tabs[s] !== undefined) tabs[s] = tab; const moved = s !== screen; if (moved && screen && !navBackStep) { navTrail.push(screen); navTrail = navTrail.slice(-30); } navBackStep = false; screen = s; if (s === 'funnels' && moved) FUN.asked = false; showAdd = ''; menuOpen = false; modal = null; drawer = null; err = ''; setView(s); if (moved) { try { history.pushState({ screen: s, tab: tabs[s] || '', steps: 0 }, '', homePath()); navPushed++; } catch (e) {} } saveTabs(); render(); }
 function pname(id) { const p = (state.patients || []).find((x) => x.id === id); return p ? p.name : 'Unknown'; }
 function wanted() { const h = viewHint(); return SCREENS.includes(h) && !(h === 'visit' && state && !state.visitKit) ? h : 'dash'; }
 
@@ -1038,6 +1048,7 @@ function setupView() {
 const readTabs = () => { try { const t = JSON.parse(sessionStorage.getItem('aaas_tabs') || '{}'); return Object.fromEntries(Object.entries(t).filter(([k, v]) => typeof v === 'string' && /^[a-z]+$/.test(k) && /^[a-z]*$/.test(v))); } catch (e) { return {}; } };
 let tabs = { front: 'enquiries', settings: 'business', crm: 'contacts', ...readTabs() };
 function saveTabs() { try { sessionStorage.setItem('aaas_tabs', JSON.stringify(tabs)); } catch (e) {} }
+let menuOpen = false; // UXR-7: the phone menu
 let modal = null; // { kind: 'enquiry' | 'appointment' | 'invoice', ...prefill }
 let enqFilter = 'open';
 const NAV = [['dash', 'Dashboard'], ['front', 'Front Desk'], ['crm', 'CRM'], ['social', 'Social Media'], ['funnels', 'Funnels'], ['billing', 'Billing & Invoicing'], ['approvals', 'Approvals'], ['skills', 'Skills'], ['settings', 'Settings']];
@@ -1074,8 +1085,9 @@ function tabBar(scr, list) {
 const waitingCount = () => (state.pending || []).length + (state.planApprovals || []).length + (state.otherApprovals || []).length;
 function side() {
   const pending = waitingCount();
-  return `<aside class="side">
+  return `<aside class="side${menuOpen ? ' open' : ''}">
     <div class="brand"><img class="brand-logo" src="/brand/aidentify-logo.svg" alt="" width="36" height="36"><div><b class="brand-name"><span class="brand-ai">AI</span><span class="brand-rest">dentify</span></b><span>${esc(state.biz || '')}</span></div></div>
+    <button class="menu-btn" type="button" data-act="menu" aria-expanded="${menuOpen}">${menuOpen ? 'Close' : 'Menu'}${pending && !menuOpen ? ` <span class="badge">${pending}</span>` : ''}</button>
     <button class="side-chief${chiefTipShown() ? ' pulse' : ''}" type="button" data-act="chief-mini" aria-expanded="${miniOpen ? 'true' : 'false'}" aria-controls="chiefMini">${chiefIcon(24)}<span>Ask Chief</span></button>
     <nav class="nav" aria-label="Main">
       ${NAV.map(([id, label]) => `${NAV_GROUP[id] ? `<div class="nav-cap" aria-hidden="true">${NAV_GROUP[id]}</div>` : ''}<button type="button" data-act="go" data-screen="${id}" data-tour="${id}" ${screen === id ? 'aria-current="page"' : ''}><svg class="ni" viewBox="0 0 24 24" aria-hidden="true">${NAV_ICON[id] || ''}</svg><span class="nl">${esc(label)}</span>${id === 'approvals' && pending ? `<span class="badge">${pending}</span>` : ''}${id === 'crm' && ixWaiting() ? `<span class="badge" title="Customer conversations waiting on you">${ixWaiting()}</span>` : ''}</button>`).join('')}
@@ -3074,6 +3086,7 @@ async function act(name, el) {
       if (name === 'cat-del') { if (!confirm('Delete this ' + FW().item + ' from the catalogue?')) return; const r = await api('/api/clinic/catalogue/update', { id: Number(el.dataset.id), delete: true }); told(r, 'Deleted.'); return; }
       if (name === 'cat-status') { const r = await api('/api/clinic/catalogue/update', { id: Number(el.dataset.id), status: el.value }); told(r, 'Status updated.'); return; }
     }
+    if (name === 'menu') { menuOpen = !menuOpen; render(); return; }
     if (name === 'tour-start') { miniOpen = false; tourAt = 0; go('dash'); return; }
     if (name === 'tour') { const st = Number(el.dataset.step); if (!st || tourAt + st >= TOUR.length) tourEnd(); else tourAt = Math.max(0, tourAt + st); render(); return; }
     if (name === 'ch-skip') { await answerChannels(); return; }
