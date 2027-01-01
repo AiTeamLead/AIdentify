@@ -221,18 +221,29 @@
 
   // Do the math: the visitor's own rough numbers against a plan (price with GST, like for like). 
   const TOOLS = [
-    { id: 'funnel', name: 'Funnel builder', amt: 1000 },
-    { id: 'chat', name: 'Chat widget', amt: 800 },
-    { id: 'crm', name: 'CRM', amt: 1200 },
-    { id: 'wa', name: 'WhatsApp + email follow-ups', amt: 1500 },
-    { id: 'inv', name: 'Invoicing with UPI', amt: 500 },
-    { id: 'soc', name: 'Social media scheduler', amt: 700 },
+    { id: 'funnel', name: 'Funnel builder', amt: 1000, need: 'standard' },
+    { id: 'chat', name: 'Chat widget', amt: 800, need: 'standard' },
+    { id: 'crm', name: 'CRM', amt: 1200, need: 'standard' },
+    { id: 'wa', name: 'WhatsApp + email follow-ups', amt: 1500, need: 'standard' },
+    { id: 'inv', name: 'Invoicing with UPI', amt: 500, need: 'standard' },
+    { id: 'soc', name: 'Social media scheduler', amt: 700, need: 'pro' },
   ];
+  const RANK = { standard: 1, pro: 2, enterprise: 3 };
+  const PLAN_HINTS = {
+    standard: 'Standard covers Funnels, chat widget, CRM, WhatsApp + email follow-ups and UPI invoices.',
+    pro: 'Premium adds social posts and replies and 3x the AI credits.',
+    enterprise: 'Agency runs 5 client workspaces under your own brand, with credits pooled.',
+  };
   const rowsEl = $('calc-rows'), pickEl = $('plan-pick');
   if (rowsEl && pickEl) {
-    let planId = (paid.find((p) => p.popular) || paid[0]).id;
     const state = TOOLS.map((t) => ({ ...t, on: !t.soon }));
+    const neededPlan = () => state.filter((t) => t.on && !t.soon).reduce((m, t) => (RANK[t.need] > RANK[m] ? t.need : m), 'standard');
+    let planId = neededPlan(), manual = false, customNote = '';
+    const syncPick = () => { [...pickEl.children].forEach((c, i) => c.setAttribute('aria-checked', String(paid[i].id === planId))); };
     function calc() {
+      const need = neededPlan();
+      if (!manual || RANK[planId] < RANK[need]) planId = need;
+      syncPick();
       const live = state.filter((t) => t.on && !t.soon);
       const total = live.reduce((s, t) => s + (Number(t.amt) || 0), 0);
       const p = paid.find((x) => x.id === planId), g = withGst(p);
@@ -242,6 +253,9 @@
       $('c-plan').textContent = rs(g) + ' / month';
       const save = (total - g) * 12;
       $('c-save').textContent = !total ? '—' : save > 0 ? rs(save) : 'About the same';
+      const noteEl = $('c-note');
+      if (noteEl) noteEl.textContent = customNote || PLAN_HINTS[planId] || '';
+      customNote = '';
     }
     state.forEach((t) => {
       const row = document.createElement('div'); row.className = 'crow' + (t.soon ? ' off' : '');
@@ -253,14 +267,21 @@
       const amt = document.createElement('span'); amt.className = 'amt'; amt.append('₹');
       const inp = document.createElement('input'); inp.type = 'number'; inp.min = '0'; inp.step = '100'; inp.inputMode = 'numeric'; inp.value = String(t.amt);
       inp.setAttribute('aria-label', t.name + ' monthly cost'); inp.disabled = !!t.soon; amt.append(inp);
-      cb.addEventListener('change', () => { t.on = cb.checked; row.classList.toggle('off', !t.on); calc(); });
+      cb.addEventListener('change', () => { t.on = cb.checked; row.classList.toggle('off', !t.on); manual = false; calc(); });
       inp.addEventListener('input', () => { t.amt = Math.max(0, Number(inp.value) || 0); calc(); });
       row.append(lab, amt); rowsEl.appendChild(row);
     });
     paid.forEach((p) => {
       const b = document.createElement('button'); b.type = 'button'; b.setAttribute('role', 'radio'); b.textContent = p.name;
       b.setAttribute('aria-checked', String(p.id === planId));
-      b.addEventListener('click', () => { planId = p.id; [...pickEl.children].forEach((c, i) => c.setAttribute('aria-checked', String(paid[i].id === planId))); calc(); });
+      b.addEventListener('click', () => {
+        if (RANK[p.id] < RANK[neededPlan()]) {
+          customNote = 'Social posts and replies require Premium, so Premium stays selected.';
+          calc();
+          return;
+        }
+        planId = p.id; manual = true; calc();
+      });
       pickEl.appendChild(b);
     });
     calc();

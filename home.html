@@ -95,7 +95,7 @@
         <h2 class="big" id="problem-title">Six tools. Six bills.<br><span class="dim">One tired owner.</span></h2>
         <p class="lede">Most small businesses glue together a funnel builder, a chat widget, a CRM, a WhatsApp tool, a social scheduler and an invoicing app. Six logins, and leads still slip through the gaps.</p>
         <ol class="tools">
-          <li class="tool-row"><span class="num-b">01</span><b>Funnel builder</b></li>
+          <li class="tool-row"><span class="num-b">01</span><b>Funnel builder</b><span class="tag-m">Separate bill</span></li>
           <li class="tool-row"><span class="num-b">02</span><b>Chat widget</b><span class="tag-m">Separate bill</span></li>
           <li class="tool-row"><span class="num-b">03</span><b>CRM</b><span class="tag-m">Separate bill</span></li>
           <li class="tool-row"><span class="num-b">04</span><b>WhatsApp follow-up tool</b><span class="tag-m">Separate bill</span></li>
@@ -135,7 +135,7 @@
           <div class="feat-t">
             <p class="kick sm">Follow-ups</p>
             <h3>Follow-ups wait for your yes.</h3>
-            <ul class="ticks"><li>Connect your own WhatsApp Business number</li><li>Email follow-ups from your own mailbox</li><li>Approve, edit or skip each one</li></ul>
+            <ul class="ticks"><li>Connect your own WhatsApp Business number (Cloud API)</li><li>Email follow-ups from your verified business email (or via AIdentify)</li><li>Approve, edit or skip each one</li></ul>
           </div>
           <div class="mock" aria-hidden="true">
             <div class="draft"><p>Hi Meera, your check-up is due. Want a slot this week?</p><span class="b-go">Approve and send</span><span class="b-line">Edit</span></div>
@@ -155,13 +155,13 @@
           </div>
         </div>
 
-        <div class="feat is-soon">
+        <div class="feat">
           <div class="feat-t">
-            <p class="kick sm">Funnel + chat widget <span class="tag-m soon">Coming soon</span></p>
+            <p class="kick sm">Funnel + chat widget</p>
             <h3>A Funnel that answers back.</h3>
-            <ul class="ticks"><li>On its way: a page that chats with visitors</li><li>Every chat saved to your CRM as a lead</li></ul>
+            <ul class="ticks"><li>Publish a lead funnel page and add an AI chat widget to answer visitors</li><li>Every chat and form entry is saved to your CRM as a lead</li></ul>
           </div>
-          <div class="mock dim-mock" aria-hidden="true">
+          <div class="mock" aria-hidden="true">
             <div class="bub ai">Hi! Looking for a slot this week?</div><div class="bub me">Yes, Saturday morning.</div><p class="foot">Lead saved to CRM.</p>
           </div>
         </div>
@@ -180,6 +180,7 @@
               <div><dt id="c-plan-l">AIdentify</dt><dd id="c-plan">&nbsp;</dd></div>
               <div class="save"><dt>You could save every year</dt><dd id="c-save">&nbsp;</dd></div>
             </dl>
+            <p class="foot" id="c-note" style="margin:0 0 12px"></p>
             <a class="btn-dark" href="/Aesthetic#signup" data-start>Start free</a>
           </div>
         </div>
@@ -217,7 +218,7 @@
         </div>
         <div class="caps" id="caps-grid">
           <article class="cap" data-cat="found"><h3>Funnel builder</h3><p>A page with a form that turns visitors into leads.</p><span class="tag-m">Standard</span></article>
-          <article class="cap" data-cat="found"><h3>One-page website</h3><p>Chief drafts it, you preview it. Publish on a free link with Standard.</p><span class="tag-m">Free</span></article>
+          <article class="cap" data-cat="found"><h3>One-page website</h3><p>Chief drafts a lead page you can preview. Connect your own domain on Standard.</p><span class="tag-m">Free</span></article>
           <article class="cap" data-cat="found"><h3>AI chat widget</h3><p>Answers visitors and saves every chat as a lead.</p><span class="tag-m">Free</span></article>
           <article class="cap" data-cat="found"><h3>Your own domain</h3><p>Connect the address your customers already know.</p><span class="tag-m">Standard</span></article>
           <article class="cap" data-cat="found"><h3>Social posts and replies</h3><p>Drafts posts with pictures. Each one waits for your approval.</p><span class="tag-m">Premium</span></article>
@@ -225,8 +226,8 @@
           <article class="cap" data-cat="follow"><h3>Front desk</h3><p>Replies to enquiries, shares prices and offers booking slots.</p></article>
           <article class="cap" data-cat="follow"><h3>Lead CRM</h3><p>Contacts, deals and stages in one place.</p><span class="tag-m">Free</span></article>
           <article class="cap" data-cat="follow"><h3>CSV and Excel import</h3><p>Bring your customer list. See what it will do before you confirm.</p></article>
-          <article class="cap" data-cat="follow"><h3>WhatsApp follow-ups</h3><p>From your own WhatsApp Business number, after you approve.</p><span class="tag-m">Standard</span></article>
-          <article class="cap" data-cat="follow"><h3>Email follow-ups</h3><p>Sent from your own mailbox, after you approve.</p><span class="tag-m">Standard</span></article>
+          <article class="cap" data-cat="follow"><h3>WhatsApp follow-ups</h3><p>From your own WhatsApp Business number (Cloud API), after you approve.</p><span class="tag-m">Standard</span></article>
+          <article class="cap" data-cat="follow"><h3>Email follow-ups</h3><p>From your verified business email (or via AIdentify with replies to you), after you approve.</p><span class="tag-m">Standard</span></article>
           <article class="cap" data-cat="follow"><h3>Approve every message</h3><p>One queue. Approve, edit or skip.</p><span class="tag-m">Free</span></article>
           <article class="cap" data-cat="follow"><h3>Booking links</h3><p>Share a link and let customers pick a slot.</p></article>
           <article class="cap" data-cat="follow"><h3>Outreach</h3><p>Upload a list, approve the message once, send under daily limits.</p></article>
@@ -274,7 +275,7 @@
 </main>
 
 <footer>
-  <div class="wrap"><span>© 2026 AIdentify by IntelligenzIT · Hyderabad, India</span><span><a href="/privacy">Privacy</a><a href="/terms">Terms</a><a href="/data-deletion">Delete data</a><a href="/white-label">White Label</a><a href="/Aesthetic">Sign in</a></span></div>
+  <div class="wrap"><span>© 2027 AIdentify by IntelligenzIT · Hyderabad, India</span><span><a href="/privacy">Privacy</a><a href="/terms">Terms</a><a href="/data-deletion">Delete data</a><a href="/white-label">White Label</a><a href="/Aesthetic">Sign in</a></span></div>
 </footer>
 
 <div class="thinking" id="thinking" hidden role="status"><span class="who">AI</span><span>Setting up your agent</span><span class="dots"><i></i><i></i><i></i></span></div>
