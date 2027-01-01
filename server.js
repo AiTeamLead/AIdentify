@@ -103,7 +103,7 @@ async function serve(req, res) {
       if (home === 'landing-v2.html') html = applyPriceTokens(html);
       return send(res, 200, html, 'text/html; charset=utf-8');
     }
-    { const to = { '/login': '/Aesthetic', '/signin': '/Aesthetic', '/signup': '/Aesthetic#signup', '/register': '/Aesthetic#signup', '/forgot-password': '/Aesthetic#forgot', '/reset-password': '/Aesthetic#forgot' }[url.pathname]; // one sign-in screen
+    { const to = { '/login': '/Aesthetic', '/signin': '/Aesthetic', '/start': '/Aesthetic', '/signup': '/Aesthetic#signup', '/register': '/Aesthetic#signup', '/forgot-password': '/Aesthetic#forgot', '/reset-password': '/Aesthetic#forgot', '/privacy-policy': '/privacy', '/delete-data': '/data-deletion' }[url.pathname]; // one sign-in screen
       if (req.method === 'GET' && to) { res.writeHead(302, { Location: to }); return res.end(); } }
     if (req.method === 'GET' && (url.pathname === '/setup' || url.pathname === '/setup.html')) { // first-run admin setup
       return send(res, 200, await fs.readFile(path.join(dir, 'setup.html')), 'text/html; charset=utf-8');
@@ -122,6 +122,15 @@ async function serve(req, res) {
     }
     if (req.method === 'GET' && (url.pathname === '/pricing' || url.pathname === '/pricing.html')) {
       return send(res, 200, await fs.readFile(path.join(dir, 'pricing.html')), 'text/html; charset=utf-8');
+    }
+    if (req.method === 'GET' && (url.pathname === '/privacy' || url.pathname === '/privacy.html')) {
+      return send(res, 200, await fs.readFile(path.join(dir, 'privacy.html')), 'text/html; charset=utf-8');
+    }
+    if (req.method === 'GET' && (url.pathname === '/terms' || url.pathname === '/terms.html')) {
+      return send(res, 200, await fs.readFile(path.join(dir, 'terms.html')), 'text/html; charset=utf-8');
+    }
+    if (req.method === 'GET' && (url.pathname === '/data-deletion' || url.pathname === '/data-deletion.html')) {
+      return send(res, 200, await fs.readFile(path.join(dir, 'data-deletion.html')), 'text/html; charset=utf-8');
     }
     if (req.method === 'GET' && url.pathname === '/onboarding-rules.js') { // field rules shared by the page and the server
       return send(res, 200, await fs.readFile(path.join(dir, 'lib', 'onboarding-rules.js')), 'text/javascript; charset=utf-8');
