@@ -113,7 +113,7 @@ test('the prompt carries the business facts, booking link and recent conversatio
 
   const big = 'x'.repeat(2000);
   const prompt = F.buildFrontDeskPrompt({
-    business: { name: big, about: big, services: big, prices: big, hours: big, location: big, booking_link: big, tone: big },
+    business: { name: big, about: big, services: big, prices: big, hours: big, location: big, booking_link: big, tone: big, booking_hours: big, booking_link_info: big, today: big },
     faqs: Array.from({ length: 40 }, () => ({ q: big, a: big })),
     conversation: Array.from({ length: 6 }, () => 'visitor: ' + big),
     inbound: big,
@@ -134,4 +134,90 @@ test('a website chat AI reply is charged to the account credits', async () => {
     assert.equal(after.tokens.calls, before.tokens.calls + 1);
     assert.ok(after.trial.used > before.trial.used);
   } finally { await s.stop(); }
+});
+
+test('the model is told that the booking link only requests a visit', () => {
+  const system = F.frontDeskSystem();
+  assert.match(system, /request a visit here and the team will confirm a time/);
+  assert.match(system, /only opens a "Request a visit" form/);
+  assert.match(system, /never say slots, appointments or availability can be seen, checked or chosen there/);
+  assert.match(system, /outside the saved hours.*politely mention those hours/);
+  assert.match(system, /If no hours are given, say the team will confirm/);
+});
+
+test('only owner-saved opening hours and booking availability reach the model', async () => {
+  const s = await startServer({ ...MOCK, WIDGET_RATE_MAX: '100' });
+  try {
+    const { tok, token } = await setup(s, 'fd-hours@example.com', { faqs: [], limits: { daily_cap: 100, max_chars: 2000 } });
+    let n = 0;
+    const facts = async () => {
+      const v = 'visitorHR' + String(++n).padStart(3, '0');
+      await send(s, token, v, '[[mock:fd_echo]] Do you have an appointment free this Saturday morning?');
+      const { draft } = await draftFor(s, tok, v);
+      assert.match(draft.body, /^ECHO /);
+      return JSON.parse(draft.body.slice(5)).business;
+    };
+    const initial = (await s.api('/api/frontdesk', undefined, tok)).d.availability;
+    assert.deepEqual(initial.days, [1, 2, 3, 4, 5]);
+    assert.equal(initial.start, '10:00');
+    assert.equal(initial.end, '18:00');
+
+    let f = await facts();
+    assert.equal(f.hours, undefined, 'default availability is not presented as opening hours');
+    assert.equal(f.booking_hours, undefined);
+    assert.equal(f.today, undefined);
+    assert.match(f.booking_link_info, /Request a visit form only; the team confirms a time/);
+
+    assert.equal((await s.api('/api/frontdesk/availability', { timezone: 'Invalid/Zone', start: '09:00' }, tok)).status, 400);
+    assert.equal((await facts()).hours, undefined, 'a rejected save does not make defaults official');
+    assert.equal((await s.api('/api/frontdesk/availability', {}, tok)).status, 200);
+    assert.equal((await facts()).hours, undefined, 'an empty save does not make defaults official');
+
+    assert.equal((await s.api('/api/frontdesk/availability', { timezone: 'Asia/Kolkata', start: '10:00', end: '18:00', slot_minutes: 30 }, tok)).status, 200);
+    f = await facts();
+    assert.equal(f.hours, 'Monday to Friday, 10am to 6pm', 'explicitly saving the same values as the default counts');
+    assert.match(f.today, /^(Sunday|Monday|Tuesday|Wednesday|Thursday|Friday|Saturday) .*Asia\/Kolkata/);
+
+    await s.api('/api/frontdesk/availability', { days: [1, 3, 6], start: '09:30', end: '17:00' }, tok);
+    assert.equal((await facts()).hours, 'Monday, Wednesday and Saturday, 9:30am to 5pm');
+
+    const profile = await s.api('/api/clinic/profile', { hours: 'Monday to Saturday, 9am to 7pm' }, tok);
+    assert.equal(profile.status, 200, JSON.stringify(profile.d));
+    f = await facts();
+    assert.equal(f.hours, 'Monday to Saturday, 9am to 7pm');
+    assert.equal(f.booking_hours, 'Monday, Wednesday and Saturday, 9:30am to 5pm');
+
+    const other = await setup(s, 'fd-hours-other@example.com', { faqs: [] });
+    await send(s, other.token, 'visitorHOther', '[[mock:fd_echo]] Are you open on Sunday?');
+    const otherFacts = JSON.parse((await draftFor(s, other.tok, 'visitorHOther')).draft.body.slice(5)).business;
+    assert.equal(otherFacts.hours, undefined, 'another account does not receive these hours');
+  } finally { await s.stop(); }
+});
+
+test('recording a booking does not turn default hours into owner-saved hours', async () => {
+  const memory = (initial = {}) => {
+    const data = new Map(Object.entries(initial).map(([k, v]) => [k, JSON.stringify(v)]));
+    return {
+      get: async (k) => data.has(k) ? { v: data.get(k) } : null,
+      put: async (k, v) => { data.set(k, String(v)); },
+      data: (k) => data.has(k) ? JSON.parse(data.get(k)) : null,
+    };
+  };
+  const email = 'hours@example.com', key = 'as_book:' + email;
+  const start = Date.parse('2027-01-04T10:00:00+05:30');
+  const cases = [
+    [undefined, false],
+    [{ ...F.defaultAvailability(), bookings: [] }, true],
+    [{ ...F.defaultAvailability(), bookings: [{ start: 1 }] }, false],
+    [{ ...F.defaultAvailability(), start: '11:00', bookings: [{ start: 1 }] }, true],
+    [{ ...F.defaultAvailability(), bookings: [], availability_saved: true }, true],
+    [{ ...F.defaultAvailability(), bookings: [], availability_saved: false }, false],
+  ];
+  for (const [initial, expected] of cases) {
+    const st = memory(initial ? { [key]: initial } : {});
+    const at = initial && initial.start === '11:00' ? Date.parse('2027-01-04T11:00:00+05:30') : start;
+    const booked = await F.commitBooking(st, email, null, { start: at, channel: 'webchat' });
+    assert.ok(booked);
+    assert.equal(st.data(key).availability_saved, expected, JSON.stringify(initial));
+  }
 });
