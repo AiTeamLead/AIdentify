@@ -58,7 +58,7 @@ test('landing v2 reuses the waitlist business types, with no default on the main
   assert.match(js, /fetch\('\/api\/waitlist'/);
   assert.match(main, /class="tab" href="\/white-label"/);
   assert.doesNotMatch(main, /₹14,999/);
-  assert.match(wl, /₹14,999/);
+  assert.match(wl, /₹9,999/);
   assert.match(main, /\{\{SELF_INR\}\}/);
   assert.match(main, /\{\{HOSTED_INR\}\}/);
   assert.match(main, /\{\{SETUP_INR\}\}/);
@@ -138,7 +138,7 @@ test('server serves /v2 and /white-label and leaves / on the app', async (t) => 
   assert.doesNotMatch(html, /\bsms\b/);
   const wl = await fetch(s.base + '/white-label');
   assert.equal(wl.status, 200);
-  assert.match(await wl.text(), /Resell AaaS under your brand/);
+  assert.match(await wl.text(), /Resell AIdentify under your brand/);
   const css = await fetch(s.base + '/landing-v2.css');
   assert.equal(css.status, 200);
   assert.match(css.headers.get('content-type'), /text\/css/);
@@ -184,5 +184,5 @@ test('landing site serves v2 at / and v1 at /v1', async (t) => {
   assert.match(v1Html, /Never miss a lead again/);
   assert.doesNotMatch(v1Html, /landing-v2/);
   const wl = await fetch(s.base + '/white-label');
-  assert.match(await wl.text(), /Resell AaaS under your brand/);
+  assert.match(await wl.text(), /Resell AIdentify under your brand/);
 });
