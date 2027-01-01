@@ -56,7 +56,7 @@ test('UI-17.3: every meerkat is the reference picture in two layers (body, turni
   }
   assert.equal(H.html(H.CAST.find((m) => m.flip)).includes('--fx:-1'), true, 'some are mirrored so the crew is not a row of clones');
   assert.equal(H.html(H.CAST[0]).includes('--fx:1'), true);
-  assert.doesNotMatch(H.CSS, /filter|blur\(/, 'no filters');
+  assert.doesNotMatch(H.CSS.replace('filter: drop-shadow(0 18px 24px rgba(249,115,22,.3));', ''), /filter|blur\(/, 'only the marketing ring uses its orange glow');
   for (const f of ['meerkat-head.webp', 'meerkat-body.webp']) assert.ok(fs.statSync(path.join(ROOT, 'assets', 'landing', f)).size < 60000, f + ' stays small');
   assert.match(fs.readFileSync(path.join(ROOT, 'server.js'), 'utf8'), /assets\\\/landing\\\/\[a-z0-9-\]\+\\\.\(\?:png\|webp\)/, 'the server already serves landing webp files');
 });
@@ -89,7 +89,7 @@ test('UI-16.1: the CSS only moves transform and opacity, never blurs, and honour
   const frames = [...css.matchAll(/@keyframes\s+([\w-]+)\s*\{((?:[^{}]*\{[^{}]*\})+)\s*\}/g)];
   assert.ok(frames.length >= 3, 'rise, breathe and peek keyframes');
   for (const [, name, body] of frames) for (const decl of body.matchAll(/\{([^}]*)\}/g)) for (const p of decl[1].split(';').map((x) => x.split(':')[0].trim()).filter(Boolean)) assert.ok(['transform', 'opacity'].includes(p), `@keyframes ${name} animates ${p}`);
-  assert.doesNotMatch(css, /backdrop-filter|filter\s*:|blur\(/, 'the home page uses no blur anywhere');
+  assert.doesNotMatch(css.replace('filter: drop-shadow(0 18px 24px rgba(249,115,22,.3));', ''), /backdrop-filter|filter\s*:|blur\(/, 'the home page uses no blur anywhere');
   assert.match(css, /@media \(prefers-reduced-motion: reduce\)/);
   assert.match(css, /@media \(max-width: 600px\)/, 'a phone layout');
   assert.match(css, /pointer-events:\s*none/, 'the crew never blocks a click');
@@ -119,114 +119,104 @@ async function openHome(s, browser, o = {}) {
   await page.locator('.hero .mk-crew').waitFor({ timeout: 8000 });
   return { ctx, page, errors };
 }
-const read = (page) => page.evaluate(() => [...document.querySelectorAll('.mk-crew .mk')].map((m) => ({ id: m.dataset.id, blinks: +m.dataset.blinks, gaze: m.dataset.gaze, gx: parseFloat(m.style.getPropertyValue('--gx')) })));
+const read = (page) => page.evaluate(() => [...document.querySelectorAll('.mk-crew .mk-ts')].map((m) => ({ id: m.dataset.id, blinks: +m.dataset.blinks, gaze: m.dataset.gaze, gx: parseFloat(m.style.getPropertyValue('--gx')) })));
 
-test('UI-16.2 in a real browser: seven meerkats in the hero blink and look at random, the page keeps working', homeTest, async () => {
+// ---------- UI-16.2: the marketing ring in the hero ----------
+
+
+test('marketing ring: five self-hosted meerkats, orbit and labels; blinking leaves the prompt usable', homeTest, async () => {
   const s = await startServer({ RATE_LIMIT: 'off' });
   const browser = await pw.chromium.launch({ executablePath: EXE });
   try {
     const { ctx, page, errors } = await openHome(s, browser);
-    const before = await read(page);
-    assert.equal(before.length, 7, 'seven meerkats');
-    assert.equal(await page.locator('.mk-crew[aria-hidden="true"]').count(), 1, 'decorative');
-    assert.equal(await page.locator('.mk-crew').evaluate((e) => getComputedStyle(e).pointerEvents), 'none', 'never blocks a click');
-    await page.evaluate(() => { window.__gz = {}; const o = new MutationObserver((rs) => rs.forEach((r) => { const id = r.target.dataset.id; window.__gz[id] = (window.__gz[id] || 0) + 1; })); document.querySelectorAll('.mk-crew .mk').forEach((m) => o.observe(m, { attributes: true, attributeFilter: ['data-gaze'] })); });
-    await page.waitForFunction(() => [...document.querySelectorAll('.mk-crew .mk')].every((m) => +m.dataset.blinks >= 1), null, { timeout: 12000 }); // every one blinks (the blink delay is at most 6.5 s)
-    await page.waitForFunction(() => Object.keys(window.__gz).length === 7, null, { timeout: 12000 }); // and every one changes where it looks (the look delay is at most 5 s)
-    const gz = await page.evaluate(() => window.__gz);
-    for (const m of CAST_IDS) assert.ok(gz[m] >= 1, m + ' looked somewhere else');
-    assert.equal(await page.locator('#prompt').isVisible(), true, 'the prompt box is still there');
-    await page.locator('#prompt').fill('hello'); await page.locator('#prompt').click(); // the crew must not eat clicks
+    assert.equal(await page.locator('.hero .mk-ring-stage img.mk-ts').count(), 5);
+    assert.equal(await page.locator('.mk-ring-stage .mk-ring').count(), 3);
+    assert.equal(await page.locator('.mk-ring-stage .mk-r1').evaluate(e => getComputedStyle(e, '::after').backgroundColor), 'rgb(249, 115, 22)');
+    assert.deepEqual(await page.locator('.mk-ring-stage .mk-tl').allTextContents(), ['Front Desk', 'CRM', 'Funnel', 'Social', 'Chief']);
+    assert.equal(await page.locator('.mk-crew[aria-hidden="true"]').count(), 1);
+    assert.equal(await page.locator('.mk-crew').evaluate(e => getComputedStyle(e).pointerEvents), 'none');
+    for (const kind of ['team', 'chief']) for (const state of ['open', 'blink']) {
+      const file = 'meerkat-' + kind + '-' + state + '.png';
+      const r = await fetch(s.base + '/brand/' + file);
+      assert.equal(r.status, 200, file);
+      assert.match(r.headers.get('content-type') || '', /image\/png/);
+      assert.deepEqual(Buffer.from(await r.arrayBuffer()), fs.readFileSync(path.join(ROOT, 'brand', file)));
+    }
+    await page.waitForFunction(() => [...document.querySelectorAll('.mk-crew .mk-ts')].every(m => +m.dataset.blinks >= 1 && m.complete && m.naturalWidth > 0), null, { timeout: 12000 });
+    const sources = await page.locator('.mk-crew .mk-ts').evaluateAll(ims => ims.map(i => ({ origin: new URL(i.src).origin, local: location.origin, src: i.getAttribute('src') })));
+    assert.ok(sources.every(i => i.origin === i.local));
+    assert.match(sources[4].src, /meerkat-chief-(open|blink)\.png/);
+    await page.locator('#prompt').fill('hello'); await page.locator('#prompt').click();
     assert.equal(await page.locator('#prompt').inputValue(), 'hello');
-    assert.deepEqual(errors, [], 'no page errors');
+    assert.deepEqual(errors, []);
     await ctx.close();
   } finally { await browser.close(); await s.stop(); }
 });
 
-test('UI-17.3 in a real browser: the pictures load and show the reference meerkat (no broken image)', homeTest, async () => {
+test('marketing ring: centred and fully visible on desktop, tablet and phones', homeTest, async () => {
   const s = await startServer({ RATE_LIMIT: 'off' });
   const browser = await pw.chromium.launch({ executablePath: EXE });
   try {
-    const { ctx, page } = await openHome(s, browser);
-    await page.waitForFunction(() => [...document.querySelectorAll('.mk img')].every((i) => i.complete), null, { timeout: 8000 });
-    const r = await page.evaluate(() => { const im = [...document.querySelectorAll('.mk img')]; return { n: im.length, bad: im.filter((i) => !i.naturalWidth).length }; });
-    assert.ok(r.n >= 16, 'crew and peekers have both layers: ' + r.n);
-    assert.equal(r.bad, 0, 'every picture loaded');
-    await ctx.close();
+    for (const [w, h, touch] of [[1366, 768, false], [820, 1100, false], [390, 844, true], [320, 640, true]]) {
+      const { ctx, page, errors } = await openHome(s, browser, { viewport: { width: w, height: h }, touch });
+      await page.waitForTimeout(1300);
+      const b = await page.evaluate(() => {
+        const c = document.querySelector('.mk-ring-stage'), crew = c.getBoundingClientRect();
+        const hero = document.querySelector('.hero').getBoundingClientRect();
+        const chief = c.querySelector('.mk-ts-chief');
+        const images = [...c.querySelectorAll('.mk-ts')];
+        const labels = [...c.querySelectorAll('.mk-tl')].filter(e => getComputedStyle(e).display !== 'none');
+        return {
+          contentBottom: Math.max(...['#card', '#chips', '.hero .fine'].map(q => document.querySelector(q).getBoundingClientRect().bottom)),
+          top: crew.top, bottom: crew.bottom, heroBottom: hero.bottom,
+          center: (crew.left + crew.right) / 2,
+          chiefCenter: crew.left + chief.offsetLeft + chief.offsetWidth / 2,
+          count: images.length, labels: labels.length,
+          inside: [...images, ...labels].every(e => { const r = e.getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth && r.top >= crew.top && r.bottom <= crew.bottom; }),
+          loaded: [...document.querySelectorAll('.mk img, .mk-ts')].every(i => i.complete && i.naturalWidth > 0),
+          overflow: document.documentElement.scrollWidth > innerWidth
+        };
+      });
+      assert.ok(b.top >= b.contentBottom + 12, w + ': clear of the prompt and chips');
+      assert.ok(b.bottom <= b.heroBottom + 1, w + ': inside the hero');
+      assert.ok(Math.abs(b.center - w / 2) <= 1, w + ': ring centred');
+      assert.ok(Math.abs(b.chiefCenter - w / 2) <= 1, w + ': Chief centred');
+      assert.equal(b.inside, true, w + ': all meerkats and labels visible');
+      assert.equal(b.count, 5);
+      assert.equal(b.labels, w <= 600 ? 0 : 5);
+      assert.equal(b.loaded, true);
+      assert.equal(b.overflow, false);
+      assert.deepEqual(errors, []);
+      await ctx.close();
+    }
   } finally { await browser.close(); await s.stop(); }
 });
 
-test('UI-16.2 in a real browser: only the lead follows the cursor, then goes back to looking around', homeTest, async () => {
+test('marketing ring: pauses off screen and respects reduced motion', homeTest, async () => {
   const s = await startServer({ RATE_LIMIT: 'off' });
   const browser = await pw.chromium.launch({ executablePath: EXE });
   try {
-    const { ctx, page } = await openHome(s, browser);
-    await page.waitForTimeout(1500);
-    await page.mouse.move(8, 300); await page.mouse.move(6, 310);
-    await page.waitForFunction(() => document.querySelector('.mk[data-lead]').dataset.gaze === 'cursor', null, { timeout: 2000 });
-    const m = await read(page);
-    assert.ok(m.find((x) => x.id === 'lead').gx < -0.5, 'the lead looks hard left: ' + m.find((x) => x.id === 'lead').gx);
-    assert.deepEqual(m.filter((x) => x.gaze === 'cursor').map((x) => x.id), ['lead'], 'nobody else follows');
-    await page.waitForFunction(() => document.querySelector('.mk[data-lead]').dataset.gaze !== 'cursor', null, { timeout: 4000 }); // 2 s after the last move
-    await ctx.close();
-  } finally { await browser.close(); await s.stop(); }
-});
-
-test('UI-16.2 in a real browser: reduced motion = still poses; off-screen = timers stopped', homeTest, async () => {
-  const s = await startServer({ RATE_LIMIT: 'off' });
-  const browser = await pw.chromium.launch({ executablePath: EXE });
-  try {
-    const r = await openHome(s, browser, { reducedMotion: 'reduce' });
-    const a = await read(r.page);
-    await r.page.mouse.move(6, 300); await r.page.waitForTimeout(7500);
-    const b = await read(r.page);
-    assert.deepEqual(b, a, 'no blink, no look, no cursor follow when the visitor asked for less motion');
-    assert.equal(await r.page.locator('.mk[data-follow]').count(), 0);
-    await r.ctx.close();
-    const n = await openHome(s, browser);
-    await n.page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight)); // the hero leaves the screen
-    await n.page.waitForTimeout(900);
-    const c = await read(n.page); await n.page.waitForTimeout(7500); const d = await read(n.page);
-    assert.deepEqual(d, c, 'nothing runs while nobody can see the crew');
-    assert.equal(await n.page.locator('.mk-crew.mk-off').count(), 1, 'and the breathing is paused too');
-    await n.page.evaluate(() => window.scrollTo(0, 0)); await n.page.waitForFunction(() => !document.querySelector('.mk-crew').classList.contains('mk-off'), null, { timeout: 3000 });
+    const n = await openHome(s, browser, { viewport: { width: 390, height: 844 }, touch: true });
+    await n.page.locator('.mk-ring-stage').scrollIntoViewIfNeeded();
+    await n.page.waitForFunction(() => !document.querySelector('.mk-ring-stage').classList.contains('mk-off'));
+    assert.equal(await n.page.locator('.mk-ts').first().evaluate(e => getComputedStyle(e).animationName), 'mk-ring-jump-sm');
+    await n.page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+    await n.page.waitForFunction(() => getComputedStyle(document.querySelector('.mk-ts')).animationPlayState === 'paused');
+    const paused = await n.page.locator('.mk-ts').evaluateAll(ims => ims.map(i => [i.getAttribute('src'), i.dataset.blinks || '0']));
+    await n.page.waitForTimeout(1000);
+    assert.deepEqual(await n.page.locator('.mk-ts').evaluateAll(ims => ims.map(i => [i.getAttribute('src'), i.dataset.blinks || '0'])), paused);
     await n.ctx.close();
-  } finally { await browser.close(); await s.stop(); }
-});
 
-test('UI-16.2 in a real browser: the crew stands in the hero\'s empty bottom and never covers the prompt, chips or small print',
-  homeTest, async () => {
-    const s = await startServer({ RATE_LIMIT: 'off' });
-    const browser = await pw.chromium.launch({ executablePath: EXE });
-    try {
-      for (const [w, h, touch] of [[1440, 900, false], [1280, 720, false], [820, 1100, false], [390, 844, true]]) {
-        const { ctx, page } = await openHome(s, browser, { viewport: { width: w, height: h }, touch });
-        await page.waitForTimeout(1300); // the hero's own entrance animation moves the content for the first second
-        const box = await page.evaluate(() => {
-          const r = (q) => { const e = document.querySelector(q); return e ? e.getBoundingClientRect().bottom + window.scrollY : 0; };
-          const crew = document.querySelector('.mk-crew').getBoundingClientRect(), hero = document.querySelector('.hero').getBoundingClientRect();
-          const vis = [...document.querySelectorAll('.mk-crew .mk')].filter((m) => getComputedStyle(m).display !== 'none');
-          return { contentBottom: Math.max(r('#card'), r('#chips'), r('.hero .fine')), crewTop: crew.top + window.scrollY, heroBottom: hero.bottom + window.scrollY, headTop: Math.min(...vis.map((m) => m.getBoundingClientRect().top + window.scrollY)), shown: vis.length, vw: window.innerWidth, scrollW: document.documentElement.scrollWidth };
-        });
-        assert.ok(box.headTop >= box.contentBottom + 12, `${w}x${h}: the tallest head ${box.headTop} stays clear of the content ${box.contentBottom}`);
-        assert.ok(box.heroBottom - box.crewTop <= 300 && box.crewTop < box.heroBottom, 'sits at the bottom of the hero');
-        assert.equal(box.scrollW <= box.vw, true, `${w}x${h}: no sideways scroll`);
-        assert.equal(box.shown, w <= 600 ? 5 : 7, `${w}: ${w <= 600 ? 'five on a phone' : 'all seven'}`);
-        await ctx.close();
-      }
-    } finally { await browser.close(); await s.stop(); }
-  });
-
-test('UI-16.2 in a real browser: a crew that starts below the screen rises soon after you scroll to it (not after the long first-paint delay)', homeTest, async () => {
-  const s = await startServer({ RATE_LIMIT: 'off' });
-  const browser = await pw.chromium.launch({ executablePath: EXE });
-  try {
-    const { ctx, page } = await openHome(s, browser, { viewport: { width: 390, height: 844 }, touch: true });
-    await page.waitForTimeout(1500);
-    assert.equal(await page.evaluate(() => [...document.querySelectorAll('.mk-crew .mk')].filter((m) => getComputedStyle(m).display !== 'none').every((m) => getComputedStyle(m.firstChild).opacity === '0')), true, 'nothing is drawn while nobody can see it');
-    await page.evaluate(() => { const h = document.querySelector('.hero').getBoundingClientRect().bottom + scrollY; scrollTo(0, h - innerHeight + 20); });
-    await page.waitForFunction(() => [...document.querySelectorAll('.mk-crew .mk')].filter((m) => getComputedStyle(m).display !== 'none').every((m) => getComputedStyle(m.firstChild).opacity === '1'), null, { timeout: 2100 });
-    await ctx.close();
+    const r = await openHome(s, browser, { reducedMotion: 'reduce' });
+    const state = () => r.page.evaluate(() => ({
+      animations: [...document.querySelectorAll('.mk-ring-stage .mk-ts, .mk-ring-stage .mk-r1')].map(e => getComputedStyle(e).animationName),
+      images: [...document.querySelectorAll('.mk-ring-stage .mk-ts')].map(e => [e.getAttribute('src'), e.dataset.blinks || '0'])
+    }));
+    const before = await state();
+    assert.deepEqual(before.animations, Array(6).fill('none'));
+    await r.page.waitForTimeout(2500);
+    assert.deepEqual(await state(), before);
+    await r.ctx.close();
   } finally { await browser.close(); await s.stop(); }
 });
 

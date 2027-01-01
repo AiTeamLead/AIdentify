@@ -159,6 +159,9 @@ async function serve(req, res) {
     if (req.method === 'GET' && url.pathname === '/brand/apple-touch-icon.png') {
       return send(res, 200, await fs.readFile(path.join(dir, 'brand', 'apple-touch-icon.png')), 'image/png');
     }
+    if (req.method === 'GET' && /^\/brand\/meerkat-(?:team|chief)-(?:open|blink)\.png$/.test(url.pathname)) {
+      try { return send(res, 200, await fs.readFile(path.join(dir, url.pathname)), 'image/png'); } catch { /* falls through to 404 */ }
+    }
     if (req.method === 'GET' && url.pathname === '/funnel.js') { // FUN-1: the line owners paste on their own website
       return send(res, 200, await fs.readFile(path.join(dir, 'lib', 'funnel-embed-client.js'), 'utf8'), 'text/javascript; charset=utf-8');
     }
