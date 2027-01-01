@@ -3,6 +3,9 @@
 All notable changes to AaaS are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 and the project uses [Semantic Versioning](https://semver.org/).
 
+## Unreleased
+- 3D front page at `/3d` (`home-3d.html`, files in `assets/3d/`): one machine built from the six tools, with a Yes key that approves a sample message. Same offer, prices, questions and sign-up handoff as the home page. `/` is unchanged and `/3d` is marked `noindex`. UNVERIFIED on a real phone and for the live sign-up handoff.
+
 ## updates.docx: leads reach the CRM, select-all, short integration cards, X sign-in, Website, Back
 - LSR-2: "Add selected to CRM" and Chief's "Send to CRM" put sourced leads in the owner app's CRM (Type "Lead", consent unknown, nothing sent). New Chief tool `lead_sourcing_add`.
 - CRM-SEL: a "tick everyone shown" box in the CRM table header.

@@ -117,6 +117,9 @@ async function serve(req, res) {
     if (req.method === 'GET' && (url.pathname === '/v2' || url.pathname === '/landing-v2.html')) {
       return send(res, 200, applyPriceTokens(await fs.readFile(path.join(dir, 'landing-v2.html'), 'utf8')), 'text/html; charset=utf-8');
     }
+    if (req.method === 'GET' && (url.pathname === '/3d' || url.pathname === '/home-3d.html')) { // the 3D front page; "/" stays home.html
+      return send(res, 200, await fs.readFile(path.join(dir, 'home-3d.html')), 'text/html; charset=utf-8');
+    }
     if (req.method === 'GET' && (url.pathname === '/white-label' || url.pathname === '/white-label.html')) {
       return send(res, 200, await fs.readFile(path.join(dir, 'white-label.html')), 'text/html; charset=utf-8');
     }
@@ -178,6 +181,10 @@ async function serve(req, res) {
     }
     if (req.method === 'GET' && /^\/assets\/landing\/[a-z0-9-]+\.(?:png|webp)$/.test(url.pathname)) {
       try { return send(res, 200, await fs.readFile(path.join(dir, url.pathname)), url.pathname.endsWith('.webp') ? 'image/webp' : 'image/png'); } catch { /* falls through to 404 */ }
+    }
+    if (req.method === 'GET' && /^\/assets\/3d\/[a-z0-9.-]+\.(?:js|webp|woff2)$/.test(url.pathname)) {
+      const type = { js: 'text/javascript; charset=utf-8', webp: 'image/webp', woff2: 'font/woff2' }[url.pathname.split('.').pop()];
+      try { return send(res, 200, await fs.readFile(path.join(dir, url.pathname)), type); } catch { /* falls through to 404 */ }
     }
     if (req.method === 'GET' && (url.pathname === '/landing-v2.css' || url.pathname === '/landing-v2.js')) {
       const file = url.pathname.slice(1);
