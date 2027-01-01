@@ -665,7 +665,7 @@ const dayKey = (iso) => { const t = Date.parse(iso); if (!t) return ''; return n
 const hello = () => { const h = Number(new Intl.DateTimeFormat('en-US', { timeZone:'Asia/Kolkata', hour:'numeric', hourCycle:'h23' }).format(new Date())); return h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening'; };
 const PILL = { new:'New', booked:'Booked', closed:'Closed', completed:'Completed', noshow:'No-show', cancelled:'Cancelled', pending:'Waiting', approved:'Approved', rejected:'Skipped', scheduled:'On calendar', draft:'Draft', queued:'Queued', paid:'Paid', unpaid:'Unpaid', overdue:'Overdue' };
 const pill = (s) => `<span class="pill ${esc(s)}">${esc(PILL[s] || s || '')}</span>`;
-const SCREENS = ['funnels', 'site', 'crm','outreach','skills','guide','dash','front','recall','reviews','social','insights','billing','approvals','connections','pricing','usage','privacy','visit','settings','setup'];
+const SCREENS = ['webchat', 'funnels', 'site', 'crm','outreach','skills','guide','dash','front','recall','reviews','social','insights','billing','approvals','connections','pricing','usage','privacy','visit','settings','setup'];
 
 let token = localStorage.getItem('aaas_clinic_token') || '';
 let meta = { demoLogin:false };
@@ -746,7 +746,7 @@ function navBack() {
   if (navPushed > 0 && navTrail.length) { history.go(-(((history.state && history.state.steps) || 0) + 1)); return; } // popstate below shows the previous section (tab clicks in this section are skipped)
   navTrail = []; navBackStep = true; go('dash'); // a fresh load or a deep link: Back goes home, never out of the app
 }
-function go(s, tab) { s = route(s); if (tab && tabs[s] !== undefined) tabs[s] = tab; const moved = s !== screen; if (moved && screen && !navBackStep) { navTrail.push(screen); navTrail = navTrail.slice(-30); } navBackStep = false; screen = s; if (s === 'funnels' && moved) FUN.asked = false; showAdd = ''; menuOpen = false; modal = null; drawer = null; err = ''; setView(s); if (moved) { try { history.pushState({ screen: s, tab: tabs[s] || '', steps: 0 }, '', homePath()); navPushed++; } catch (e) {} } saveTabs(); render(); }
+function go(s, tab) { s = route(s); if (tab && tabs[s] !== undefined) tabs[s] = tab; const moved = s !== screen; if (moved && screen && !navBackStep) { navTrail.push(screen); navTrail = navTrail.slice(-30); } navBackStep = false; screen = s; if (s === 'funnels' && moved) FUN.asked = false; if (s === 'webchat' && moved) WC.asked = false; showAdd = ''; menuOpen = false; modal = null; drawer = null; err = ''; setView(s); if (moved) { try { history.pushState({ screen: s, tab: tabs[s] || '', steps: 0 }, '', homePath()); navPushed++; } catch (e) {} } saveTabs(); render(); }
 function pname(id) { const p = (state.patients || []).find((x) => x.id === id); return p ? p.name : 'Unknown'; }
 function wanted() { const h = viewHint(); return SCREENS.includes(h) && !(h === 'visit' && state && !state.visitKit) ? h : 'dash'; }
 
@@ -1052,7 +1052,7 @@ function saveTabs() { try { sessionStorage.setItem('aaas_tabs', JSON.stringify(t
 let menuOpen = false; // UXR-7: the phone menu
 let modal = null; // { kind: 'enquiry' | 'appointment' | 'invoice', ...prefill }
 let enqFilter = 'open';
-const NAV = [['dash', 'Dashboard'], ['front', 'Front Desk'], ['crm', 'CRM'], ['social', 'Social Media'], ['funnels', 'Funnels'], ['billing', 'Billing & Invoicing'], ['approvals', 'Approvals'], ['skills', 'Skills'], ['settings', 'Settings']];
+const NAV = [['dash', 'Dashboard'], ['front', 'Front Desk'], ['crm', 'CRM'], ['social', 'Social Media'], ['funnels', 'Funnels'], ['webchat', 'Website chat'], ['billing', 'Billing & Invoicing'], ['approvals', 'Approvals'], ['skills', 'Skills'], ['settings', 'Settings']];
 // sidebar look only: a small line icon per item and quiet group captions (same items, same order)
 const NAV_GROUP = { dash: 'Workspace', social: 'Grow', billing: 'Manage' };
 const NAV_ICON = {
@@ -1062,6 +1062,7 @@ const NAV_ICON = {
   outreach: '<path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/>',
   social: '<circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.59 13.51 6.83 3.98M15.41 6.51l-6.82 3.98"/>',
   funnels: '<path d="M3 4h18l-7 8v6l-4 2v-8z"/>',
+  webchat: '<path d="M21 12a8 8 0 0 1-8 8H8l-5 3 1.5-4.5A8 8 0 1 1 21 12z"/><path d="M8 11h8M8 14h5"/>',
   billing: '<rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/>',
   approvals: '<circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/>',
   skills: '<path d="M13 2 3 14h9l-1 8 10-12h-9Z"/>',
@@ -2327,6 +2328,7 @@ const SKILL_IDEAS = { marketing: ['Reports', 'Always attach last month’s numbe
 let skTab = 'skills'; // Skills page: 'skills' | 'standing'
 // FUN-2: funnels (lib/funnels.js): pages that collect leads. The owner edits words, picture and colour; there is no layout editor.
 let FUN = { data: null, sel: '', edit: null, html: '', qr: '', busy: false, asked: false };
+let WC = { data: null, asked: false, busy: false, token: '' };
 const funBase = () => (FUN.data?.domain?.live ? 'https://' + FUN.data.domain.host : location.origin);
 const funCur = () => FUN.data?.funnels.find((f) => f.id === FUN.sel);
 async function funLoad() {
@@ -2456,6 +2458,66 @@ root.addEventListener('change', async (e) => {
     FUN.edit.image = (await api('/api/media/upload', { type: t.files[0].type, name: t.files[0].name, data })).path;
     render(); await funPreview();
   } catch (x) { flash(x.message); render(); }
+});
+// WEBCHAT-1: Website chat on the main dashboard. Uses the same front desk endpoints as the workplace (/api/frontdesk, lib/frontdesk.js).
+async function wcLoad() {
+  WC.asked = true;
+  try { WC.data = await api('/api/frontdesk'); } catch (e) { WC.data = { error: e.message || 'Could not load Website chat.' }; }
+  render();
+}
+function wcStatus(desk) {
+  if (!desk.enabled) return { pill: 'pending', label: 'Replies off', text: 'Replies are off, which is the default. Visitors can still write in the chat, and each message is saved as a lead in your CRM. Nothing is answered until you turn replies on.' };
+  if (desk.auto === 'auto_within_limits') return { pill: 'approved', label: 'Replies on, auto within limits', text: 'Replies are on. The front desk answers within the limits you set, up to ' + Number(desk.limits?.daily_cap ?? 20) + ' automatic replies a day. Anything it is unsure about waits for you in Approvals.' };
+  return { pill: 'approved', label: 'Replies on, approval first', text: 'Replies are on. Each reply is drafted and waits in Approvals until you approve it. Nothing goes out on its own.' };
+}
+function webchatPage() {
+  if (WC.token !== token) WC = { data: null, asked: false, busy: false, token };
+  if (!WC.asked) wcLoad();
+  const head = '<h1>Website chat</h1><p class="sub">Add an AI chat widget to your website. Visitors chat with your front desk, and every chat is saved as a lead in your CRM.</p>';
+  if (!WC.data) return head + '<p class="small">Loading…</p>';
+  if (WC.data.error) return head + '<p class="err">' + esc(WC.data.error) + '</p><p class="actions"><button class="btn-ghost" type="button" data-wc="reload">Try again</button></p>';
+  const desk = WC.data.desk || {}, w = WC.data.widget, st = wcStatus(desk);
+  const widget = w
+    ? '<div class="draft conn"><div><b>Embed code</b><pre class="small" style="white-space:pre-wrap;word-break:break-all">' + esc(w.embed) + '</pre><p class="small">Paste this line just before &lt;/body&gt; on your website. It works on WordPress, Wix, Shopify and other sites that accept custom code. The chat appears in the bottom right corner.</p></div><div class="actions"><button class="btn" type="button" data-wc="copy" data-text="' + esc(w.embed) + '">Copy embed code</button></div></div>'
+      + '<div class="draft conn"><div><b>Chat page link</b><pre class="small" style="white-space:pre-wrap;word-break:break-all">' + esc(w.page || '') + '</pre><p class="small">A ready-made page with the chat, if you do not have a website yet.</p></div><div class="actions"><button class="btn-ghost" type="button" data-wc="copy" data-text="' + esc(w.page || '') + '">Copy link</button><a class="btn-ghost" href="' + esc(w.page || '') + '" target="_blank" rel="noopener noreferrer">Open</a></div></div>'
+      + '<p class="actions"><button class="btn-ghost" type="button" data-wc="rotate">Replace with a new widget</button></p><p class="small">Replacing it stops the old embed code from working, so paste the new code on your website afterwards.</p>'
+    : '<p class="small">No chat widget yet. Create one to get the embed code for your website.</p><p class="actions"><button class="btn" type="button" data-wc="create">Create chat widget</button></p>';
+  const faqs = (desk.faqs || []).map((x) => x.q + ' | ' + x.a).join('\n');
+  return head + '<h2>Your chat widget</h2>' + widget
+    + '<h2>Reply settings</h2><div class="draft"><p><span class="pill ' + st.pill + '">' + st.label + '</span></p><p class="small">' + st.text + '</p>'
+    + '<form class="stack" data-wc-form novalidate>'
+    + '<label class="check"><input type="checkbox" name="enabled"' + (desk.enabled ? ' checked' : '') + '> Turn on front desk replies for website chat (and WhatsApp, Telegram and Slack)</label>'
+    + '<label>When replies are on<select name="auto"><option value="needs_approval"' + (desk.auto !== 'auto_within_limits' ? ' selected' : '') + '>Each reply waits for my approval</option><option value="auto_within_limits"' + (desk.auto === 'auto_within_limits' ? ' selected' : '') + '>Answer automatically within limits</option></select></label>'
+    + '<label>Answers it can use, one per line: question | answer<textarea name="faqs" rows="5" placeholder="What are your opening hours? | We are open 10 am to 7 pm, Monday to Saturday.">' + esc(faqs) + '</textarea></label>'
+    + '<p class="actions"><button class="btn" type="submit">Save reply settings</button></p></form></div>';
+}
+async function wcDo(a, b) {
+  if (a === 'copy') { await navigator.clipboard.writeText(b.dataset.text); flash('Copied.'); return; }
+  if (a === 'reload') { WC.data = null; WC.asked = false; render(); return; }
+  if (a === 'create' || a === 'rotate') {
+    if (a === 'rotate' && !confirm('Replace the chat widget? The embed code already on your website stops working until you paste the new one.')) return;
+    await api('/api/frontdesk/widget', {});
+    WC.data = await api('/api/frontdesk');
+    flash(a === 'rotate' ? 'New widget ready. Copy the new embed code to your website.' : 'Chat widget created. Copy the embed code to your website.');
+    render(); return;
+  }
+}
+root.addEventListener('click', async (e) => {
+  const b = e.target.closest('[data-wc]'); if (!b || WC.busy) return;
+  e.preventDefault(); WC.busy = true;
+  try { await wcDo(b.dataset.wc, b); } catch (x) { flash(x.message); } finally { WC.busy = false; }
+});
+root.addEventListener('submit', async (e) => {
+  const form = e.target.closest?.('[data-wc-form]'); if (!form) return;
+  e.preventDefault(); if (WC.busy) return; WC.busy = true;
+  try {
+    const fd = new FormData(form);
+    const faqs = String(fd.get('faqs') || '').split('\n').map((line) => { const i = line.indexOf('|'); if (i < 0) return null; return { q: line.slice(0, i).trim(), a: line.slice(i + 1).trim() }; }).filter((x) => x && x.q && x.a);
+    await api('/api/frontdesk', { enabled: fd.get('enabled') === 'on', auto: fd.get('auto') === 'auto_within_limits' ? 'auto_within_limits' : 'needs_approval', faqs });
+    WC.data = await api('/api/frontdesk');
+    flash('Reply settings saved.');
+  } catch (x) { flash(x.message); }
+  finally { WC.busy = false; render(); }
 });
 function skillsPage() {
   const tab = (k, t) => `<button type="button" class="${skTab === k ? 'btn' : 'btn-ghost'}" data-act="sk-tab" data-tab="${k}" aria-pressed="${skTab === k}">${t}</button>`;
@@ -2938,7 +3000,7 @@ function render() {
   else if (!state.role) body = screen === 'setup' && wiz === 'call' ? setupView() : profileView();
   else {
     screen = route(screen);
-    const page = { dash, front, crm, outreach: outreachPage, skills: skillsPage, funnels: funnelsPage, site: funnelsPage, guide: guidePage, social, billing, approvals, settings, setup: setupView, chat: chiefPage }[screen] || dash;
+    const page = { dash, front, crm, outreach: outreachPage, skills: skillsPage, funnels: funnelsPage, site: funnelsPage, webchat: webchatPage, guide: guidePage, social, billing, approvals, settings, setup: setupView, chat: chiefPage }[screen] || dash;
     body = `<div class="app">${side()}<main class="main" data-screen="${esc(screen)}">${creditsBar()}${navBackHtml()}${withTools(page())}</main></div>${drawerHtml()}${modalHtml()}${tourHtml()}${tourAt < 0 ? chiefTip() : ''}${channelsDue() ? channelsStep() : ''}<button class="chat-fab bot${miniOpen ? ' open' : ''}${chiefTipShown() ? ' pulse' : ''}" type="button" data-act="chief-mini" aria-expanded="${miniOpen ? 'true' : 'false'}" aria-controls="chiefMini">${chiefIcon(26)}<span>Chief</span></button>`;
   }
   if (toast) body += `<div class="toast" role="status">${esc(toast)}</div>`;
