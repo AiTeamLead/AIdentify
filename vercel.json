@@ -60,6 +60,14 @@
       "destination": "/clinic.html"
     },
     {
+      "source": "/signup",
+      "destination": "/clinic.html"
+    },
+    {
+      "source": "/signup/",
+      "destination": "/clinic.html"
+    },
+    {
       "source": "/setup",
       "destination": "/setup.html"
     },
@@ -177,13 +185,8 @@
       "permanent": false
     },
     {
-      "source": "/signup",
-      "destination": "/Aesthetic#signup",
-      "permanent": false
-    },
-    {
       "source": "/register",
-      "destination": "/Aesthetic#signup",
+      "destination": "/signup",
       "permanent": false
     },
     {

@@ -103,8 +103,17 @@ async function serve(req, res) {
       if (home === 'landing-v2.html') html = applyPriceTokens(html);
       return send(res, 200, html, 'text/html; charset=utf-8');
     }
-    { const to = { '/login': '/Aesthetic', '/signin': '/Aesthetic', '/start': '/Aesthetic', '/signup': '/Aesthetic#signup', '/register': '/Aesthetic#signup', '/forgot-password': '/Aesthetic#forgot', '/reset-password': '/Aesthetic#forgot', '/privacy-policy': '/privacy', '/delete-data': '/data-deletion' }[url.pathname]; // one sign-in screen
-      if (req.method === 'GET' && to) { res.writeHead(302, { Location: to }); return res.end(); } }
+    if (req.method === 'GET' && (url.pathname === '/signup' || url.pathname === '/signup/')) { // generic sign-up: the visitor chooses their business type
+      return send(res, 200, await fs.readFile(path.join(dir, 'clinic.html')), 'text/html; charset=utf-8');
+    }
+    { const to = { '/login': '/Aesthetic', '/signin': '/Aesthetic', '/start': '/Aesthetic', '/register': '/signup', '/register/': '/signup', '/forgot-password': '/Aesthetic#forgot', '/reset-password': '/Aesthetic#forgot', '/privacy-policy': '/privacy', '/delete-data': '/data-deletion' }[url.pathname]; // one sign-in screen
+      if (req.method === 'GET' && to) {
+        const tracking = new URLSearchParams();
+        for (const [k, v] of url.searchParams) if (/^utm_[a-z0-9_]+$/i.test(k)) tracking.append(k, v);
+        const hashAt = to.indexOf('#');
+        const location = tracking.size ? (hashAt < 0 ? to : to.slice(0, hashAt)) + '?' + tracking.toString() + (hashAt < 0 ? '' : to.slice(hashAt)) : to;
+        res.writeHead(302, { Location: location }); return res.end();
+      } }
     if (req.method === 'GET' && (url.pathname === '/setup' || url.pathname === '/setup.html')) { // first-run admin setup
       return send(res, 200, await fs.readFile(path.join(dir, 'setup.html')), 'text/html; charset=utf-8');
     }

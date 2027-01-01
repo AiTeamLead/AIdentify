@@ -21,7 +21,7 @@ test('every pack has a unique path; dental stays /clinic, real estate is /Reales
 test('the sign-in at / lists every industry link; each industry path has its own sign-in', () => {
   const src = fs.readFileSync(new URL('../clinic.html', import.meta.url), 'utf8');
   assert.match(src, /Choose your industry/);
-  assert.match(src, /<a class="dom" href="\$\{esc\(p\.path\)\}">/);
+  assert.match(src, /<a class="dom" href="\$\{esc\(p\.path \+ \(GENERIC_SIGNUP \? signupQuery\(\) : ''\)\)\}">/);
   assert.match(src, /function entryPack\(\)/);
 });
 

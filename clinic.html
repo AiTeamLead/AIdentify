@@ -685,8 +685,30 @@ let freshSignIn = false; // UX-1: set when someone signs in (not on a page reloa
 const START_PATH = (((p) => { let i = p.length; while (i > 0 && p[i - 1] === '/') i--; return p.slice(0, i); })(location.pathname.replace(/\.html$/i, '')).replace(/^\/index$/, '') || '/clinic');
 // "/" lists every industry; each industry path (/clinic, /Realestate, …) has its own sign-in for that industry.
 const ON_ROOT = /^\/(index(\.html)?)?$/.test(location.pathname);
-try { if (!ON_ROOT) sessionStorage.setItem('aaas_link', START_PATH); else sessionStorage.removeItem('aaas_link'); } catch (e) {}
-function toRoot() { if (location.pathname !== '/Aesthetic' || location.hash) history.replaceState(null, '', '/Aesthetic'); }
+// /signup is the generic create-account page: no industry is chosen until the visitor picks one.
+const GENERIC_SIGNUP = /^\/signup\/?$/i.test(location.pathname);
+const SIGNUP_UTM_KEY = 'aidentify_signup_utm';
+const signupTracking = {};
+try {
+  const incoming = new URLSearchParams(location.search);
+  for (const [k, v] of incoming) if (/^utm_[a-z0-9_]+$/i.test(k) && v && k !== '__proto__') signupTracking[k.toLowerCase()] = v.slice(0, 200);
+  if (Object.keys(signupTracking).length) sessionStorage.setItem(SIGNUP_UTM_KEY, JSON.stringify(signupTracking));
+  else if (GENERIC_SIGNUP) {
+    const saved = JSON.parse(sessionStorage.getItem(SIGNUP_UTM_KEY) || '{}');
+    if (saved && typeof saved === 'object') for (const [k, v] of Object.entries(saved)) if (/^utm_[a-z0-9_]+$/i.test(k) && typeof v === 'string') signupTracking[k] = v;
+  }
+} catch (e) {}
+const signupQuery = () => { const q = new URLSearchParams(signupTracking).toString(); return q ? '?' + q : ''; };
+let signupIndustry = '';
+try {
+  if (GENERIC_SIGNUP) { sessionStorage.removeItem('aaas_link'); mode = 'create'; document.title = 'AIdentify · Create your account'; }
+  else if (!ON_ROOT) sessionStorage.setItem('aaas_link', START_PATH);
+  else sessionStorage.removeItem('aaas_link');
+} catch (e) { if (GENERIC_SIGNUP) mode = 'create'; }
+function toRoot() {
+  if (GENERIC_SIGNUP) { const p = '/signup' + signupQuery(); if (location.pathname + location.search !== p || location.hash) history.replaceState(null, '', p); return; }
+  if (location.pathname !== '/Aesthetic' || location.hash) history.replaceState(null, '', '/Aesthetic' + (location.search && new URLSearchParams(location.search).toString() ? location.search : ''));
+}
 // the industry of the link this tab came in on (signed-out sign-in page, and "For this link" on the industry picker)
 function entryPack() { let l = ''; try { l = (sessionStorage.getItem('aaas_link') || '').toLowerCase(); } catch (e) {} return l ? ((state && state.packs) || meta.packs || []).find((p) => p.path && p.path.toLowerCase() === l) : null; }
 function homePath() { return (state && state.role && state.rolePath) || (token ? START_PATH : '/clinic'); }
@@ -754,7 +776,7 @@ function domainsCard(cur) {
   const packs = meta.packs || [];
   if (!packs.length) return '';
   return `<section class="domains" aria-label="Industries"><b>${cur ? 'Other industries' : 'Choose your industry'}</b>
-    <div class="dom-grid">${packs.filter((p) => !cur || p.id !== cur.id).map((p) => `<a class="dom" href="${esc(p.path)}"><span>${esc(p.title)}</span><code>${esc(p.path)}</code></a>`).join('')}</div>
+    <div class="dom-grid">${packs.filter((p) => !cur || p.id !== cur.id).map((p) => `<a class="dom" href="${esc(p.path + (GENERIC_SIGNUP ? signupQuery() : ''))}"><span>${esc(p.title)}</span><code>${esc(p.path)}</code></a>`).join('')}</div>
     ${cur ? '<a class="small" href="/#who">All industries</a>' : ''}</section>`;
 }
 function loginView() {
@@ -787,6 +809,7 @@ function loginView() {
     <p class="sub">${cur ? `Email and password. Then your business. The team is set up for ${esc(cur.title.toLowerCase())}.` : 'Email and password. Then your business, then an industry. The team is created for you.'}</p>
     <div class="tabs"><button type="button" class="${mode==='signin'?'on':''}" data-act="mode" data-mode="signin">Sign in</button><button type="button" class="${mode==='create'?'on':''}" data-act="mode" data-mode="create">Create account</button></div>
     ${mode==='create'?'<label>Your name<input name="name" autocomplete="name" required></label>':''}
+    ${mode==='create'&&GENERIC_SIGNUP?`<label for="signup-industry">What kind of business do you run?<select id="signup-industry" name="signup_industry"><option value="">Choose your business type…</option>${(meta.packs || []).map((p) => `<option value="${esc(p.id)}"${p.id === signupIndustry ? ' selected' : ''}>${esc(p.title)}</option>`).join('')}</select></label>`:''}
     <label>Email<input name="email" type="email" autocomplete="username" required value="${esc(authEmail)}"></label>
     <label for="auth-password">Password</label>
     <div class="password-input"><input id="auth-password" name="password" type="password" autocomplete="${mode==='create'?'new-password':'current-password'}" required minlength="8"><button class="password-toggle" type="button" data-password-toggle aria-label="Show password" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"></path><circle cx="12" cy="12" r="3"></circle><path class="eye-slash" d="m3 3 18 18"></path></svg></button></div>
@@ -816,7 +839,7 @@ function onbLoad() {
   if (ob) return ob;
   let saved = {}; try { saved = JSON.parse(sessionStorage.getItem(OB_KEY) || '{}') || {}; } catch (e) {}
   const v = {}; for (const k of OB_FIELDS) v[k] = typeof saved[k] === 'string' ? saved[k].slice(0, 600) : '';
-  if (!v.industry) v.industry = onbPackHint();
+  if (!v.industry) v.industry = onbPackHint() || signupIndustry;
   ob = { v, busy: false, filling: false, found: {}, entered: false };
   return ob;
 }
@@ -3034,12 +3057,36 @@ function render() {
 async function reload() {
   state = await api('/api/clinic');
   syncPath();
+  if (state && !state.role) {
+    try {
+      const me = await api('/api/auth/me');
+      const chosen = me && me.user && me.user.signup_industry;
+      signupIndustry = typeof chosen === 'string' ? chosen : '';
+      if (signupIndustry) {
+        const o = onbLoad();
+        if (!o.v.industry) o.v.industry = signupIndustry;
+        onbSave();
+      }
+    } catch (e) { /* onboarding still lets the person choose */ }
+  }
   if (!state.role && skipProfile) { state = await api('/api/clinic/role', { role: 'dental' }); syncPath(); } // the sample business opens as a dental clinic; it can switch in the sidebar
   if (!state.role) screen = 'profile';
   render();
   loadCredits();
   if ((state.posts || []).some((p) => p.publish && p.publish.status === 'publishing') && !pollT) pollPublishing();
 }
+root.addEventListener('click', (e) => {
+  if (!GENERIC_SIGNUP) return;
+  const link = e.target.closest('a.google-signin');
+  if (!link) return;
+  const u = new URL('/api/auth/google/start', location.origin);
+  u.searchParams.set('next', 'clinic');
+  u.searchParams.set('signup', '1');
+  for (const [k, v] of Object.entries(signupTracking)) u.searchParams.set(k, v);
+  const chosen = document.getElementById('signup-industry');
+  if (chosen && chosen.value) u.searchParams.set('signup_industry', chosen.value);
+  link.setAttribute('href', u.pathname + u.search);
+});
 async function act(name, el) {
   try {
     if (name === 'mode') { mode = el.dataset.mode; err = ''; notice = ''; render(); return; }
@@ -3319,7 +3366,11 @@ async function act(name, el) {
         if (nm.length < 2 || !/\p{L}/u.test(nm)) throw new Error('Enter your name.');
         if (!R.email(f.email).ok) throw new Error(R.MSG.email);
         if (String(f.password || '').length < 8) throw new Error('Use a password of at least 8 characters.');
-        const d = await api('/api/auth/signup', { email: f.email, password: f.password, name: nm });
+        const signupUtm = {};
+        for (const [k, v] of Object.entries(signupTracking)) if (k.startsWith('utm_')) signupUtm[k] = v;
+        if (GENERIC_SIGNUP) signupIndustry = String(f.signup_industry || '');
+        const d = await api('/api/auth/signup', { email: f.email, password: f.password, name: nm, ...(Object.keys(signupUtm).length ? { utm: signupUtm } : {}), ...(GENERIC_SIGNUP && signupIndustry ? { signup_industry: signupIndustry } : {}) });
+        if (GENERIC_SIGNUP) signupIndustry = '';
         // the server opens a session on sign-up; close it so nobody is signed in until they sign in themselves
         if (d && d.token) { try { await fetch('/api/auth/logout', { method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + d.token }, body: '{}' }); } catch (e) {} }
         mode = 'signin'; err = ''; authEmail = String(f.email || '').trim(); notice = 'Account created. Sign in with your email and password to continue.';
@@ -3692,7 +3743,7 @@ root.addEventListener('change', (e) => { const t = e.target; if (t && t.matches 
 root.addEventListener('input', (e) => { const t = e.target; if (t && t.matches && t.matches('[data-digits10]')) { let d = t.value.replace(/\D/g, ''); if (d.length === 12 && d.startsWith('91')) d = d.slice(2); else if (d.length === 11 && d.startsWith('0')) d = d.slice(1); d = d.slice(0, 10); if (d !== t.value) t.value = d; } });
 (async () => {
   const hash = new URLSearchParams(location.hash.replace(/^#/, ''));
-  if (hash.get('as_auth')) { token = hash.get('as_auth'); localStorage.setItem('aaas_clinic_token', token); freshSignIn = true; history.replaceState(null, '', location.pathname); }
+  if (hash.get('as_auth')) { token = hash.get('as_auth'); localStorage.setItem('aaas_clinic_token', token); freshSignIn = true; history.replaceState(null, '', location.pathname + (GENERIC_SIGNUP ? signupQuery() : '')); }
   if (hash.get('as_autherr')) { err = hash.get('as_autherr'); toast = err; history.replaceState(null, '', location.pathname); }
   if (location.hash === '#signup') {
     mode = 'create'; history.replaceState(null, '', location.pathname);
@@ -3702,7 +3753,7 @@ root.addEventListener('input', (e) => { const t = e.target; if (t && t.matches &
   if (location.hash === '#forgot') { mode = 'forgot'; token = ''; history.replaceState(null, '', location.pathname); } // this tab shows the form even if another tab is signed in
   if (hash.get('as_reset')) { resetTok = hash.get('as_reset'); mode = 'reset'; token = ''; localStorage.removeItem('aaas_clinic_token'); history.replaceState(null, '', location.pathname); }
   try { meta = await (await fetch('/api/clinic/meta')).json(); } catch { /* offline */ }
-  if (!token) { const ep = entryPack(); if (ep) { if (location.pathname !== ep.path || location.hash) history.replaceState(null, '', ep.path); document.title = 'AIdentify · ' + ep.title; } else toRoot(); }
+  if (!token) { const ep = entryPack(); if (ep) { if (location.pathname !== ep.path || location.hash) history.replaceState(null, '', ep.path + (Object.keys(signupTracking).length ? signupQuery() : '')); document.title = 'AIdentify · ' + ep.title; } else toRoot(); }
   const liveCredits = () => { if (document.visibilityState === 'visible') loadCredits(); }; // the meter follows spending made anywhere (Chief's frame, another tab)
   setInterval(liveCredits, 20000); document.addEventListener('visibilitychange', liveCredits);
   window.addEventListener('message', (e) => {

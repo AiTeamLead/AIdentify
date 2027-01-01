@@ -335,7 +335,7 @@ async function scenarioF(S) {
   const nw = await call('POST', '/api/auth/login', { body: { email, password: NEW } });
   S.check('new password signs in', nw.status === 200 && nw.d.token, short(nw)); token = (nw.d && nw.d.token) || '';
   const pg = await call('GET', '/signup');
-  S.check('/signup sends people to the one sign-in screen', (pg.status === 307 || pg.status === 308 || pg.status === 302) , 'HTTP ' + pg.status);
+  S.check('/signup shows the generic sign-up screen', pg.status === 200, 'HTTP ' + pg.status);
 }
 
 async function scenarioG(S, ctx) {
