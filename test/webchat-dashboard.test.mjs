@@ -55,3 +55,46 @@ test('a dashboard session can read, create and configure the chat widget through
     assert.equal((await s.api('/api/frontdesk', undefined, tok)).d.desk.enabled, false);
   } finally { await s.stop(); }
 });
+
+test('the public embed draws a scoped launcher bubble and a compact app-styled panel', async () => {
+  const s = await startServer({ RATE_LIMIT: 'off', SAMPLE_DATA: 'off' });
+  try {
+    const tok = (await s.api('/api/auth/signup', { email: 'wv2@example.com', name: 'Owner', password: 'Tr1ckyHorse#Blue92' })).d.token;
+    await s.api('/api/clinic/profile', { biz: 'Local Dental', locations: ['Hyderabad'], services: ['Check-up'], audience: ['Local families'], final: true }, tok);
+    const made = await s.api('/api/frontdesk/widget', {}, tok);
+    const token = made.d.widget.token;
+    assert.equal(made.d.widget.embed, '<script src="' + s.base + '/c/' + token + '.js" async></script>', 'embed snippet format unchanged');
+    const js = await fetch(s.base + '/c/' + token + '.js');
+    assert.equal(js.status, 200);
+    const script = await js.text();
+    const has = (x) => assert.ok(script.includes(x), 'script contains ' + x);
+    has("attachShadow({mode:'open'})");
+    has("aria-label','Open chat'");
+    has("aria-label','Close chat'");
+    has('.launch{position:fixed;right:20px;bottom:20px;width:56px;height:56px;border-radius:50%');
+    has('width:360px;height:520px');
+    has('@media (max-width:480px)');
+    has('.panel{inset:0');
+    has('--bg:#FBF8EF');
+    has('.w.dark{--bg:#151110');
+    has('Plus Jakarta Sans');
+    has('Powered by AIdentify');
+    has('https://aidentify.site');
+    has("'/c/'+t+'/message'");
+    has('visitor:v');
+    has('textContent');
+    has('"name":"Local Dental"');
+    assert.ok(!script.includes('width:300px;max-width:calc(100% - 32px)'), 'old always-open box is gone');
+    new Function(script);
+    const sent = await fetch(s.base + '/c/' + token + '/message', { method: 'POST', headers: { 'content-type': 'text/plain' }, body: JSON.stringify({ text: 'Hello', visitor: 'visitorv2abc' }) });
+    assert.equal(sent.status, 200);
+    const d = await sent.json();
+    assert.ok(Array.isArray(d.messages));
+    assert.equal(d.messages.some((m) => m.dir === 'out'), false, 'replies stay off by default');
+  } finally { await s.stop(); }
+});
+
+test('the Website chat screen describes the chat bubble', () => {
+  assert.ok(html.includes('A small chat bubble sits in the bottom right corner of your website. Visitors tap it to open the chat.'));
+  assert.ok(!html.includes('The chat appears in the bottom right corner'));
+});
