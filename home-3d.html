@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Hire an AI team | AIdentify</title>
+<meta name="robots" content="noindex">
+<meta name="description" content="Describe your business. AIdentify builds the agents that reply, follow up and get you paid. You approve every message.">
+<meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#f58a3c">
+<link rel="icon" href="/brand/aidentify-logo.svg"><link rel="preload" href="/assets/3d/archivo.woff2" as="font" type="font/woff2" crossorigin>
+<style>
+@font-face{font-family:Archivo;src:url(/assets/3d/archivo.woff2) format("woff2");font-weight:100 900;font-stretch:62% 125%;font-display:swap}
+@font-face{font-family:Archivo;src:url(/assets/3d/archivo-rupee.woff2) format("woff2");font-weight:100 900;font-stretch:62% 125%;font-display:swap;unicode-range:U+20B9}
+:root{--ink:#24130d;--light:#fff6ea;--orange:#f58a3c;--ember:#d4480f;--wine:#4f1410;--pink:#f3b0a2;--teal:#17695f;--amber:#f2b233;--red:#c2321b;--white:#fffdf9;--x:max(3vw,18px);--r:clamp(30px,4vw,60px)}
+*{box-sizing:border-box;min-width:0}html{scroll-padding-top:84px;scroll-behavior:smooth;background:var(--ink);-webkit-text-size-adjust:100%}
+body{margin:0;color:var(--ink);font:500 17px/1.5 Archivo,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,p{margin:0}h1,h2{font-weight:800;font-stretch:112%;letter-spacing:-.035em;line-height:.96;text-wrap:balance}
+h1{font-size:clamp(50px,7.4vw,124px)}h2{font-size:clamp(38px,5.2vw,84px)}h3{font-size:22px;font-weight:750;letter-spacing:-.015em;line-height:1.2}
+p{max-width:56ch;text-wrap:pretty}a{color:inherit;text-decoration:none}:focus-visible{outline:3px solid currentColor;outline-offset:3px}
+/* every button is a key: it has a side, and it goes down when pressed */
+button,.btn{font:750 17px/1 Archivo,system-ui,sans-serif;color:var(--light);background:var(--ink);border:0;border-radius:15px;min-height:50px;padding:0 24px;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;white-space:nowrap;box-shadow:0 5px 0 #000;transition:transform .09s,box-shadow .09s;touch-action:manipulation}
+button:hover,.btn:hover{transform:translateY(1px);box-shadow:0 4px 0 #000}button:active,.btn:active{transform:translateY(5px);box-shadow:0 0 0 #000}
+.go{background:var(--ember);color:#fff;box-shadow:0 5px 0 #7d2305}.go:hover{box-shadow:0 4px 0 #7d2305}.pale{background:var(--white);color:var(--ink);box-shadow:0 5px 0 #c9b7a4}.pale:hover{box-shadow:0 4px 0 #c9b7a4}
+input,textarea{font:500 17px/1.4 Archivo,system-ui,sans-serif;color:var(--ink);background:none;border:0;width:100%}::placeholder{color:#75594b;opacity:1}
+header{position:fixed;z-index:9;inset:0 0 auto;height:76px;display:flex;align-items:center;gap:30px;padding:0 var(--x);transition:color .4s,background .4s}header[data-tone=light]{color:var(--light)}header[data-tone=page]{background:var(--ink);color:var(--light)}
+.logo{display:flex;gap:10px;align-items:center;font-weight:800;font-stretch:108%;font-size:21px;letter-spacing:-.03em;margin-right:auto}header nav{display:flex;gap:4px}header nav a,.in-link{padding:12px 13px;border-radius:12px;font-weight:650;font-size:16px}header nav a:hover,.in-link:hover{text-decoration:underline;text-underline-offset:5px}
+header .btn{min-height:44px;font-size:16px;padding:0 18px}header:not([data-tone=dark]) .btn{background:var(--ember);box-shadow:0 5px 0 #7d2305}
+#track{height:640vh;height:640svh;position:relative}#pin{position:sticky;top:0;height:100vh;height:100svh;overflow:hidden;background:var(--orange);transition:background .7s}
+#stage{position:absolute;inset:0;touch-action:pan-y;background:url(/assets/3d/machine.webp) 88% 60%/auto 74% no-repeat}#stage.on{background:none}#stage canvas{display:block;width:100%;height:100%}
+.act{position:absolute;inset:0;padding:0 var(--x);display:flex;align-items:center;visibility:hidden;opacity:0;pointer-events:none;transition:opacity .25s,visibility .25s}.act.on{visibility:visible;opacity:1;transition:opacity .5s .2s}.act[data-tone=light]{color:var(--light)}
+.text{width:min(45vw,760px);display:grid;gap:24px;justify-items:start;padding-top:50px}.text>p{font-size:clamp(18px,1.5vw,23px);line-height:1.42;max-width:36ch}.act.on :is(a,button,input,textarea,label){pointer-events:auto}
+.act .text>*{transform:translateY(26px)}.act.on .text>*{transform:none;transition:transform .7s .15s cubic-bezier(.2,.9,.2,1)}.act.on .text>:nth-child(2){transition-delay:.22s}.act.on .text>:nth-child(n+3){transition-delay:.29s}
+.ask{display:flex;align-items:center;gap:8px;width:min(100%,560px);background:var(--white);color:var(--ink);border-radius:22px;padding:8px 8px 11px 20px;box-shadow:0 6px 0 rgba(36,19,13,.28)}.ask:focus-within{outline:3px solid var(--ink);outline-offset:2px}.ask input{outline:0;height:50px;text-overflow:ellipsis}
+.small{font-size:16px!important}
+.card{background:var(--white);color:var(--ink);border-radius:24px;padding:20px;display:grid;gap:12px;width:min(100%,480px);box-shadow:0 6px 0 rgba(36,19,13,.28)}.card label{font-weight:750}.card textarea{border:2px solid #d9c8b7;border-radius:14px;padding:12px 14px;resize:none;display:block}.row{display:flex;gap:10px;padding-bottom:5px}.row button{flex:1}#said{font-size:16px;min-height:1.5em;color:#6a3a22}
+.keys{position:absolute;right:var(--x);top:50%;translate:0 -50%;display:grid;gap:10px;z-index:2}
+section.slab{position:relative;padding:clamp(76px,9vw,150px) var(--x) calc(clamp(76px,9vw,150px) + var(--r));margin-bottom:calc(var(--r)*-1);border-radius:var(--r) var(--r) 0 0}main>#track{margin-bottom:calc(var(--r)*-1)}
+.in{max-width:1400px;margin:auto}.two{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:clamp(36px,6vw,110px);align-items:center}
+#math{background:var(--amber)}#save{display:block;font-weight:850;font-stretch:118%;font-size:clamp(58px,8.6vw,146px);letter-spacing:-.05em;line-height:.95;margin:28px 0 18px;font-variant-numeric:tabular-nums}#why{font-size:20px;line-height:1.45}
+#tools{display:grid;gap:7px}#tools label{display:grid;grid-template-columns:minmax(0,1fr) auto 104px;align-items:center;gap:6px;padding:9px 10px 9px 20px;border-radius:16px;font-weight:700;background:var(--c);color:var(--k)}#tools input{background:var(--white);border-radius:10px;min-height:46px;padding:0 12px;text-align:right;font-weight:700;color:var(--ink)}
+#caps{background:var(--teal);color:var(--light)}.lead{font-size:20px;max-width:72ch;margin-top:22px}
+#tabs{display:flex;flex-wrap:wrap;gap:10px;margin:36px 0 34px}#tabs button{background:#0f4d46;box-shadow:0 5px 0 #08332e;font-size:16px;min-height:46px;padding:0 18px}#tabs [aria-pressed=true]{background:var(--light);color:var(--ink);transform:translateY(4px);box-shadow:0 1px 0 #08332e}
+#grid{columns:3 300px;column-gap:clamp(24px,4vw,64px)}#grid div{break-inside:avoid;padding:17px 0 19px;border-top:2px solid rgba(255,246,234,.28)}#grid h3{display:flex;justify-content:space-between;gap:12px;align-items:baseline;font-size:20px}#grid small{font-size:15px;font-weight:600;color:#ffd58a;letter-spacing:0;white-space:nowrap}#grid p{margin-top:5px;font-size:16px;color:#dcefe9}
+#how{background:var(--pink)}#how ol{list-style:none;padding:0;margin:clamp(40px,5vw,76px) 0 0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(24px,4vw,64px)}#how li{border-top:5px solid var(--ink);padding-top:20px}#how h3{font-size:clamp(26px,2.4vw,38px);font-stretch:108%;margin-bottom:10px}#how p{font-size:18px}
+#industries{background:var(--red);color:var(--light)}#tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin-top:clamp(36px,4vw,60px)}#tiles button{display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-start;text-align:left;white-space:normal;gap:8px;min-height:190px;padding:22px;border-radius:24px;background:var(--light);color:var(--ink);box-shadow:0 7px 0 #641104}#tiles button:active{transform:translateY(7px);box-shadow:0 0 0 #641104}#tiles b{font-size:23px;font-stretch:106%;letter-spacing:-.02em;line-height:1.1}#tiles span{font-weight:500;font-size:16px;line-height:1.4}#tiles i{font-style:normal;margin-top:auto;color:#a8340a}
+#pricing{background:var(--white)}#plans{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin:clamp(36px,4vw,60px) 0 34px;align-items:stretch}#plans>div{border-radius:28px;padding:26px 24px 30px;display:flex;flex-direction:column;gap:6px;background:var(--c);color:var(--k)}#plans strong{font-size:clamp(40px,3.5vw,58px);font-weight:850;font-stretch:108%;letter-spacing:-.045em;line-height:1.1;margin-top:10px}#plans small{font-size:16px}#plans ul{list-style:none;padding:0;margin:16px 0 26px;display:grid;gap:10px;font-size:17px;line-height:1.35}#plans .btn{margin-top:auto}#pricing .small{max-width:84ch}
+#faq{background:var(--wine);color:var(--light)}details{border-top:2px solid rgba(255,246,234,.25)}summary{cursor:pointer;padding:21px 0;font-weight:750;font-size:21px;letter-spacing:-.015em;line-height:1.25;list-style:none;display:flex;justify-content:space-between;gap:16px}summary::-webkit-details-marker{display:none}summary::after{content:"+";font-size:28px;line-height:.9}details[open] summary::after{content:"–"}details p{padding-bottom:24px;color:#f3d9cb}
+#end{background:var(--orange);overflow:hidden}#end .two{align-items:end}#end form{margin-top:32px}#end p{font-size:20px;margin-top:22px}#end img{width:min(100%,560px);height:auto;margin-inline:auto;display:block;margin-bottom:calc(-1*clamp(30px,4vw,70px))}
+footer{position:relative;background:var(--ink);color:#dcc5b3;padding:28px var(--x);display:flex;flex-wrap:wrap;gap:4px 24px;font-size:16px;border-radius:var(--r) var(--r) 0 0}footer a,footer span{padding:11px 0}footer span{margin-right:auto}footer a:hover{text-decoration:underline}
+[hidden]{display:none!important}
+@media(max-width:1100px){#plans,#tiles{grid-template-columns:repeat(2,minmax(0,1fr))}header nav{display:none}}
+@media(max-width:860px){header{height:66px;gap:10px}.in-link{padding:12px 6px;white-space:nowrap}.logo img{flex:none}header .btn{padding:0 14px}.act{align-items:flex-start}.text{width:100%;padding-top:82px;gap:14px}.text>p{max-width:38ch;line-height:1.36}h1{font-size:clamp(46px,14.2vw,92px)}h2{font-size:clamp(36px,10vw,64px)}.two,#how ol{grid-template-columns:minmax(0,1fr)}#stage{background-position:50% 96%;background-size:auto 48%}.card{padding:14px;gap:10px;border-radius:20px}.row button{min-height:46px}.act .hide-s{display:none}#math .two{gap:30px}#tiles button{min-height:172px}}
+@media(max-width:560px){#plans{grid-template-columns:minmax(0,1fr)}#tiles{gap:12px}#tiles button{padding:16px}#tiles b{font-size:20px}}
+@media(max-height:680px) and (min-width:861px){h1{font-size:clamp(44px,6vw,80px)}.act h2{font-size:clamp(36px,4.6vw,62px)}.text{gap:16px}}
+@media(max-height:700px) and (max-width:860px){.act h1{font-size:44px}.act h2{font-size:34px}.act .text{gap:10px;padding-top:70px}.act .text>p{font-size:16px}#hint{display:none}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
+</style>
+<script type="importmap">{"imports":{"three":"/assets/3d/three.module.js"}}</script>
+</head><body>
+<header data-tone="dark"><a class="logo" href="#top"><img src="/brand/aidentify-logo.svg" width="34" height="34" alt="">AIdentify</a><nav aria-label="Main"><a href="#math">Savings</a><a href="#caps">What it does</a><a href="#pricing">Pricing</a><a href="#faq">Questions</a></nav><a class="in-link" href="/Aesthetic">Sign in</a><a class="btn" data-signup href="/Aesthetic#signup">Get started</a></header>
+<main id="top">
+<div id="track"><div id="pin"><div id="stage" role="img" aria-label="A desk machine stacked from six coloured modules, with a screen and one big orange key that says Yes"></div>
+<section class="act on" data-bg="#f58a3c" data-tone="dark"><div class="text"><h1>Hire an AI team.</h1><p>Describe your business. AIdentify builds the agents that reply, follow up and get you paid. You approve every message.</p>
+<form class="ask" data-ask><input id="prompt" maxlength="300" autocomplete="off" aria-label="Describe the agent you want" placeholder="I run a dental clinic in Hyderabad"><button class="go">Start free</button></form><p class="small" id="hint" role="status">Free to start. Now press the big Yes key.</p></div></section>
+<section class="act" data-bg="#4f1410" data-tone="light"><div class="text"><h2>Six tools. Six bills. One tired owner.</h2><p>Six logins, and leads still slip through the gaps.</p><a class="btn pale hide-s" href="#math">Add up your bills</a></div></section>
+<section class="act" data-bg="#f3b0a2" data-tone="dark"><div class="text"><h2>So we made them one machine.</h2><p>Funnel, chat, CRM, social posts, follow-ups and invoices. One login, and every enquiry lands in one place.</p></div></section>
+<section class="act" data-bg="#17695f" data-tone="light"><div class="text"><h2>Front desk answers every enquiry.</h2><p>It replies, shares your prices and offers booking slots. Each person is saved to your CRM.</p></div></section>
+<section class="act" data-bg="#f2b233" data-tone="dark"><div class="text"><h2>Nothing is sent until you say yes.</h2><p class="hide-s">Change the words if you like. Then press Yes, here or on the machine.</p><div class="card"><label for="draft" id="who"></label><textarea id="draft" rows="2" maxlength="160"></textarea><div class="row"><button id="yes" type="button" class="go">Yes, send it</button><button id="no" type="button" class="pale">Skip</button></div><div id="said" role="status">A sample message. Nothing is really sent.</div></div></div></section>
+<section class="act" data-bg="#c2321b" data-tone="light"><div class="text"><h2>Invoice out. Money in.</h2><p>Customers scan a UPI QR to pay. Chief, your AI manager, tells you every morning who has paid and who still owes you.</p><a class="btn pale" data-signup href="/Aesthetic#signup">Start free</a></div></section>
+</div></div>
+
+<section class="slab" id="math"><div class="in two"><div><h2>What the six bills cost you</h2><output id="save"></output><p id="why"></p><p class="small" style="margin-top:14px">Starting numbers are rough monthly prices. Edit them to match your own bills.</p></div><div id="tools"></div></div></section>
+
+<section class="slab" id="caps"><div class="in"><h2>Everything inside the machine</h2><p class="lead">Every enquiry lands in one CRM, and Chief tells you what needs you today.</p><div id="tabs" role="group" aria-label="Show"></div><div id="grid"></div></div></section>
+
+<section class="slab" id="how"><div class="in"><h2>Set up in one sentence</h2><ol><li><h3>Describe it</h3><p>Type what your business does and who you serve, or pick an industry below.</p></li><li><h3>We build it</h3><p>Sign up, and your team drafts the replies, the follow-ups and the pipeline.</p></li><li><h3>Approve and grow</h3><p>Edit in chat, then approve each WhatsApp or email follow-up before it goes.</p></li></ol></div></section>
+
+<section class="slab" id="industries"><div class="in"><h2>Start from your industry</h2><p class="lead">Pick one. It fills in the sentence, and you can change it before you sign up.</p><div id="tiles"></div></div></section>
+
+<section class="slab" id="pricing"><div class="in"><h2>Start free. Upgrade when your team grows.</h2><div id="plans"></div><p class="small">Prices are per month, before 18% GST. Monthly credits reset on the 1st and don't carry over. Extra credits you add don't expire. Ask for a plan inside the app and we switch it on. Nothing is charged online.</p></div></section>
+
+<section class="slab" id="faq"><div class="in two" style="align-items:start"><h2>Good to know before you start</h2><div>
+<details open><summary>Will the AI message my customers on its own?</summary><p>Not by default. Every reply and follow-up waits in your approval queue until you approve it. If you want, you can turn on automatic replies within limits you set.</p></details>
+<details><summary>Do I need to know coding?</summary><p>No. Describe your business in plain words and your AI team is set up for you.</p></details>
+<details><summary>What does it cost?</summary><p>The trial is free with 150 credits. Standard is ₹1,499 a month, Premium ₹3,999 and Agency ₹9,999, each plus 18% GST.</p></details>
+<details><summary>What is an AI credit?</summary><p>A measure of how much AI work your team does. Paid plans get credits every month and they reset on the 1st. Extra credits you add do not expire.</p></details>
+<details><summary>Can I use my own domain?</summary><p>Yes, on the Standard plan and above.</p></details>
+<details><summary>Is the Funnel builder available?</summary><p>Yes. Make a lead funnel page, then share its link or add it to your website.</p></details>
+<details><summary>Can I resell this as an agency?</summary><p>Yes. The Agency plan gives you client workspaces and your brand on client pages.</p></details></div></div></section>
+
+<section class="slab" id="end"><div class="in two"><div><h2>Your next customer is searching right now.</h2><p>Free to start. No card needed.</p><form class="ask" data-ask><input id="prompt2" maxlength="300" autocomplete="off" aria-label="Describe your business" placeholder="Describe your business"><button class="go">Start free</button></form></div><img src="/assets/3d/machine.webp" alt="" width="667" height="806" loading="lazy"></div></section>
+</main>
+<footer><span>© 2026 AIdentify by IntelligenzIT · Hyderabad, India. Names and amounts on the machine are samples.</span><a href="/privacy">Privacy</a><a href="/terms">Terms</a><a href="/data-deletion">Delete data</a><a href="/white-label">White label</a></footer>
+<script>
+{const $=i=>document.getElementById(i),all=q=>document.querySelectorAll(q),inr=n=>'₹'+Math.round(n).toLocaleString('en-IN'),L='#fff6ea',K='#24130d',UP='/Aesthetic#signup';
+// savings: same order and colours as the modules in the machine
+const tools=[['Funnel builder',1000,'#17695f',L],['Chat widget',800,'#ffd87c',K],['CRM',1200,'#c2321b',L],['Social media scheduler',700,'#f3b0a2',K],['WhatsApp + email follow-ups',1500,'#6d1b14',L],['Invoicing with UPI',500,'#fff6ea',K]];
+$('tools').innerHTML=tools.map(([n,v,c,k],i)=>`<label for="t${i}" style="--c:${c};--k:${k}">${n}<span aria-hidden="true">₹</span><input id="t${i}" type="number" inputmode="numeric" min="0" step="100" value="${v}"></label>`).join('');
+const sum=()=>{const v=tools.map((_,i)=>Math.max(0,+$('t'+i).value||0)),t=v.reduce((a,b)=>a+b,0),prem=v[3]>0,c=prem?4719:1769,d=(t-c)*12;$('save').textContent=inr(t*12);
+$('why').innerHTML=`a year, at ${inr(t)} a month. AIdentify ${prem?'Premium, the plan with social posts,':'Standard'} is ${inr(c)} a month with GST. `+(d>0?`You would keep <b>${inr(d)} a year.</b>`:'Your current tools cost less.')};$('tools').addEventListener('input',sum);sum();
+// capabilities
+const caps=`f|Funnel builder|A page with a form that turns visitors into leads.|Standard
+f|One-page website|Chief drafts it, you preview it. Publish on a free link with Standard.|Free
+f|AI chat widget|Answers visitors and saves every chat as a lead.|Free
+f|Your own domain|Connect the address your customers already know.|Standard
+f|Social posts and replies|Drafts posts with pictures. Each one waits for your approval.|Premium
+f|Lead sourcing|Finds businesses that could become customers, from their public pages.|
+u|Front desk|Replies to enquiries, shares prices and offers booking slots.|
+u|Lead CRM|Contacts, deals and stages in one place.|Free
+u|CSV and Excel import|Bring your customer list. See what it will do before you confirm.|
+u|WhatsApp follow-ups|From your own WhatsApp Business number, after you approve.|Standard
+u|Email follow-ups|Sent from your own mailbox, after you approve.|Standard
+u|Approve every message|One queue. Approve, edit or skip.|Free
+u|Booking links|Share a link and let customers pick a slot.|
+u|Outreach|Upload a list, approve the message once, send under daily limits.|
+p|Invoices with UPI QR|Send an invoice and take payment by UPI.|Standard
+p|See who has paid|Mark invoices paid and chase the rest.|
+r|Chief|Your AI manager. Tells you what needs you today.|Free
+r|Plain-English workflows|Describe it in a sentence. Read it back before it runs.|
+r|Playbooks|Reuse a setup that already works, with a preview first.|
+r|Client workspaces|Run it for your clients, each in its own space.|Agency
+r|Your brand on client pages|White-label the pages your clients see.|Agency`.split('\n').map(l=>l.split('|'));
+$('grid').innerHTML=caps.map(([c,n,d,p])=>`<div data-c="${c}"><h3>${n}${p?`<small>${p}</small>`:''}</h3><p>${d}</p></div>`).join('');
+$('tabs').innerHTML=[['a','All'],['f','Get found'],['u','Follow up'],['p','Get paid'],['r','Run it']].map(([k,n],i)=>`<button type="button" data-k="${k}" aria-pressed="${!i}">${n}</button>`).join('');
+$('tabs').addEventListener('click',e=>{const k=e.target.dataset.k;if(!k)return;all('#tabs button').forEach(b=>b.setAttribute('aria-pressed',b===e.target));all('#grid div').forEach(d=>d.hidden=k!=='a'&&d.dataset.c!==k)});
+// industries: fill the hero sentence
+const who=[['Clinics','Bookings and follow-ups','I run a dental clinic. Reply to WhatsApp enquiries, book visits, follow up.'],['Salons and studios','Appointments and offers','I own a salon in Pune. Book appointments and send my festive offers.'],['Coaches','Calls and LinkedIn','I am a business coach. Qualify leads, book calls and post on LinkedIn.'],['Real estate','Leads and site visits','I am a real estate broker. Follow up every lead and set site visits.'],['Agencies','Leads and social posts','I run a marketing agency. Reply to new leads and draft social posts.'],['Gyms','Renewals and timings','I run a gym. Remind members to renew and share my class timings.'],['Tuition centres','Questions and fee details','I run a tuition centre. Answer parents\' questions and share fee details.'],['Home repairs','Quotes and invoices','I do home repairs. Quote customers on WhatsApp and send invoices.']];
+$('tiles').innerHTML=who.map(([n,d],i)=>`<button type="button" data-i="${i}"><b>${n}</b><span>${d}</span><i>Use this</i></button>`).join('');
+$('tiles').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const f=$('prompt2');f.value=who[b.dataset.i][2];f.scrollIntoView({block:'center'});f.focus({preventScroll:true});f.setSelectionRange(0,0)});
+// plans
+$('plans').innerHTML=[['Free trial','₹0','150 credits, once',['AI team set up from your description','Lead funnel pages','AI chat widget','Lead CRM'],'#f6e3d2',K,'Start free'],['Standard','₹1,499','Most popular. 2,000 credits a month. ₹1,769 with GST.',['Funnel on your own domain','AI chat widget and Front Desk','Lead CRM with follow-ups','WhatsApp and email follow-ups','Invoices with UPI QR'],'#f58a3c',K,'Start with Standard'],['Premium','₹3,999','6,000 credits a month. ₹4,719 with GST.',['Everything in Standard','Three times the credits','Social posts and replies','Priority WhatsApp support'],'#17695f',L,'Start with Premium'],['Agency','₹9,999','18,000 credits a month. ₹11,799 with GST.',['Everything in Premium','5 client workspaces, pooled credits','Your brand on client pages','Client usage reports'],'#4f1410',L,'Start with Agency']].map(([n,p,c,f,bg,k,b])=>`<div style="--c:${bg};--k:${k}"><h3>${n}</h3><strong>${p}</strong><small>${c}</small><ul>${f.map(x=>`<li>${x}</li>`).join('')}</ul><a class="btn${k===L?' pale':''}" data-signup href="${UP}">${b}</a></div>`).join('');
+// Same key and shape as remember() in the live home.js, so the sign-up screen on the same domain picks it up.
+const keep=()=>{const prompt=($('prompt').value.trim()||$('prompt2').value.trim());if(prompt)try{sessionStorage.setItem('aidentify_intent',JSON.stringify({prompt,email:'',at:Date.now()}))}catch{}};
+all('[data-signup]').forEach(a=>a.addEventListener('click',keep));
+all('[data-ask]').forEach(f=>f.addEventListener('submit',e=>{e.preventDefault();const own=f.querySelector('input').value;if(own)$('prompt').value=own;keep();document.querySelector('header [data-signup]').click()}));
+const ex=['I run a dental clinic in Hyderabad','I own a salon in Pune','I run a gym with 200 members','I run a tuition centre'];let k=0;setInterval(()=>{if(!document.hidden)$('prompt').placeholder=ex[++k%ex.length]},3600)}
+</script>
+<script type="module" src="/assets/3d/machine.js"></script>
+</body></html>

@@ -80,6 +80,10 @@
       "destination": "/waitlist.html"
     },
     {
+      "source": "/3d",
+      "destination": "/home-3d.html"
+    },
+    {
       "source": "/v2",
       "destination": "/landing-v2.html"
     },
