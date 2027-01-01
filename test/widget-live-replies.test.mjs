@@ -2,7 +2,12 @@
 // WIDGET-3: live replies. Visitors poll GET /c/<token>/messages for replies sent after their message.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import { startServer } from './helpers.mjs';
+import * as F from '../lib/frontdesk.js';
+
+const EXE = [process.env.BROWSER_EXECUTABLE, '/opt/pw-browsers/chromium-1243/chrome-linux64/chrome', '/usr/bin/google-chrome', '/usr/bin/chromium'].find((p) => { try { return p && fs.existsSync(p); } catch { return false; } });
+let pw = null; try { pw = await import('playwright'); } catch { /* not installed */ }
 
 const PW = 'Tr1ckyHorse#Blue92';
 async function setup(s, email) {
@@ -92,4 +97,66 @@ test('the widget script polls, dedupes, stores history and shows an unread dot',
     assert.ok(!script.includes("log.innerHTML='';paint(d)"), 'POST response merges instead of replacing the log');
     new Function(script);
   } finally { await s.stop(); }
+});
+
+test('the widget turns HTTP and HTTPS URLs into safe links, including live replies and saved history', { skip: (!EXE || !pw) && 'no browser', timeout: 60000 }, async () => {
+  const token = 'a'.repeat(32);
+  const initial = [
+    { id: '1', dir: 'out', body: 'Request a visit here: https://app.example.test/book/abc?x=1&y=2.' },
+    { id: '2', dir: 'in', body: 'See (http://example.com/info), and https://en.wikipedia.org/wiki/Foo_(bar)!' },
+    { id: '3', dir: 'in', body: '<img src=x onerror="window.__xss=1"> javascript:alert(1) data:text/html,hi ftp://example.com https://' },
+  ];
+  let messages = initial.slice();
+  const browser = await pw.chromium.launch({ executablePath: EXE });
+  try {
+    const page = await browser.newPage();
+    const errors = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    await page.route('**/*', async (route) => {
+      const url = new URL(route.request().url());
+      if (url.hostname !== 'widgets.example.test') return route.abort();
+      if (url.pathname === '/') return route.fulfill({ contentType: 'text/html', body: '<!doctype html><html><body><script src="/c/' + token + '.js"><\/script></body></html>' });
+      if (url.pathname === '/c/' + token + '.js') return route.fulfill({ contentType: 'application/javascript', body: F.widgetScript(token, 'https://widgets.example.test', { name: 'Test Dental' }) });
+      if (url.pathname === '/c/' + token + '/messages') {
+        const since = url.searchParams.get('since');
+        const start = since ? messages.findIndex((m) => m.id === since) + 1 : 0;
+        return route.fulfill({ contentType: 'application/json', body: JSON.stringify({ messages: messages.slice(start), cursor: messages[messages.length - 1].id, waiting: false }) });
+      }
+      return route.abort();
+    });
+    await page.addInitScript(([token, initial]) => {
+      if (!localStorage.getItem('aidc-h-' + token)) localStorage.setItem('aidc-h-' + token, JSON.stringify(initial));
+    }, [token, initial]);
+    await page.goto('https://widgets.example.test/');
+    const bubbles = page.locator('[data-aidentify-chat] .m');
+    await bubbles.nth(2).waitFor({ state: 'attached' });
+
+    const read = () => bubbles.evaluateAll((els) => els.map((e) => ({
+      text: e.textContent,
+      links: [...e.querySelectorAll('a')].map((a) => ({ text: a.textContent, href: a.getAttribute('href'), target: a.target, rel: a.rel, decoration: getComputedStyle(a).textDecorationLine })),
+      tags: [...e.children].map((c) => c.tagName),
+    })));
+    let got = await read();
+    assert.deepEqual(got.map((m) => m.text), initial.map((m) => m.body));
+    const link = (text) => ({ text, href: new URL(text).href, target: '_blank', rel: 'noopener noreferrer', decoration: 'underline' });
+    assert.deepEqual(got[0].links, [link('https://app.example.test/book/abc?x=1&y=2')]);
+    assert.deepEqual(got[1].links, [link('http://example.com/info'), link('https://en.wikipedia.org/wiki/Foo_(bar)')]);
+    assert.deepEqual(got[2].links, []);
+    assert.deepEqual(got[2].tags, []);
+
+    const live = { id: '4', dir: 'out', body: 'Live reply:\nHTTPS://example.org/path?q=<script>window.__xss=1<\/script>' };
+    messages.push(live);
+    await page.waitForFunction(() => document.querySelector('[data-aidentify-chat]').shadowRoot.querySelectorAll('.m').length === 4, null, { timeout: 25000 });
+    got = await read();
+    assert.equal(got[3].text, live.body);
+    assert.deepEqual(got[3].links, [link('HTTPS://example.org/path?q=')]);
+    assert.deepEqual(got[3].tags, ['A']);
+
+    await page.reload();
+    await bubbles.nth(3).waitFor({ state: 'attached' });
+    const restored = await read();
+    assert.deepEqual(restored.map((m) => m.links), got.map((m) => m.links));
+    assert.equal(await page.evaluate(() => window.__xss), undefined);
+    assert.deepEqual(errors, []);
+  } finally { await browser.close(); }
 });
